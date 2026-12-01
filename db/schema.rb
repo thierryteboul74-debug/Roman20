@@ -55,7 +55,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_01_145030) do
     t.bigint "book_id", null: false
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.bigint "user_id", null: false
     t.index ["book_id"], name: "index_chats_on_book_id"
+    t.index ["user_id"], name: "index_chats_on_user_id"
   end
 
   create_table "genres", force: :cascade do |t|
@@ -69,6 +71,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_01_145030) do
     t.bigint "chat_id", null: false
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.string "role"
     t.index ["chat_id"], name: "index_messages_on_chat_id"
   end
 
@@ -101,6 +104,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_01_145030) do
   add_foreign_key "book_genres", "genres"
   add_foreign_key "books", "authors"
   add_foreign_key "chats", "books"
+  add_foreign_key "chats", "users"
   add_foreign_key "messages", "chats"
   add_foreign_key "users_books", "books"
   add_foreign_key "users_books", "users"
