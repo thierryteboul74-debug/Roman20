@@ -21,7 +21,7 @@
     <% end %>
   </div>
 
-  <%= simple_form_for [@book, @chat, @message] do |f| %>
+  <%= simple_form_for [@chat, @message] do |f| %>
     <%= f.input :content, label: false, placeholder: "Pose ta question sur le livre...",
           input_html: { rows: 2 } %>
     <%= f.button :submit, "Envoyer", class: "btn btn-primary" %>
