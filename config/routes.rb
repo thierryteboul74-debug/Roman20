@@ -14,8 +14,6 @@ Rails.application.routes.draw do
   # Defines the root path route ("/")
   # root "posts#index"
 
-  root "books#index"
-
   resources :books, only: [:index, :show, :new, :create, :destroy] do
     # index   GET    /books
     # show    GET    /books/:id
