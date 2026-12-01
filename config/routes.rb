@@ -21,18 +21,19 @@ Rails.application.routes.draw do
     # create  POST   /books
     # destroy DELETE /books/:id
 
-    resources :chats, only: [:index, :show, :create, :destroy] do
+    resources :chats, only: [:index, :show, :create] do
       # index   GET    /books/:book_id/chats
-      # show    GET    /books/:book_id/chats/:id
+      # show    GET    /user/user_id/books/:book_id/chats/:id
       # create  POST   /books/:book_id/chats
       # destroy DELETE /books/:book_id/chats/:id
-
-      resources :messages, only: [:create]
-      # create  POST   /books/:book_id/chats/:chat_id/messages
-
-      resources :artefacts, only: [:create]
-      # create  POST   /books/:book_id/chats/:chat_id/artefacts
     end
+  end
+
+  resources :chats, only: [:destroy] do
+    resources :messages, only: [:create]
+    # create  POST   /chats/:chat_id/messages
+    resources :artefacts, only: [:create]
+    # create  POST   /chats/:chat_id/artefacts
   end
 
   resources :artefacts, only: [:index, :show]
