@@ -13,4 +13,43 @@ Rails.application.routes.draw do
 
   # Defines the root path route ("/")
   # root "posts#index"
+
+  root "books#index"
+
+  resources :books, only: [:index, :show, :new, :create, :destroy] do
+    # index   GET    /books
+    # show    GET    /books/:id
+    # new     GET    /books/new
+    # create  POST   /books
+    # destroy DELETE /books/:id
+
+    resources :chats, only: [:index, :show, :create, :destroy] do
+      # index   GET    /books/:book_id/chats
+      # show    GET    /books/:book_id/chats/:id
+      # create  POST   /books/:book_id/chats
+      # destroy DELETE /books/:book_id/chats/:id
+
+      resources :messages, only: [:create]
+      # create  POST   /books/:book_id/chats/:chat_id/messages
+
+      resources :artefacts, only: [:create]
+      # create  POST   /books/:book_id/chats/:chat_id/artefacts
+    end
+  end
+
+  resources :artefacts, only: [:index, :show]
+  # index   GET    /artefacts
+  # show    GET    /artefacts/:id
+
+  resources :authors, only: [:index, :show]
+  # index   GET    /authors
+  # show    GET    /authors/:id
+
+  resources :genres, only: [:index, :show]
+  # index   GET    /genres
+  # show    GET    /genres/:id
+
+  resources :users_books, only: [:create, :destroy]
+  # create  POST   /users_books
+  # destroy DELETE /users_books/:id
 end
