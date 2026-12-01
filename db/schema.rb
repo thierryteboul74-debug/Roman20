@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_01_111761) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_01_145030) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -42,7 +42,6 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_01_111761) do
     t.string "title"
     t.text "awards"
     t.text "description"
-    t.string "status"
     t.integer "publication_year"
     t.integer "page_number"
     t.bigint "author_id", null: false
