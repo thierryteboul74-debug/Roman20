@@ -90,7 +90,8 @@ tour_du_monde = Book.create!(
   nombreux obstacles.",
   publication_year: 1873,
   page_number: 320,
-  author: jules_verne
+  author: jules_verne,
+  image: "https://m.media-amazon.com/images/I/514+ORtNKBL._SY445_SX342_ML2_.jpg"
 )
 
 alice = Book.create!(
@@ -103,7 +104,9 @@ alice = Book.create!(
   et les règles habituelles sont bouleversées.",
   publication_year: 1865,
   page_number: 160,
-  author: lewis_carroll
+  author: lewis_carroll,
+  image: "https://m.media-amazon.com/images/I/71f2OUngikL._SY522_.jpg"
+
 )
 
 
