@@ -9,6 +9,9 @@ class BooksController < ApplicationController
   # GET /books/:id : affiche un seul livre
   def show
     # Rien à écrire : @book est déjà rempli par set_book
+    # Suggestions : les autres livres du même auteur.
+    # @book.author.books = tous les livres de l'auteur, where.not(id: @book.id) enlève le livre affiché
+    @same_author_books = @book.author.books.where.not(id: @book.id)
   end
 
   # GET /books/new : affiche le formulaire de création

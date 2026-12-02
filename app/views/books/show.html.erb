@@ -37,6 +37,21 @@
   <p><%= @book.description %></p>
 <% end %>
 
+<%# Zone suggestions : @same_author_books vient de BooksController#show %>
+<% if @same_author_books.any? %>
+  <h2>Du même auteur</h2>
+  <ul>
+    <% @same_author_books.each do |book| %>
+      <li>
+        <% if book.image.present? %>
+          <%= image_tag book.image, alt: "Couverture de #{book.title}", width: 80 %>
+        <% end %>
+        <%= link_to book.title, book_path(book) %>
+      </li>
+    <% end %>
+  </ul>
+<% end %>
+
 <%= link_to "Retour à la bibliothèque", books_path %>
 <%# button_to crée un petit formulaire qui envoie DELETE /books/:id %>
 <%= button_to "Supprimer ce livre", book_path(@book),

@@ -109,6 +109,21 @@ alice = Book.create!(
 
 )
 
+miroir = Book.create!(
+  title: "De l'autre côté du miroir",
+  awards: nil,
+  description: "Alice traverse le miroir de son salon et
+  découvre un monde inversé, organisé comme
+  une immense partie d'échecs. Elle y rencontre
+  la Reine rouge, Tweedledum et Tweedledee
+  ou encore Humpty Dumpty, dans l'espoir
+  de devenir reine à son tour.",
+  publication_year: 1871,
+  page_number: 200,
+  author: lewis_carroll,
+  image: "https://www.editions-soleil.fr/sites/default/files/product/9782302055971-001-X.jpeg"
+)
+
 
 # ==========================================
 # 5. USERS_BOOKS
@@ -135,6 +150,16 @@ UsersBook.create!(
   user: emma,
   book: alice
 )
+
+UsersBook.create!(
+  user: lucas,
+  book: miroir
+)
+UsersBook.create!(
+  user: emma,
+  book: miroir
+)
+
 
 
 # ==========================================
