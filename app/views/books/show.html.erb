@@ -37,6 +37,12 @@
   <p><%= @book.description %></p>
 <% end %>
 
+<%# Discuter avec ce livre : crée une conversation (POST /books/:book_id/chats) ou ouvre l'historique %>
+<div class="d-flex gap-2 my-4">
+  <%= button_to "Nouvelle conversation", book_chats_path(@book), method: :post, class: "btn btn-primary" %>
+  <%= link_to "Mes conversations", book_chats_path(@book), class: "btn btn-outline-primary" %>
+</div>
+
 <%= link_to "Retour à la bibliothèque", books_path %>
 <%# button_to crée un petit formulaire qui envoie DELETE /books/:id %>
 <%= button_to "Supprimer ce livre", book_path(@book),
