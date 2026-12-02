@@ -1,29 +1,32 @@
 class MessagesController < ApplicationController
-  SYSTEM_PROMPT = <<~PROMPT
-    Tu es un assistant de lecture. Tu aides l'utilisateur à comprendre le livre
-    qu'il a importé : personnages, intrigue, thèmes, auteur.
-    Réponds en français, de façon claire et concise.
-  PROMPT
-
   def create
-    @book = Book.find(params[:book_id])
     @chat = current_user.chats.find(params[:chat_id])
+    @book = @chat.book
 
     @message = Message.new(message_params)
     @message.chat = @chat
     @message.role = "user"
 
     if @message.save
-      ruby_llm_chat = RubyLLM.chat(model: "gpt-4o-mini")
-      response = ruby_llm_chat
-                   .with_instructions(instructions)
-                   .ask(@message.content)
+      @assistant_message = @chat.messages.create!(role: "assistant", content: "")
+      ChatResponseJob.perform_later(@assistant_message.id)
 
-      Message.create!(role: "assistant", content: response.content, chat: @chat)
-      redirect_to book_chat_path(@book, @chat)
+      respond_to do |format|
+        format.turbo_stream
+        format.html { redirect_to book_chat_path(@book, @chat) }
+      end
     else
-      @messages = @chat.messages.order(:created_at)
-      render "chats/show", status: :unprocessable_entity
+      respond_to do |format|
+        format.turbo_stream do
+          render turbo_stream: turbo_stream.replace("message_form", partial: "messages/form",
+                                                    locals: { chat: @chat, message: @message }),
+                 status: :unprocessable_entity
+        end
+        format.html do
+          @messages = @chat.messages.order(:created_at)
+          render "chats/show", status: :unprocessable_entity
+        end
+      end
     end
   end
 
@@ -31,9 +34,5 @@ class MessagesController < ApplicationController
 
   def message_params
     params.require(:message).permit(:content)
-  end
-
-  def instructions
-    "#{SYSTEM_PROMPT}\nLe livre s'intitule : #{@book.title}."
   end
 end
