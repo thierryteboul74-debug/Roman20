@@ -3,6 +3,6 @@ class Message < ApplicationRecord
 
   belongs_to :chat
 
-  validates :content, presence: true
   validates :role, inclusion: { in: ROLES }
+  validates :content, presence: true, if: -> { role == "user" }
 end

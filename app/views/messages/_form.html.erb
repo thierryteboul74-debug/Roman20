@@ -1,0 +1,12 @@
+<div id="message_form">
+  <%= simple_form_for [chat, message] do |f| %>
+    <%= f.input :content, label: false, placeholder: "Pose ta question sur le livre... (Entrée pour envoyer, Maj + Entrée pour aller à la ligne)",
+          input_html: {
+            rows: 2,
+            autofocus: true,
+            data: { controller: "submit-on-enter", action: "keydown->submit-on-enter#submit" }
+          } %>
+    <%= f.button :submit, "Envoyer", class: "btn btn-primary",
+          data: { turbo_submits_with: "Envoi..." } %>
+  <% end %>
+</div>

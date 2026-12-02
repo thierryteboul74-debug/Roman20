@@ -1,29 +1,20 @@
+<%= turbo_stream_from @chat %>
+
 <div class="container my-5" style="max-width: 760px;">
   <%= link_to "← Mes conversations", book_chats_path(@book), class: "text-decoration-none" %>
   <h1 class="h4 mt-3 mb-1"><%= @book.title %></h1>
   <p class="text-muted mb-4"><%= @chat.title %></p>
 
-  <div class="d-flex flex-column gap-3 mb-4">
+  <div id="messages"
+       data-controller="chat-scroll"
+       class="d-flex flex-column gap-3 mb-4 overflow-auto pe-2"
+       style="height: 60vh;">
     <% if @messages.empty? %>
-      <p class="text-muted">Pose ta première question sur « <%= @book.title %> ».</p>
+      <p id="empty_state" class="text-muted">Pose ta première question sur « <%= @book.title %> ».</p>
     <% end %>
 
-    <% @messages.each do |message| %>
-      <% if message.role == "user" %>
-        <div class="align-self-end bg-primary text-white rounded-3 px-3 py-2" style="max-width: 80%;">
-          <%= message.content %>
-        </div>
-      <% else %>
-        <div class="align-self-start bg-light rounded-3 px-3 py-2" style="max-width: 80%;">
-          <%= simple_format(message.content) %>
-        </div>
-      <% end %>
-    <% end %>
+    <%= render partial: "messages/message", collection: @messages %>
   </div>
 
-  <%= simple_form_for [@chat, @message] do |f| %>
-    <%= f.input :content, label: false, placeholder: "Pose ta question sur le livre...",
-          input_html: { rows: 2 } %>
-    <%= f.button :submit, "Envoyer", class: "btn btn-primary" %>
-  <% end %>
+  <%= render "messages/form", chat: @chat, message: @message %>
 </div>
