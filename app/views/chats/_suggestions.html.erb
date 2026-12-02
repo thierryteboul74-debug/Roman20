@@ -7,20 +7,21 @@
       <%# En-tête : le fil suivi (thème) + Changer de thème + Fermer %>
       <div class="d-flex justify-content-between align-items-center gap-2 px-3 py-2 border-bottom small">
         <span class="text-muted text-truncate">
-          💡
-          <% if questions.any? %>
+          <% if chat.alternative? %>
+            <%= chat.messages.exists? ? "Et ensuite ?" : "Points de départ" %>
+          <% elsif questions.any? %>
             Pistes<%= " · #{chat.theme_label}" if chat.theme_label %>
           <% else %>
             Par où commencer ?
           <% end %>
         </span>
         <div class="d-flex align-items-center gap-3 flex-shrink-0">
-          <% if questions.any? %>
+          <% if questions.any? && !chat.alternative? %>
             <%= button_to "Changer de thème", theme_chat_path(chat), method: :patch,
                   params: { theme: "" },
                   class: "btn btn-link btn-sm p-0 text-muted text-decoration-none" %>
           <% end %>
-          <%= button_to "✕", toggle_suggestions_chat_path(chat), method: :patch,
+          <%= button_to "Fermer", toggle_suggestions_chat_path(chat), method: :patch,
                 class: "btn btn-link btn-sm p-0 text-muted text-decoration-none",
                 title: "Fermer les pistes (mode libre)",
                 aria: { label: "Fermer les pistes" } %>
@@ -37,6 +38,9 @@
                   form: { class: "m-0" } %>
           <% end %>
         </div>
+      <% elsif chat.alternative? %>
+        <%# Histoire alternative sans piste : on invite à écrire son propre « et si… » %>
+        <p class="small text-muted px-3 py-2 mb-0">Écris ton propre « et si… » ci-dessous.</p>
       <% else %>
         <%# Les 5 thèmes pour démarrer %>
         <div class="d-flex flex-wrap gap-2 p-3">

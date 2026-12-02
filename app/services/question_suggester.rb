@@ -26,6 +26,32 @@ class QuestionSuggester
     Réponds uniquement par un tableau JSON de chaînes, par exemple : ["Question 1 ?", "Question 2 ?"]
   PROMPT
 
+  STARTER_PROMPT = <<~PROMPT
+    Tu aides un lecteur à imaginer une version alternative du livre « %{book} » de %{author}.
+    Type d'expérience : %{type}, c'est-à-dire : %{description}
+
+    Propose %{count} points de départ pour ce type d'expérience, propres à ce livre :
+    de vrais personnages et de vrais moments du livre.
+    Chaque point de départ est une phrase courte (15 mots maximum) que le lecteur peut envoyer telle quelle,
+    sur le modèle de : « %{example} ».
+    Réponds uniquement par un tableau JSON de chaînes, par exemple : ["Point de départ 1", "Point de départ 2"]
+  PROMPT
+
+  BRANCH_PROMPT = <<~PROMPT
+    Un lecteur vit une version alternative du livre « %{book} » de %{author}.
+    Type d'expérience : %{type}.
+
+    Son dernier message : « %{question} »
+    Le dernier passage de l'histoire : « %{answer} »
+
+    Propose exactement %{count} suites « Et ensuite ? » qu'il pourrait envoyer telles quelles, dans cet ordre :
+    1. une suite logique de ce qui vient de se passer ;
+    2. une suite surprenante, mais cohérente avec l'univers du livre ;
+    3. une question pour mieux comprendre ce monde alternatif ou les pensées du personnage.
+    Chaque suite est courte (12 mots maximum).
+    Réponds uniquement par un tableau JSON de chaînes, par exemple : ["Suite 1", "Suite 2"]
+  PROMPT
+
   def initialize(chat)
     @chat = chat
     @book = chat.book
@@ -37,7 +63,16 @@ class QuestionSuggester
                              theme: theme[:label], focus: theme[:focus], count: count), count)
   end
 
+  # Les points de départ d'une nouvelle histoire alternative (selon son type d'altération)
+  def alternative_starters(count: 3)
+    type = @chat.alteration
+    ask(format(STARTER_PROMPT, book: @book.title, author: author_name, type: type[:label],
+                               description: type[:description], example: type[:example], count: count), count)
+  end
+
   def follow_ups(question:, answer:, count: 3)
+    return branches(question: question, answer: answer, count: count) if @chat.alternative?
+
     theme_line = @chat.theme_label ? " Thème qu'il explore : #{@chat.theme_label}." : ""
     asked = @chat.messages.where(role: "user").order(:id).last(10).map(&:content).join(" / ")
     ask(format(FOLLOW_UP_PROMPT, book: @book.title, author: author_name, theme_line: theme_line,
@@ -46,6 +81,12 @@ class QuestionSuggester
   end
 
   private
+
+  # Les suites « Et ensuite ? » d'une histoire alternative
+  def branches(question:, answer:, count:)
+    ask(format(BRANCH_PROMPT, book: @book.title, author: author_name, type: @chat.alteration[:label],
+                              question: question, answer: answer.truncate(1500), count: count), count)
+  end
 
   def ask(prompt, count)
     content = RubyLLM.chat(model: MODEL).with_temperature(0.7).ask(prompt).content.to_s

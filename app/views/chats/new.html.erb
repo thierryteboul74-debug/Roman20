@@ -1,0 +1,43 @@
+<%# Choix du type d'histoire alternative (catégorie « Et si… ») %>
+<style>
+  .alteration-card { transition: border-color .15s, background-color .15s, box-shadow .15s; }
+  .alteration-card:hover { border-color: var(--bs-primary); }
+  .alteration-card:has(input:checked) {
+    border-color: var(--bs-primary);
+    background-color: rgba(var(--bs-primary-rgb), .06);
+    box-shadow: 0 0 0 .15rem rgba(var(--bs-primary-rgb), .25);
+  }
+</style>
+<div class="container my-5" style="max-width: 760px;">
+  <%= link_to "← #{@book.title}", book_path(@book), class: "small text-decoration-none" %>
+  <h1 class="h4 mt-2 mb-1">Changer l'histoire</h1>
+  <p class="text-muted mb-4">Que veux-tu changer dans « <%= @book.title %> » ?</p>
+
+  <%= form_with url: book_chats_path(@book), method: :post do %>
+    <%= hidden_field_tag :mode, "alternative" %>
+
+    <%# Les 3 types d'altération, sous forme de cartes à choisir %>
+    <div class="d-flex flex-column gap-3 mb-4">
+      <% Chat::ALTERATION_TYPES.each_with_index do |(key, type), index| %>
+        <label class="card alteration-card p-3 d-flex flex-row align-items-start gap-3" for="type_<%= key %>" style="cursor: pointer;">
+          <%= radio_button_tag :alteration_type, key, index.zero?, id: "type_#{key}", class: "form-check-input mt-1" %>
+          <div>
+            <div class="fw-semibold"><%= type[:label] %></div>
+            <div class="small text-muted"><%= type[:description] %></div>
+            <div class="small fst-italic text-secondary mt-1">Exemple : « <%= type[:example] %> »</div>
+          </div>
+        </label>
+      <% end %>
+    </div>
+
+    <%# La case du guidage : décochée = mode libre %>
+    <div class="form-check mb-4">
+      <%= hidden_field_tag :suggestions_enabled, "0", id: nil %>
+      <%= check_box_tag :suggestions_enabled, "1", true, class: "form-check-input", id: "suggestions_enabled" %>
+      <label class="form-check-label" for="suggestions_enabled">Me proposer des pistes à chaque étape</label>
+    </div>
+
+    <%= submit_tag "Commencer", class: "btn btn-primary",
+          data: { turbo_submits_with: "Je prépare l'histoire…" } %>
+  <% end %>
+</div>

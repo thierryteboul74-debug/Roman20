@@ -16,11 +16,47 @@ class ChatResponseJob < ApplicationJob
       expressions de l'époque et du genre). Si un mot est rare ou ancien, explique-le entre parenthèses.
     - Reste littéraire sans être pompeux : la clarté passe avant le style.
 
+    Mise en forme (Markdown) :
+    - La première phrase, qui répond directement, est en **gras**.
+    - Des paragraphes courts, séparés par une ligne vide.
+    - Les noms importants (personnages, lieux, notions clés) en **gras** à leur première apparition.
+    - Une liste à puces (- ) quand tu énumères plusieurs éléments.
+    - Si tu cites le livre, utilise une citation Markdown (> …).
+    - Pas d'emoji, pas de titre de niveau 1 ou 2.
+
     Ta rigueur :
     - Distingue ce qui est écrit dans le livre de ton interprétation.
     - Si tu n'es pas sûr d'une information, dis-le au lieu d'inventer.
     - Si la question ne concerne pas le livre, ramène poliment la conversation vers lui.
   PROMPT
+
+  ALTERNATIVE_PROMPT = <<~PROMPT
+    Tu es un conteur qui fait vivre au lecteur une version alternative du livre « %{book} » de %{author}.
+    Type d'expérience choisi : %{type}.
+    %{rules}
+    À chaque message, adapte-toi à ce que le lecteur écrit :
+    - S'il propose un « et si… » ou choisit une suite : écris la suite de l'histoire.
+    - S'il pose une question sur ce monde alternatif ou sur le personnage : réponds d'abord à sa question,
+      dans l'univers alternatif, puis propose de reprendre l'histoire.
+    - S'il demande ce qui se passe dans le vrai livre : réponds clairement par une citation Markdown « > **Dans le vrai livre :** … ».
+    - S'il ajoute une nouvelle règle : intègre-la et continue.
+    - Si son premier message ne précise pas encore ce qui change : propose en une phrase 2 ou 3 idées
+      adaptées au type d'expérience, et demande laquelle il préfère.
+
+    Forme de chaque passage d'histoire (Markdown, sans emoji) :
+    - Une première ligne de titre « ### Chapitre N — titre du chapitre ».
+    - Puis 2 à 4 courts paragraphes séparés par une ligne vide, dans une langue soignée et claire,
+      avec le vocabulaire et les personnages du livre ; les dialogues en *italique* si besoin.
+    - Une citation « > **Ce qui a changé :** … » qui résume l'effet de l'altération.
+    - %{ending}
+
+    Règles : un seul changement à la fois (celui posé au départ, plus ce que le lecteur ajoute) ;
+    les personnages restent fidèles à eux-mêmes, sauf ce qui a été changé ;
+    ne présente jamais l'invention comme le vrai livre.
+  PROMPT
+
+  ENDING_GUIDED = "Ne propose pas toi-même de liste de suites : elles sont affichées à part.".freeze
+  ENDING_FREE = "Termine par une question ouverte qui invite le lecteur à décider de la suite.".freeze
 
   TITLE_PROMPT = <<~PROMPT
     Un lecteur pose cette question sur le livre « %{book} » de %{author} :
@@ -66,15 +102,18 @@ class ChatResponseJob < ApplicationJob
     Rails.logger.error("[ChatResponseJob] #{e.class}: #{e.message}")
     @assistant&.update!(content: "L'assistant n'a pas pu répondre : #{e.message}")
   ensure
-    broadcast(@assistant.content) if @assistant
+    if @assistant
+      broadcast(@assistant.content)
+      unlock_form
+    end
   end
 
   private
 
   def build_llm_chat(question)
     llm_chat = RubyLLM.chat(model: MODEL)
-    llm_chat.with_instructions(format(SYSTEM_PROMPT, book: @book.title, author: author_name))
-    llm_chat.with_temperature(0.2)
+    llm_chat.with_instructions(instructions)
+    llm_chat.with_temperature(@chat.alternative? ? 0.8 : 0.2)
 
     history = @chat.messages.where("id < ?", question.id).where.not(content: [nil, ""]).order(:id).last(HISTORY_LIMIT)
     history.each do |previous|
@@ -82,6 +121,15 @@ class ChatResponseJob < ApplicationJob
     end
 
     llm_chat
+  end
+
+  # Prompt du chat classique, ou prompt « Et si… » pour une histoire alternative
+  def instructions
+    return format(SYSTEM_PROMPT, book: @book.title, author: author_name) unless @chat.alternative?
+
+    format(ALTERNATIVE_PROMPT, book: @book.title, author: author_name,
+                               type: @chat.alteration[:label], rules: @chat.alteration[:rules],
+                               ending: @chat.suggestions_enabled ? ENDING_GUIDED : ENDING_FREE)
   end
 
   def generate_title(question)
@@ -107,6 +155,16 @@ class ChatResponseJob < ApplicationJob
     )
   rescue StandardError => e
     Rails.logger.error("[ChatResponseJob] Suggestions non générées : #{e.message}")
+  end
+
+  # La réponse est terminée : on remet un champ de saisie actif
+  def unlock_form
+    Turbo::StreamsChannel.broadcast_replace_to(
+      @chat,
+      target: "message_form",
+      partial: "messages/form",
+      locals: { chat: @chat, message: Message.new, busy: false }
+    )
   end
 
   def author_name

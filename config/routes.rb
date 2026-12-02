@@ -21,7 +21,7 @@ Rails.application.routes.draw do
     # create  POST   /books
     # destroy DELETE /books/:id
 
-    resources :chats, only: [:index, :show, :create] do
+    resources :chats, only: [:index, :show, :new, :create] do
       # index   GET    /books/:book_id/chats
       # show    GET    /user/user_id/books/:book_id/chats/:id
       # create  POST   /books/:book_id/chats
