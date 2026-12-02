@@ -21,6 +21,27 @@ namespace :roman do
     budget = AiBudget.current
     puts "Budget : dépensé #{budget.spent_usd} $, réservé #{budget.reserved_usd} $ / plafond #{budget.cap_usd} $"
   end
+  desc "PAYANT : retraite un livre avec le pipeline ACTUEL (nouvelle version de corpus, graphe activé). " \
+       "BOOK_ID=3 [LIMIT=n]. Le PDF source est celui de la dernière version (doit être conservé)."
+  task reprocess: :environment do
+    book = Book.find(ENV.fetch("BOOK_ID"))
+    corpus = book.corpus_versions.where.not(status: "failed").order(:version).last
+    abort "Aucune version de corpus pour ce livre." unless corpus
+    abort "PDF source absent pour la version #{corpus.version} : le déposer depuis l'écran d'import." unless corpus.pdf.attached?
+    abort "La version #{corpus.version} vient déjà du pipeline actuel : rien à retraiter." unless corpus.outdated_pipeline?
+
+    log = ->(message) { puts "[#{Time.current.strftime('%H:%M:%S')}] #{message}" }
+    log.call("Retraitement de « #{book.title} » (version #{corpus.version}, nettoyage #{corpus.cleaning_version || 'antérieur à /4'})")
+    result = corpus.pdf.open do |file|
+      Roman::Pipeline.process!(book: book, pdf_path: file.path, extraction_limit: ENV["LIMIT"]&.to_i,
+                               activate: :always, reprocess: true, log: log)
+    end
+    puts "Résultat : #{result.status} · corpus v#{result.corpus_version.version} · graphe #{result.graph_version.id} " \
+         "(#{result.graph_version.activation_state}) · extractions restantes : #{result.remaining_extractions}"
+    budget = AiBudget.current
+    puts "Budget : dépensé #{budget.spent_usd} $, réservé #{budget.reserved_usd} $ / plafond #{budget.cap_usd} $"
+  end
+
   desc "Vérifie les gardes d'immutabilité PostgreSQL (triggers présents et en ENABLE ALWAYS)"
   task integrity: :environment do
     problems = Roman::Integrity.problems

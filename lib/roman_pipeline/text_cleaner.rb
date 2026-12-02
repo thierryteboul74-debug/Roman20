@@ -1,6 +1,10 @@
 module RomanPipeline
   class TextCleaner
-    VERSION = "conservative-page-cleaning/3"
+    # /4 (Roman 2.0, étape 5) : suppression des filigranes de site (ex. « OceanofPDF.com »).
+    VERSION = "conservative-page-cleaning/4"
+    # Ligne réduite à un nom de domaine ou à une adresse web (filigrane de site de téléchargement).
+    WATERMARK_LINE_PATTERN = %r{\A(?:https?://)?(?:www\.)?[\p{L}\d-]+(?:\.[\p{L}\d-]+)*\.(?:com|net|org|fr|info|io|to|ru|co)/?\z}i
+    WATERMARK_MIN_PAGES = 3 # une ligne de domaine présente sur au moins 3 pages est un filigrane
     HEADER_LINE_PATTERN = /\A[\p{L}\d][\p{L}\d \t.'’'-]*[–-][\p{L}\d][\p{L}\d \t.'’'-]*\z/
     PAGE_NUMBER_LINE_PATTERN = /\A[–-]?[ \t]*\d{1,4}[ \t]*[–-]?\z/
     LEXICAL_HYPHEN_SUFFIXES = %w[
@@ -13,6 +17,8 @@ module RomanPipeline
     }.freeze
 
     def self.clean_pages(pages)
+      watermarks = watermark_lines(pages)
+      pages = pages.map { |page| page.merge(text: remove_lines(page[:text], watermarks)) } if watermarks.any?
       top_lines = pages.map { |page| first_nonempty_line(page[:text]) }.compact
       repeated_headers = top_lines.tally.filter_map do |line, count|
         line if count > 1 && HEADER_LINE_PATTERN.match?(line)
@@ -39,6 +45,18 @@ module RomanPipeline
       text = repair_line_end_hyphenation(lines.join("\n"))
       text.gsub(/[ \t]+/, " ").gsub(/\n{3,}/, "\n\n").strip.encode(Encoding::UTF_8)
     end
+
+    # Lignes de domaine répétées sur plusieurs pages (filigranes), à retirer partout dans la page.
+    def self.watermark_lines(pages)
+      pages.flat_map { |page| normalize_text(page[:text]).each_line.map(&:strip).uniq }
+           .select { |line| WATERMARK_LINE_PATTERN.match?(line) }
+           .tally.filter_map { |line, count| line if count >= WATERMARK_MIN_PAGES }
+    end
+
+    def self.remove_lines(text, lines)
+      normalize_text(text).split("\n", -1).reject { |line| lines.include?(line.strip) }.join("\n")
+    end
+    private_class_method :remove_lines
 
     def self.normalize_text(text)
       text.to_s.encode("UTF-8", invalid: :replace, undef: :replace)

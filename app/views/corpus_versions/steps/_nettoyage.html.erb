@@ -4,6 +4,13 @@
 <% if @cleaning %>
   <p class="small">Texte brut : <%= @report.number(@cleaning.raw_chars) %> caractères → nettoyé : <%= @report.number(@cleaning.cleaned_chars) %>
     (<%= ((1 - @cleaning.cleaned_chars.to_f / [@cleaning.raw_chars, 1].max) * 100).round(1) %> % retirés) · nettoyage <code><%= @cleaning.cleaning_version %></code></p>
+  <% if @cleaning.same_text_as?(@corpus) %>
+    <p class="small"><%= roman_status_badge(:done) %> Le nettoyage actuel redonne exactement le texte de ce corpus : aucun retraitement nécessaire.</p>
+  <% else %>
+    <div class="rds-callout small mb-3">Le nettoyage actuel (<code><%= @cleaning.cleaning_version %></code>) donne un texte <strong>différent</strong>
+      de celui de ce corpus (<%= @report.number(@corpus.content.to_s.length) %> → <%= @report.number(@cleaning.cleaned_chars) %> caractères).
+      Les pages ci-dessous montrent le résultat du nettoyage actuel.</div>
+  <% end %>
   <% current = @cleaning.pages[@page - 1] %>
   <div class="d-flex align-items-center gap-2 mb-2">
     <%= link_to "‹ Page précédente", book_corpus_version_path(@book, @corpus, step: "nettoyage", page: @page - 1), class: "btn btn-sm btn-outline-secondary #{'disabled' if @page <= 1}" %>

@@ -3,23 +3,33 @@ require Rails.root.join("lib/roman_pipeline/document_pipeline").to_s
 # Étape 1 du pipeline : PDF -> version de corpus (texte nettoyé, chapitres, chunks macro/méso/micro).
 # Réutilise À L'IDENTIQUE le pipeline d'ingestion du laboratoire (lib/roman_pipeline).
 # Idempotent : si ce PDF (même SHA-256) a déjà une version non échouée pour ce livre, elle est réutilisée.
+# Retraitement (reprocess: true) : la version existante n'est réutilisée que si elle a été produite par
+# le pipeline ACTUEL (extraction, nettoyage, découpage) ; sinon une nouvelle version est créée.
 # Atomique : tout l'import est dans une transaction (pas de version à moitié découpée).
 module Roman
   module Ingestion
     class Importer
-      def self.call(book:, pdf_path:)
-        new(book, pdf_path).call
+      def self.call(book:, pdf_path:, reprocess: false)
+        new(book, pdf_path, reprocess).call
       end
 
-      def initialize(book, pdf_path)
+      # Versions du pipeline local enregistrées avec chaque corpus.
+      def self.pipeline_signature
+        { "extractor_version" => RomanPipeline::PdfExtractor::VERSION,
+          "chunker_version" => RomanPipeline::DocumentPipeline::SEGMENTATION_VERSION,
+          "cleaning_version" => RomanPipeline::DocumentPipeline::CLEANING_VERSION }
+      end
+
+      def initialize(book, pdf_path, reprocess = false)
         @book = book
         @pdf_path = pdf_path.to_s
+        @reprocess = reprocess
       end
 
       def call
         sha = Digest::SHA256.file(@pdf_path).hexdigest
         existing = @book.corpus_versions.where(source_sha256: sha).where.not(status: "failed").order(:version).last
-        return existing if existing
+        return existing if existing && !(@reprocess && existing.outdated_pipeline?)
 
         document = RomanPipeline::DocumentPipeline.build(@pdf_path)
         chunks = RomanPipeline::Chunker.new.build_document(document[:cleaned_text], pages: document[:pages],
@@ -31,7 +41,8 @@ module Roman
                             content_type: "application/pdf")
           corpus.update!(status: "chunking", content: document[:cleaned_text],
                          extractor_version: document[:extraction_version],
-                         chunker_version: document[:segmentation_version])
+                         chunker_version: document[:segmentation_version],
+                         cleaning_version: document[:cleaning_version])
           chapters = create_chapters(corpus, document[:sections])
           create_chunks(corpus, chunks, chapters)
           corpus.update!(status: "embedding")

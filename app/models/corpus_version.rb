@@ -35,6 +35,12 @@ class CorpusVersion < ApplicationRecord
     (where(book: book).maximum(:version) || 0) + 1
   end
 
+  # Le corpus a-t-il été produit par une version antérieure de l'extraction, du nettoyage ou du découpage ?
+  # (NULL pour cleaning_version = corpus antérieur à la migration 028, nettoyage /3 ou plus ancien.)
+  def outdated_pipeline?
+    Roman::Ingestion::Importer.pipeline_signature.any? { |column, value| self[column] != value }
+  end
+
   def locked?
     !OPEN_STATUSES.include?(status_in_database)
   end

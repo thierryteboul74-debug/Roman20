@@ -77,8 +77,13 @@ class Roman::ApiV1WorksTest < ActionDispatch::IntegrationTest
     assert_equal "macro", response.parsed_body["parent_level"]
   end
 
-  test "suggestions : les 15 questions de la campagne" do
+  test "suggestions : les 15 questions de la campagne pour SON livre, aucune pour un autre livre" do
+    @book.update!(title: "Le Tour du monde en quatre-vingts jours")
     get "/api/v1/works/#{@book.id}/suggestions"
     assert_equal 15, response.parsed_body["questions"].size
+
+    @book.update!(title: "Alice au pays des merveilles")
+    get "/api/v1/works/#{@book.id}/suggestions"
+    assert_empty response.parsed_body["questions"]
   end
 end

@@ -5,7 +5,11 @@ require Rails.root.join("lib/roman_pipeline/document_pipeline").to_s
 # les derniers résultats sont gardés en mémoire pour naviguer de page en page sans tout recalculer.
 module Roman
   class CleaningPreview
-    Result = Struct.new(:pages, :raw_chars, :cleaned_chars, :extraction_version, :cleaning_version, keyword_init: true)
+    Result = Struct.new(:pages, :raw_chars, :cleaned_chars, :extraction_version, :cleaning_version, :cleaned_sha256,
+                        keyword_init: true) do
+      # Le nettoyage ACTUEL redonne-t-il exactement le texte enregistré dans ce corpus ?
+      def same_text_as?(corpus) = cleaned_sha256 == Digest::SHA256.hexdigest(corpus.content.to_s)
+    end
 
     CACHE_SIZE = 3
     @cache = {}
@@ -29,7 +33,8 @@ module Roman
         document = RomanPipeline::DocumentPipeline.build(path)
         Result.new(pages: document[:pages].map { |p| p.slice(:page, :raw_text, :cleaned_text) },
                    raw_chars: document[:raw_text].length, cleaned_chars: document[:cleaned_text].length,
-                   extraction_version: document[:extraction_version], cleaning_version: document[:cleaning_version])
+                   extraction_version: document[:extraction_version], cleaning_version: document[:cleaning_version],
+                   cleaned_sha256: Digest::SHA256.hexdigest(document[:cleaned_text]))
       end
     end
   end

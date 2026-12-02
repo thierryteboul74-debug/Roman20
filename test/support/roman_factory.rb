@@ -17,8 +17,8 @@ module RomanFactory
   end
 
   # Corpus : 1 chapitre, 1 macro, 1 méso, 3 micro-chunks (une phrase chacun), embeddings, scellé.
-  def sealed_corpus!(book = roman_book!, seal: true)
-    corpus = CorpusVersion.start_ingestion!(book: book, source_filename: "tour.pdf", source_sha256: SecureRandom.hex(32))
+  def sealed_corpus!(book = roman_book!, seal: true, sha: SecureRandom.hex(32))
+    corpus = CorpusVersion.start_ingestion!(book: book, source_filename: "tour.pdf", source_sha256: sha)
     corpus.update!(status: "chunking", content: TEXT)
     chapter = corpus.chapters.create!(position: 0, title: "Chapitre I", start_char: 0, end_char: TEXT.length)
     whole = { corpus_version: corpus, chapter: chapter, position: 0, content: TEXT, start_char: 0, end_char: TEXT.length }

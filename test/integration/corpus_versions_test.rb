@@ -29,7 +29,7 @@ class CorpusVersionsTest < ActionDispatch::IntegrationTest
     assert_equal 0, LlmCall.count
 
     blob = ActiveStorage::Blob.order(:id).last
-    assert_enqueued_with(job: Roman::ProcessBookJob, args: [@book.id, blob.id, 3, "auto"]) do
+    assert_enqueued_with(job: Roman::ProcessBookJob, args: [@book.id, blob.id, 3, "auto", false]) do
       post launch_book_corpus_versions_path(@book), params: { blob: blob.signed_id, mode: "partial", limit: 3 }
     end
     assert_redirected_to %r{/corpus_versions/waiting\?.*sha=#{Digest::SHA256.file(tiny_pdf_path).hexdigest}}
@@ -141,12 +141,41 @@ class CorpusVersionsTest < ActionDispatch::IntegrationTest
     assert_match "Phileas", response.body
   end
 
+  test "corpus d'un pipeline antérieur : bannière, analyse en mode retraitement, lancement qui remplace le graphe" do
+    sha = Digest::SHA256.file(tiny_pdf_path).hexdigest
+    corpus = sealed_corpus!(@book, sha: sha)
+    ActiveStorage::Attachment.insert!({ name: "pdf", record_type: "CorpusVersion", record_id: corpus.id, created_at: Time.current,
+                                        blob_id: ActiveStorage::Blob.create_and_upload!(io: File.open(tiny_pdf_path), filename: "tour.pdf").id })
+
+    get book_corpus_version_path(@book, corpus)
+    assert_match "version antérieure du pipeline", response.body
+    blob = corpus.reload.pdf.blob
+
+    get preview_book_corpus_versions_path(@book, blob: blob.signed_id, reprocess: 1)
+    assert_response :success
+    assert_match "nouvelle version du corpus", response.body
+    assert_select "input[name=reprocess][value='1']"
+
+    assert_enqueued_with(job: Roman::ProcessBookJob, args: [@book.id, blob.id, nil, "always", true]) do
+      post launch_book_corpus_versions_path(@book), params: { blob: blob.signed_id, mode: "full", reprocess: "1" }
+    end
+  end
+
+  test "étape nettoyage : indique si le nettoyage actuel redonne le texte du corpus" do
+    Roman::Pipeline.process!(book: @book, pdf_path: tiny_pdf_path)
+    corpus = @book.corpus_versions.last
+    get book_corpus_version_path(@book, corpus, step: "nettoyage")
+    assert_match "aucun retraitement nécessaire", response.body
+    get book_corpus_version_path(@book, corpus)
+    assert_no_match "version antérieure du pipeline", response.body
+  end
+
   test "reprise d'un traitement inachevé (essai partiel)" do
     Roman::Pipeline.process!(book: @book, pdf_path: tiny_pdf_path, extraction_limit: 1)
     corpus = @book.corpus_versions.last
     assert Roman::CorpusReport.new(corpus).steps.find { |s| s.key == "graphe" }.status != :done
 
-    assert_enqueued_with(job: Roman::ProcessBookJob, args: [@book.id, corpus.pdf.blob.id, nil, "auto"]) do
+    assert_enqueued_with(job: Roman::ProcessBookJob, args: [@book.id, corpus.pdf.blob.id, nil, "auto", false]) do
       post resume_book_corpus_version_path(@book, corpus)
     end
   end

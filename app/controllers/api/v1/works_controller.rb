@@ -22,8 +22,11 @@ module Api
       def show = render(json: work_json(@book))
 
       # GET /api/v1/works/:id/suggestions : questions de la campagne d'évaluation, par famille.
+      # Les questions de la campagne ne valent que pour SON livre (clé `book` du fichier) : aucune pour les autres.
       def suggestions
         campaign = YAML.load_file(Rails.root.join("evaluation/questions_tour_du_monde_v1.yml"))
+        return render json: { families: {}, questions: [] } unless same_title?(campaign["book"], @book.title)
+
         render json: { families: campaign["families"], questions: campaign["questions"] }
       end
 
@@ -79,6 +82,11 @@ module Api
       end
 
       def pages(chunk) = [chunk.page_start, chunk.page_end].compact.uniq.join("–")
+
+      def same_title?(left, right)
+        normalize = ->(title) { I18n.transliterate(title.to_s).downcase.gsub(/[^a-z0-9]+/, " ").strip }
+        normalize.call(left) == normalize.call(right)
+      end
 
       def work_json(book)
         graph = book.active_graph_version

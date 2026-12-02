@@ -10,15 +10,17 @@ module Roman
 
     # activate: :auto (le graphe n'est activé que si le livre n'en a aucun d'actif)
     #           :always (le nouveau graphe remplace le graphe actif, qui est archivé)
-    def self.process!(book:, pdf_path:, extraction_limit: nil, activate: :auto, log: ->(_msg) {})
-      new(book, pdf_path, log, activate).process!(extraction_limit: extraction_limit)
+    # reprocess: true -> nouvelle version de corpus si l'existante vient d'un pipeline antérieur (nettoyage…).
+    def self.process!(book:, pdf_path:, extraction_limit: nil, activate: :auto, reprocess: false, log: ->(_msg) {})
+      new(book, pdf_path, log, activate, reprocess).process!(extraction_limit: extraction_limit)
     end
 
-    def initialize(book, pdf_path, log, activate = :auto)
+    def initialize(book, pdf_path, log, activate = :auto, reprocess = false)
       @book = book
       @pdf_path = pdf_path
       @log = log
       @activate = activate
+      @reprocess = reprocess
     end
 
     def process!(extraction_limit: nil)
@@ -40,7 +42,7 @@ module Roman
     private
 
     def ingest!
-      corpus = Ingestion::Importer.call(book: @book, pdf_path: @pdf_path)
+      corpus = Ingestion::Importer.call(book: @book, pdf_path: @pdf_path, reprocess: @reprocess)
       @log.call("Corpus v#{corpus.version} (#{corpus.status}) : #{corpus.chunks.micro.count} micro-chunks")
       return corpus if corpus.status == "sealed"
 

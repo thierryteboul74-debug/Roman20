@@ -1084,6 +1084,7 @@ CREATE TABLE public.corpus_versions (
     updated_at timestamp(6) without time zone NOT NULL,
     pipeline_run_id bigint,
     run_kind character varying DEFAULT 'ingestion'::character varying NOT NULL,
+    cleaning_version character varying,
     CONSTRAINT corpus_versions_embedding_dimensions_positive CHECK (((embedding_dimensions IS NULL) OR (embedding_dimensions > 0))),
     CONSTRAINT corpus_versions_failed_has_error CHECK ((((status)::text <> 'failed'::text) OR (error_message IS NOT NULL))),
     CONSTRAINT corpus_versions_has_ingestion_run CHECK ((((status)::text = ANY ((ARRAY['importing'::character varying, 'failed'::character varying])::text[])) OR (pipeline_run_id IS NOT NULL))),
@@ -3382,6 +3383,7 @@ ALTER TABLE ONLY public.relations
 SET search_path TO "$user", public;
 
 INSERT INTO "schema_migrations" (version) VALUES
+('20261202200028'),
 ('20261202200027'),
 ('20261202200026'),
 ('20261202200024'),

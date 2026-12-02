@@ -5,7 +5,12 @@
     <%= link_to "← Importer un autre PDF", new_book_corpus_version_path(@book), class: "rds-back" %>
     <div class="rds-head">
       <div>
-        <h1 class="rds-title">Analyse du PDF <span class="rds-kicker"><%= @blob.filename %></span></h1>
+        <h1 class="rds-title"><%= @reprocess ? "Retraitement" : "Analyse du PDF" %> <span class="rds-kicker"><%= @blob.filename %></span></h1>
+        <% if @reprocess %>
+          <div class="rds-callout mt-2">Une <strong>nouvelle version du corpus</strong> sera construite avec le pipeline actuel
+            (nettoyage <code><%= RomanPipeline::DocumentPipeline::CLEANING_VERSION %></code>), puis son graphe remplacera le graphe actif.
+            L'ancienne version est conservée (traçabilité, sources des conversations passées).</div>
+        <% end %>
         <p class="rds-lead">Analyse locale de « <%= @book.title %> », aucun appel IA. SHA-256 <code><%= @estimate.sha256.first(16) %>…</code></p>
       </div>
     </div>
@@ -43,6 +48,7 @@
         <div class="rds-section-title">Lancer le traitement</div>
         <%= form_with url: launch_book_corpus_versions_path(@book), data: { turbo_confirm: "Lancer le traitement ? Coût estimé ≈ #{roman_usd(@estimate.total_usd)} (plafond #{roman_usd(@estimate.max_usd)})" } do |f| %>
           <%= hidden_field_tag :blob, @blob.signed_id %>
+          <%= hidden_field_tag :reprocess, "1" if @reprocess %>
           <div class="rds-options mb-3">
             <label class="rds-option" for="mode_full">
               <%= radio_button_tag :mode, "full", true, class: "form-check-input mt-1" %>
@@ -58,7 +64,7 @@
             </label>
           </div>
           <div class="form-check mb-3">
-            <%= check_box_tag :activate, "always", false, class: "form-check-input" %>
+            <%= check_box_tag :activate, "always", @reprocess, class: "form-check-input", disabled: @reprocess %>
             <%= label_tag :activate, "Remplacer le graphe actif du livre (sinon, activé seulement s'il n'y en a pas)", class: "form-check-label small" %>
           </div>
           <%= f.submit "Lancer (appels IA payants)", class: "btn btn-danger" %>

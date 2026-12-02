@@ -195,7 +195,7 @@ export default function ChatView({ work, onOpen, onBudget, compact = false, inje
           <span className="muted">Chaque question est un appel réel (≈ 0,002 à 0,004 $).</span>
         </div>
         {error && <p className="error">Erreur : {error}</p>}
-        {campaign && (
+        {campaign?.questions?.length > 0 && (
           <details className="campaign" open={!compact && history.length === 0}>
             <summary>Questions de la campagne d'évaluation ({campaign.questions.length})</summary>
             {Object.entries(campaign.families).map(([code, name]) => (

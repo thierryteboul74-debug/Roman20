@@ -23,6 +23,19 @@
       <% end %>
     </div>
 
+    <% newer = @book.corpus_versions.where(source_sha256: @corpus.source_sha256).where("version > ?", @corpus.version).where.not(status: "failed").last %>
+    <% if newer %>
+      <div class="rds-callout mb-4">Une version plus récente de ce corpus existe :
+        <%= link_to "version #{newer.version}", book_corpus_version_path(@book, newer) %> (<%= newer.status %>).</div>
+    <% elsif @corpus.status == "sealed" && @corpus.outdated_pipeline? && @corpus.pdf.attached? %>
+      <div class="rds-callout d-flex justify-content-between align-items-center flex-wrap gap-2 mb-4">
+        <span>Ce corpus a été produit par une version antérieure du pipeline
+          (nettoyage <code><%= @corpus.cleaning_version || "antérieur à /4" %></code>, actuel <code><%= RomanPipeline::DocumentPipeline::CLEANING_VERSION %></code>).
+          <%= link_to "Comparer le nettoyage", book_corpus_version_path(@book, @corpus, step: "nettoyage") %> avant de décider.</span>
+        <%= link_to "Retraiter avec le pipeline actuel", preview_book_corpus_versions_path(@book, blob: @corpus.pdf.blob.signed_id, reprocess: 1),
+                    class: "btn btn-sm btn-outline-primary" %>
+      </div>
+    <% end %>
     <% unless @progress.finished? %>
       <%= render "corpus_versions/progress_frame", progress: @progress %>
     <% end %>

@@ -2,15 +2,16 @@
 # Relançable : le pipeline reprend là où il s'était arrêté, sans repayer ce qui est déjà fait.
 #   limit    : nombre maximal d'extractions du graphe (essai partiel) ; nil = traitement complet
 #   activate : "auto" (activé si le livre n'a pas de graphe actif) ou "always" (remplace le graphe actif)
+#   reprocess : true = nouvelle version de corpus si l'existante vient d'un pipeline antérieur
 module Roman
   class ProcessBookJob < ApplicationJob
     queue_as :default
 
-    def perform(book_id, blob_id, limit = nil, activate = "auto")
+    def perform(book_id, blob_id, limit = nil, activate = "auto", reprocess = false)
       blob = ActiveStorage::Blob.find(blob_id)
       blob.open do |file|
         Roman::Pipeline.process!(book: Book.find(book_id), pdf_path: file.path, extraction_limit: limit,
-                                 activate: activate == "always" ? :always : :auto,
+                                 activate: activate == "always" ? :always : :auto, reprocess: reprocess,
                                  log: ->(message) { Rails.logger.info("[Roman::Pipeline] #{message}") })
       end
     ensure

@@ -39,6 +39,7 @@ class CorpusVersionsController < ApplicationController
 
   def preview
     @blob = find_blob
+    @reprocess = params[:reprocess] == "1"
     @estimate = @blob.open { |file| Roman::Estimator.call(file.path) }
     @budget = AiBudget.current
   end
@@ -46,10 +47,12 @@ class CorpusVersionsController < ApplicationController
   def launch
     blob = find_blob
     limit = params[:mode] == "partial" ? params[:limit].to_i.clamp(1, 1000) : nil
-    activate = params[:activate] == "always" ? "always" : "auto"
+    reprocess = params[:reprocess] == "1"
+    activate = params[:activate] == "always" || reprocess ? "always" : "auto"
     sha = blob.open { |file| Digest::SHA256.file(file.path).hexdigest }
-    Roman::ProcessBookJob.perform_later(@book.id, blob.id, limit, activate)
+    Roman::ProcessBookJob.perform_later(@book.id, blob.id, limit, activate, reprocess)
     notice = limit ? "Essai partiel lancé (#{limit} extractions)." : "Traitement complet lancé."
+    notice = "Retraitement avec le pipeline actuel : #{notice.downcase}" if reprocess
     redirect_to waiting_book_corpus_versions_path(@book, sha: sha, since: Time.current.to_i), notice: notice
   end
 
@@ -82,7 +85,7 @@ class CorpusVersionsController < ApplicationController
     end
 
     limit = params[:limit].presence&.to_i&.clamp(1, 1000)
-    Roman::ProcessBookJob.perform_later(@book.id, @corpus.pdf.blob.id, limit, "auto")
+    Roman::ProcessBookJob.perform_later(@book.id, @corpus.pdf.blob.id, limit, "auto", false)
     redirect_to book_corpus_version_path(@book, @corpus), notice: "Reprise lancée#{" (#{limit} extractions)" if limit}."
   end
 
