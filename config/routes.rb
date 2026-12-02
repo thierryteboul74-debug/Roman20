@@ -1,6 +1,16 @@
 Rails.application.routes.draw do
   devise_for :users
-  root to: "pages#home"
+  # root to: "pages#home"
+
+  # Connecté : la racine (/) ouvre la bibliothèque
+  authenticated :user do
+    root to: "books#index", as: :authenticated_root
+  end
+
+  # Pas connecté : la racine (/) ouvre la page de connexion
+  devise_scope :user do
+    root to: "devise/sessions#new"
+  end
   # Define your application routes per the DSL in https://guides.rubyonrails.org/routing.html
 
   # Reveal health status on /up that returns 200 if the app boots with no exceptions, otherwise 500.

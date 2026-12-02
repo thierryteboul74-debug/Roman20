@@ -3,7 +3,8 @@ class BooksController < ApplicationController
   before_action :set_book, only: [:show, :destroy]
   # GET /books : affiche la liste de tous les livres
   def index
-    @books = Book.all
+     # includes charge auteurs et genres d'un coup (l'étagère les affiche pour chaque livre)
+    @books = Book.includes(:author, :genres).order(:title)
   end
 
   # GET /books/:id : affiche un seul livre

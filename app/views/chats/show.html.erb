@@ -1,16 +1,16 @@
 <%= turbo_stream_from @chat %>
 
-<div class="container my-5" style="max-width: 760px;">
-  <%= link_to "← Mes conversations", book_chats_path(@book), class: "text-decoration-none" %>
-  <h1 class="h4 mt-3 mb-1"><%= @book.title %></h1>
-  <p class="text-muted mb-4"><%= @chat.title %></p>
+<div class="page page--narrow chat">
+  <%= link_to book_chats_path(@book), class: "back-link" do %>
+    <i class="fa-solid fa-arrow-left"></i> Mes conversations
+  <% end %>
 
-  <div id="messages"
-       data-controller="chat-scroll"
-       class="d-flex flex-column gap-3 mb-4 overflow-auto pe-2"
-       style="height: 60vh;">
+  <h1 class="chat__title"><%= link_to @book.title, book_path(@book) %></h1>
+  <p class="chat__subtitle"><%= @chat.title %></p>
+
+  <div id="messages" class="chat__messages" data-controller="chat-scroll">
     <% if @messages.empty? %>
-      <p id="empty_state" class="text-muted">Pose ta première question sur « <%= @book.title %> ».</p>
+      <p id="empty_state" class="chat__empty">Pose ta première question sur « <%= @book.title %> ».</p>
     <% end %>
 
     <%= render partial: "messages/message", collection: @messages %>

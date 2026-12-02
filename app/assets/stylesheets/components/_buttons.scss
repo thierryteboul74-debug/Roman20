@@ -1,0 +1,31 @@
+// Les couleurs et la forme en pilule viennent des variables Bootstrap
+// (config/_bootstrap_variables.scss). Ici : hauteur tactile et bouton de suppression.
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: 44px;
+  &.btn-sm {
+    min-height: 36px;
+  }
+  &:focus-visible {
+    box-shadow: 0 0 0 3px rgba($prune, 0.3);
+  }
+}
+// Bouton de suppression discret (contour rouge sombre)
+.btn-quiet-danger {
+  border: 1px solid $danger-line;
+  background: transparent;
+  color: $danger-ink;
+  &:hover,
+  &:focus-visible {
+    border-color: $danger-ink;
+    background: rgba($danger-ink, 0.08);
+    color: $danger-ink;
+  }
+}
+// button_to entoure chaque bouton d'un petit formulaire
+.button_to {
+  margin: 0;
+}

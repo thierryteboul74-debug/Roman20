@@ -1,23 +1,25 @@
-<div class="container my-5" style="max-width: 760px;">
-  <h1 class="h4"><%= @book.title %></h1>
+<div class="page page--narrow">
+  <%= link_to book_path(@book), class: "back-link" do %>
+    <i class="fa-solid fa-arrow-left"></i> <%= @book.title %>
+  <% end %>
 
-  <div class="d-flex justify-content-between align-items-center mt-3 mb-4">
-    <h2 class="h5 mb-0">Mes conversations</h2>
+  <div class="page-head">
+    <h1 class="section-title">Mes conversations</h1>
     <%= button_to "Nouvelle conversation", book_chats_path(@book), method: :post, class: "btn btn-primary btn-sm" %>
   </div>
 
   <% if @chats.empty? %>
-    <p class="text-muted">Aucune conversation pour ce livre.</p>
+    <p class="empty-state">Aucune conversation pour ce livre.</p>
   <% else %>
-    <div class="list-group">
+    <ul class="conversation-list">
       <% @chats.each do |chat| %>
-        <%= link_to book_chat_path(@book, chat), class: "list-group-item list-group-item-action" do %>
-          <div class="d-flex justify-content-between">
+         <li>
+          <%= link_to book_chat_path(@book, chat), class: "conversation-list__item" do %>
             <span><%= chat.title %></span>
-            <small class="text-muted"><%= chat.messages.count %> messages</small>
-          </div>
-        <% end %>
+            <span class="conversation-list__count"><%= pluralize(chat.messages.count, "message") %></span>
+          <% end %>
+        </li>
       <% end %>
-    </div>
+    </ul>
   <% end %>
 </div>

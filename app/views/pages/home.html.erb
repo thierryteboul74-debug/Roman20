@@ -1,36 +1,22 @@
-<div class="container my-5" style="max-width: 900px;">
-  <div class="text-center mb-5">
-    <h1 class="display-5">Roman 2.0</h1>
-    <p class="lead text-muted">Tout commence par une question… Choisis un livre et discute avec lui.</p>
+<section class="home-hero">
+  <h1 class="home-hero__title">Roman 2.0</h1>
+  <p class="home-hero__lead">Tout commence par une question… Choisis un livre et discute avec lui.</p>
 
-    <% unless user_signed_in? %>
-      <%= link_to "Se connecter pour commencer", new_user_session_path, class: "btn btn-primary btn-lg mt-2" %>
-    <% end %>
-  </div>
+  <% unless user_signed_in? %>
+    <div class="home-hero__cta">
+      <%= link_to "Se connecter pour commencer", new_user_session_path, class: "btn btn-primary btn-lg" %>
+    </div>
+  <% end %>
+</section>
+<div class="home-books">
 
   <% if @books.empty? %>
-    <p class="text-center text-muted">Aucun livre pour le moment.</p>
+    <p class="empty-state">Aucun livre pour le moment.</p>
   <% else %>
-    <div class="row g-4">
+    <div class="book-grid">
       <% @books.each do |book| %>
-        <div class="col-12 col-md-6 col-lg-4">
-          <div class="card h-100">
-            <% if book.image.present? %>
-              <%= image_tag book.image, alt: "Couverture de #{book.title}", class: "card-img-top", style: "height: 220px; object-fit: cover;" %>
-            <% end %>
-            <div class="card-body d-flex flex-column">
-              <h5 class="card-title"><%= link_to book.title, book_path(book), class: "text-decoration-none" %></h5>
-              <p class="card-text text-muted"><%= book.author.first_name %> <%= book.author.last_name %></p>
-
-              <% if user_signed_in? %>
-                <div class="mt-auto d-flex gap-2">
-                  <%= button_to "Nouvelle conversation", book_chats_path(book), method: :post, class: "btn btn-primary btn-sm" %>
-                  <%= link_to "Mes conversations", book_chats_path(book), class: "btn btn-outline-primary btn-sm" %>
-                </div>
-              <% end %>
-            </div>
-          </div>
-        </div>
+        <%# Les boutons de conversation ne s'affichent que si on est connecté %>
+        <%= render "books/card", book: book, actions: user_signed_in? %>
       <% end %>
     </div>
   <% end %>

@@ -1,12 +1,68 @@
-.navbar-lewagon {
-  justify-content: space-between;
-  background: white;
-}
-
-.navbar-lewagon .navbar-collapse {
-  flex-grow: 0;
-}
-
-.navbar-lewagon .navbar-brand img {
-  width: 40px;
+// Barre du haut : logo, onglets, compte.
+// Le HTML est dans app/views/shared/_navbar.html.erb
+.app-navbar {
+  display: flex;
+  align-items: center;
+  gap: 2.25rem;
+  min-height: 68px;
+  padding: 0 2rem;
+  background: $surface;
+  border-bottom: 1px solid $line;
+  &__brand {
+    font-family: $headers-font;
+    font-size: 1.5rem;
+    font-weight: 700;
+    line-height: 1;
+    color: $prune;
+    text-decoration: none;
+    &:hover {
+      color: $prune-dark;
+    }
+  }
+  &__tabs {
+    display: flex;
+    gap: 1.75rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  &__tab {
+    display: block;
+    padding: 1.4rem 0.15rem 1.25rem;
+    border-bottom: 3px solid transparent;
+    font-weight: 500;
+    color: $muted;
+    text-decoration: none;
+    &:hover {
+      color: $ink;
+    }
+    &.is-active {
+      border-bottom-color: $prune;
+      font-weight: 700;
+      color: $ink;
+    }
+  }
+  &__account {
+    margin-left: auto;
+  }
+  &__avatar {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 40px;
+    height: 40px;
+    border: 0;
+    border-radius: 50%;
+    background: $sand;
+    color: $prune;
+    @include focus-ring;
+  }
+  @include on-mobile {
+    flex-wrap: wrap;
+    gap: 0.5rem 1.25rem;
+    padding: 0.5rem 1rem;
+    &__tab {
+      padding: 0.6rem 0.15rem 0.5rem;
+    }
+  }
 }

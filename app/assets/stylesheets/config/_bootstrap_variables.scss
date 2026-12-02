@@ -7,22 +7,42 @@
 // General style
 $font-family-sans-serif: $body-font;
 $headings-font-family:   $headers-font;
-$body-bg:                $light-gray;
+$headings-font-weight:   700;
+$headings-color:         $ink;
+$body-bg:                $cream;
 $font-size-base:         1rem;
 
 // Colors
-$body-color: $gray;
-$primary:    $blue;
+$body-color: $ink;
+$primary:    $prune;
 $success:    $green;
 $info:       $yellow;
-$danger:     $red;
+$danger:     $danger-ink;
 $warning:    $orange;
 
-// Buttons & inputs' radius
-$border-radius-sm:            .0625rem;
-$border-radius:               .125rem;
-$border-radius-lg:            .25rem;
-$border-radius-xl:            .5rem;
-$border-radius-xxl:           1rem;
+// Links
+$link-color:       $prune;
+$link-hover-color: $prune-dark;
+// Borders and radius
+$border-color:                $line;
+$border-radius-sm:            .5rem;
+$border-radius:               .75rem;
+$border-radius-lg:            1rem;
+$border-radius-xl:            1.25rem;
+$border-radius-xxl:           1.5rem;
+// Buttons : en forme de pilule
+$btn-border-radius:    1.5rem;
+$btn-border-radius-sm: 1.5rem;
+$btn-border-radius-lg: 1.5rem;
+$btn-font-weight:      600;
+$btn-padding-x:        1.4rem;
+// Inputs
+$input-bg:                       #FFFFFF;
+$input-border-color:             $line;
+$input-focus-border-color:       $prune;
+$input-focus-box-shadow:         0 0 0 .2rem rgba($prune, .2);
+$input-padding-y:                .7rem;
+$input-padding-x:                1rem;
+
 
 // Override other variables below!

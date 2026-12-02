@@ -1,64 +1,78 @@
 <%# Page de détail d'un livre : GET /books/:id %>
 <%# @book vient de BooksController#show (rempli par set_book) %>
-<h1><%= @book.title %></h1>
-
-<p>
-  Auteur : <%= @book.author.first_name %> <%= @book.author.last_name %>
-</p>
-
-<% if @book.genres.any? %>
-  <p>
-  Genres :
-  <% @book.genres.each do |genre| %>
-    <%= genre.name %>
+<div class="page">
+  <%= link_to books_path, class: "back-link" do %>
+    <i class="fa-solid fa-arrow-left"></i> Bibliothèque
   <% end %>
-</p>
-<% end %>
 
-
-<% if @book.image.present? %>
-<%= image_tag @book.image, alt: "Couverture de #{@book.title}", width: 200 %>
-<% end %>
-<%# On n'affiche une information que si elle est renseignée %>
-<% if @book.publication_year.present? %>
-  <p>Année de publication : <%= @book.publication_year %></p>
-<% end %>
-
-<% if @book.page_number.present? %>
-  <p>Nombre de pages : <%= @book.page_number %></p>
-<% end %>
-
-<% if @book.awards.present? %>
-  <p>Prix : <%= @book.awards %></p>
-<% end %>
-
-<% if @book.description.present? %>
-  <h2>Description</h2>
-  <p><%= @book.description %></p>
-<% end %>
-
-<%# Zone suggestions : @same_author_books vient de BooksController#show %>
-<% if @same_author_books.any? %>
-  <h2>Du même auteur</h2>
-  <ul>
-    <% @same_author_books.each do |book| %>
-      <li>
-        <% if book.image.present? %>
-          <%= image_tag book.image, alt: "Couverture de #{book.title}", width: 80 %>
-        <% end %>
-        <%= link_to book.title, book_path(book) %>
-      </li>
+<section class="book-hero">
+    <% if @book.image.present? %>
+      <%= image_tag @book.image, alt: "Couverture de #{@book.title}", class: "book-hero__cover" %>
+    <% else %>
+      <div class="book-hero__cover book-hero__cover--empty" aria-hidden="true"><i class="fa-solid fa-book"></i></div>
     <% end %>
-  </ul>
-<% end %>
-<%# Discuter avec ce livre : crée une conversation (POST /books/:book_id/chats) ou ouvre l'historique %>
-<div class="d-flex gap-2 my-4">
-  <%= button_to "Nouvelle conversation", book_chats_path(@book), method: :post, class: "btn btn-primary" %>
-  <%= link_to "Mes conversations", book_chats_path(@book), class: "btn btn-outline-primary" %>
-</div>
 
-<%= link_to "Retour à la bibliothèque", books_path %>
-<%# button_to crée un petit formulaire qui envoie DELETE /books/:id %>
-<%= button_to "Supprimer ce livre", book_path(@book),
-      method: :delete,
-      data: { turbo_confirm: "Supprimer ce livre ?" } %>
+<div class="book-hero__content">
+      <% if @book.genres.any? %>
+        <div class="chips">
+          <% @book.genres.each do |genre| %>
+            <span class="chip"><%= genre.name %></span>
+          <% end %>
+        </div>
+      <% end %>
+      <h1 class="book-hero__title"><%= @book.title %></h1>
+      <%# On n'affiche une information que si elle est renseignée %>
+      <% facts = {
+           "Auteur" => "#{@book.author.first_name} #{@book.author.last_name}",
+           "Parution" => @book.publication_year,
+           "Pages" => @book.page_number,
+           "Distinctions" => @book.awards
+         }.select { |_label, value| value.present? } %>
+      <% if facts.any? %>
+        <dl class="book-facts">
+          <% facts.each do |label, value| %>
+            <div class="book-facts__item">
+              <dt><%= label %></dt>
+              <dd><%= value %></dd>
+            </div>
+          <% end %>
+        </dl>
+      <% end %>
+      <% if @book.description.present? %>
+        <div class="book-hero__summary">
+          <h2>Résumé</h2>
+          <p><%= @book.description %></p>
+        </div>
+      <% end %>
+      <%# Discuter avec ce livre : crée une conversation (POST /books/:book_id/chats) ou ouvre l'historique %>
+      <div class="book-hero__actions">
+        <%= button_to book_chats_path(@book), method: :post, class: "btn btn-primary" do %>
+          <i class="fa-regular fa-paper-plane"></i> Discuter avec Roman 2.0
+        <% end %>
+        <%= link_to "Mes conversations", book_chats_path(@book), class: "btn btn-outline-primary" %>
+      </div>
+    </div>
+  </section>
+  <%# Zone suggestions : @same_author_books vient de BooksController#show %>
+  <% if @same_author_books.any? %>
+    <section class="book-suggestions">
+      <h2 class="section-title">Suggestions</h2>
+      <div class="book-grid book-grid--compact">
+        <% @same_author_books.each do |book| %>
+          <%= render "books/card", book: book, compact: true %>
+        <% end %>
+      </div>
+    </section>
+  <% end %>
+
+
+<div class="book-danger">
+    <%# button_to crée un petit formulaire qui envoie DELETE /books/:id %>
+    <%= button_to book_path(@book),
+          method: :delete,
+          class: "btn btn-quiet-danger",
+          data: { turbo_confirm: "Supprimer ce livre ?" } do %>
+      <i class="fa-regular fa-trash-can"></i> Supprimer ce livre
+    <% end %>
+</div>
+</div>
