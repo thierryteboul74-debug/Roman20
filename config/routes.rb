@@ -15,8 +15,16 @@ Rails.application.routes.draw do
   # root "posts#index"
 
   resources :books, only: [:index, :show, :new, :create, :destroy] do
-    # Roman 2.0 : import d'un PDF (version de corpus) et suivi du pipeline
-    resources :corpus_versions, only: [:index, :new, :create]
+    # Roman 2.0 : contrôle de l'import d'un PDF (analyse gratuite, lancement) et suivi des étapes du pipeline
+    resources :corpus_versions, only: [:index, :new, :create, :show] do
+      collection do
+        get :preview   # analyse gratuite du PDF déposé : chapitres, chunks, coût estimé
+        post :launch   # lance le traitement (appels IA payants)
+      end
+      member do
+        post :resume   # reprend un traitement inachevé
+      end
+    end
 
     # index   GET    /books
     # show    GET    /books/:id
@@ -46,6 +54,8 @@ Rails.application.routes.draw do
   # Roman 2.0 : page SANDPIT provisoire (banc de test RAG + GraphRAG), à retirer quand l'application
   # sera finalisée, avec l'API JSON qu'elle utilise. Réservées aux utilisateurs connectés.
   get "sandpit", to: "sandpit#show"
+  # Roman 2.0 : tableau de bord du pipeline (livres de l'utilisateur et état de leur traitement)
+  get "pipeline", to: "pipelines#index"
   namespace :api, defaults: { format: :json } do
     namespace :v1 do
       resources :works, only: [:index, :show] do

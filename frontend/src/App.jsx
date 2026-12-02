@@ -31,8 +31,8 @@ export default function App() {
         <div className="brand" onClick={() => setWork(null)}>
           <div className="mark">R2</div>
           <div>
-            <div className="brand-title">Roman 2.0 · sandpit</div>
-            <div className="brand-sub">{work ? `${work.title} — ${work.author}` : "RAG + GraphRAG"}</div>
+            <div className="brand-title">Roman 2.0</div>
+            <div className="brand-sub">Sandpit · {work ? `${work.title} — ${work.author}` : "RAG + GraphRAG"}</div>
           </div>
         </div>
         {work && (

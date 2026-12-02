@@ -11,7 +11,8 @@ import { SummaryBody } from "./ChaptersView";
 //  - clic : détail de l'entité ; « Développer » : ajoute ses N meilleurs voisins ;
 //  - filtres : types d'entités, confiance minimale, nombre de liens affichés ;
 //  - surlignage des entités et faits utilisés par la dernière réponse du chat.
-export const TYPE_COLORS = { character: "#38bdf8", location: "#34d399", organization: "#c084fc", object: "#eab308", other: "#94a3b8" };
+// Couleurs du système de design Roman 2.0 : personnages prune, lieux beige, organisations cuivre, objets sable.
+export const TYPE_COLORS = { character: "#4a2333", location: "#eadcc6", organization: "#a0562b", object: "#c9a27a", other: "#b8aaa2" };
 export const TYPE_LABELS = { character: "Personnages", location: "Lieux", organization: "Organisations", object: "Objets", other: "Autres" };
 // Questions proposées pour une entité, selon son TYPE (on ne demande pas « Qui est Suez ? »).
 // Formulations neutres (guillemets) pour éviter les accords et les articles (« à Suez », « en Inde »…).

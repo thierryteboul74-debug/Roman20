@@ -1,0 +1,26 @@
+<h2>5. Embeddings</h2>
+<% micro = @report.chunk_counts["micro"].to_i %>
+<% embed_calls = @report.calls.where(purpose: "embedding", pipeline_run_id: @corpus.pipeline_run_id) %>
+<div class="row g-3 mb-3">
+  <div class="col-md-4"><div class="rds-stat"><div class="rds-stat-value"><%= @report.embedded %> / <%= micro %></div><div class="small text-muted">micro-chunks vectorisés</div>
+    <div class="progress mt-2" style="height: 6px"><div class="progress-bar" style="width: <%= micro.zero? ? 0 : (100.0 * @report.embedded / micro).round %>%"></div></div></div></div>
+  <div class="col-md-4"><div class="rds-stat"><div class="rds-stat-value" style="font-size:1.15rem"><%= @corpus.embedding_model || RomanAi.config.embeddings.model %></div>
+    <div class="small text-muted"><%= @corpus.embedding_dimensions || RomanAi.config.embeddings.dimensions %> dimensions · <%= @corpus.embedding_provider || RomanAi.config.embeddings.provider %></div></div></div>
+  <div class="col-md-4"><div class="rds-stat"><div class="rds-stat-value" style="font-size:1.15rem"><%= embed_calls.count %> appels · <%= roman_usd(embed_calls.sum(:cost_usd), 5) %></div>
+    <div class="small text-muted"><%= @report.number(embed_calls.sum(:input_tokens)) %> tokens · lots de <%= RomanAi.config.ingestion.embedding_batch_size %> textes</div></div></div>
+</div>
+<% if @sample %>
+  <h3 class="h6">Proximité de sens : les 5 micro-chunks les plus proches</h3>
+  <p class="small text-muted">Calcul local (distance cosinus, pgvector), aucun appel IA. Plus la distance est faible, plus les passages se ressemblent par le sens.
+    <%= link_to "Autre passage au hasard", book_corpus_version_path(@book, @corpus, step: "embeddings", offset: rand([micro - 1, 1].max)) %></p>
+  <div class="rds-bubble mb-3 small"><strong>Passage de référence</strong> — micro #<%= @sample.position %>, <%= @sample.chapter&.title %>, p. <%= @sample.page_start %>
+    <div style="white-space: pre-wrap"><%= @sample.content %></div></div>
+  <% @neighbors.each do |neighbor| %>
+    <div class="border rounded p-2 mb-2 small"><span class="badge text-bg-info">distance <%= neighbor.neighbor_distance.round(3) %></span>
+      micro #<%= neighbor.position %>, <%= neighbor.chapter&.title %>, p. <%= neighbor.page_start %> ·
+      <%= link_to "prendre comme référence", book_corpus_version_path(@book, @corpus, step: "embeddings", chunk_id: neighbor.id) %>
+      <div style="white-space: pre-wrap"><%= neighbor.content.truncate(600) %></div></div>
+  <% end %>
+<% else %>
+  <p class="text-muted">Aucun embedding pour l'instant.</p>
+<% end %>

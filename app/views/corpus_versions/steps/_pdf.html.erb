@@ -1,0 +1,15 @@
+<h2>1. PDF source</h2>
+<div class="rds-table-wrap d-inline-block mb-3"><table class="table table-sm w-auto mb-0">
+  <tr><th>Fichier</th><td><%= @corpus.source_filename %></td></tr>
+  <tr><th>SHA-256</th><td><code><%= @corpus.source_sha256 %></code></td></tr>
+  <tr><th>Pages</th><td><%= @corpus.chunks.maximum(:page_end) || "—" %></td></tr>
+  <tr><th>Langue</th><td><%= @corpus.language %></td></tr>
+  <tr><th>Importé le</th><td><%= @corpus.created_at %></td></tr>
+  <% if @corpus.pdf.attached? %>
+    <tr><th>Taille</th><td><%= @report.human_size(@corpus.pdf.byte_size) %></td></tr>
+    <tr><th>Fichier conservé</th><td><%= link_to "Télécharger le PDF", rails_blob_path(@corpus.pdf, disposition: "attachment") %></td></tr>
+  <% else %>
+    <tr><th>Fichier conservé</th><td class="text-muted">non (livre transféré par <code>roman:import</code>). Déposer le même PDF depuis
+      « Importer un PDF » le rattache sans rien retraiter, et active la comparaison du nettoyage.</td></tr>
+  <% end %>
+</table></div>

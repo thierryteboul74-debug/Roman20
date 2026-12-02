@@ -4,13 +4,16 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Roman 2.0 — Sandpit RAG + GraphRAG</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Playfair+Display:wght@600;700&display=swap">
     <% if @built %>
       <link rel="stylesheet" href="/sandpit_assets/sandpit.css?v=<%= @version %>">
     <% end %>
     <style>
-      .sandpit-back { position: fixed; right: 12px; bottom: 10px; z-index: 1000; font: 12px system-ui, sans-serif;
-                      background: #fff; border: 1px solid #ccc; border-radius: 6px; padding: 4px 8px;
-                      color: #333; text-decoration: none; opacity: .85; }
+      .sandpit-back { position: fixed; right: 14px; bottom: 12px; z-index: 1000; font: 600 12.5px Inter, system-ui, sans-serif;
+                      background: #fffdf9; border: 1px solid #d8c8b6; border-radius: 999px; padding: 6px 14px;
+                      color: #351824; text-decoration: none; }
+      .sandpit-back:hover { border-color: #4a2333; }
     </style>
   </head>
   <body>

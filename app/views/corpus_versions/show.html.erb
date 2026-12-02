@@ -1,0 +1,48 @@
+<% content_for :title, "#{@book.title} : corpus v#{@corpus.version}" %>
+<% roman_design_assets %>
+<% if @report.running? %>
+  <% content_for :head do %><meta http-equiv="refresh" content="10"><% end %>
+<% end %>
+<div class="rds">
+  <div class="rds-frame wide">
+    <%= link_to "← #{@book.title}", book_corpus_versions_path(@book), class: "rds-back" %>
+    <div class="rds-head">
+      <div>
+        <h1 class="rds-title"><%= @book.title %> <span class="rds-kicker">Corpus v<%= @corpus.version %></span></h1>
+        <p class="rds-lead"><%= roman_raw_badge(@corpus.status) %> <%= @corpus.source_filename %> · SHA-256 <code><%= @corpus.source_sha256.first(12) %>…</code>
+          <% if @report.running? %> · <%= roman_status_badge(:running) %> page actualisée toutes les 10 s<% end %></p>
+      </div>
+      <% if @report.resumable? %>
+        <% if @corpus.pdf.attached? %>
+          <%= form_with url: resume_book_corpus_version_path(@book, @corpus), class: "d-flex gap-2 align-items-center",
+                        data: { turbo_confirm: "Reprendre le traitement ? Seules les étapes manquantes sont payées." } do %>
+            <%= number_field_tag :limit, nil, min: 1, max: 1000, placeholder: "toutes", class: "form-control form-control-sm", style: "width: 6rem",
+                                 title: "Nombre maximal d'extractions du graphe (vide = toutes)" %>
+            <%= submit_tag "Reprendre le traitement", class: "btn btn-warning" %>
+          <% end %>
+        <% else %>
+          <div class="rds-callout small">Traitement inachevé : dépose à nouveau le PDF pour le reprendre.</div>
+        <% end %>
+      <% end %>
+    </div>
+
+    <div class="row g-4">
+      <nav class="col-lg-3">
+        <div class="rds-options" style="position: sticky; top: 16px;">
+          <%= link_to book_corpus_version_path(@book, @corpus), class: "rds-option #{'on' if @step.nil?}" do %>
+            <div class="rds-option-title">Vue d'ensemble</div>
+          <% end %>
+          <% @report.steps.each do |step| %>
+            <%= link_to book_corpus_version_path(@book, @corpus, step: step.key), class: "rds-option #{'on' if @step == step.key}" do %>
+              <div class="rds-option-title"><span><%= step.label %></span><%= roman_status_badge(step.status) %></div>
+              <div class="rds-option-text"><%= step.summary %></div>
+            <% end %>
+          <% end %>
+        </div>
+      </nav>
+      <main class="col-lg-9">
+        <%= render(@step ? "corpus_versions/steps/#{@step}" : "corpus_versions/steps/overview") %>
+      </main>
+    </div>
+  </div>
+</div>

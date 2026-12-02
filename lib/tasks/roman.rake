@@ -1,45 +1,13 @@
 namespace :roman do
   desc "Estime le volume d'appels et le coût du pipeline pour un PDF, SANS appel API (PDF=chemin)"
   task estimate: :environment do
-    require Rails.root.join("lib/roman_pipeline/document_pipeline").to_s
-    path = ENV.fetch("PDF")
-    document = RomanPipeline::DocumentPipeline.build(path)
-    chunks = RomanPipeline::Chunker.new.build_document(document[:cleaned_text], pages: document[:pages],
-                                                                                sections: document[:sections])
-    micro = chunks.select { |c| c[:level] == "micro" }
-    gateway = Roman::Ai::Gateway.new(budget: nil, client: nil)
-    settings = RomanAi.config
-    embed_tokens = gateway.estimate_tokens(micro.sum("") { |c| c[:text] })
-    system = Roman::KnowledgeGraph::Prompt.system(Predicate.active.order(:code).to_a)
-    extraction_in = micro.sum { |c| gateway.estimate_tokens(system + c[:text]) + 30 }
-    extraction_out = micro.size * 1200 # hypothèse moyenne (le plafond est max_output_tokens)
-    embed_cost = AiBudget.cost_for(model: settings.embeddings.model, input_tokens: embed_tokens, output_tokens: 0)
-    kg_cost = AiBudget.cost_for(model: settings.kg_extraction.model, input_tokens: extraction_in,
-                                output_tokens: extraction_out)
-    kg_max = AiBudget.cost_for(model: settings.kg_extraction.model, input_tokens: extraction_in,
-                               output_tokens: micro.size * settings.kg_extraction.max_output_tokens)
-    puts "#{document[:pages].size} pages, #{micro.size} micro-chunks"
-    puts "Embeddings (#{settings.embeddings.model}) : #{(micro.size / settings.ingestion.embedding_batch_size.to_f).ceil} appels, " \
-         "≈ #{embed_tokens} tokens, ≈ #{embed_cost} $"
-    puts "Extraction KG (#{settings.kg_extraction.model}) : #{micro.size} appels, ≈ #{extraction_in} tokens en entrée, " \
-         "≈ #{kg_cost} $ (plafond si toutes les sorties atteignent max_output_tokens : #{kg_max} $)"
-    puts "Consolidation : déterministe, 0 $"
-    sections = document[:sections].size
-    sum = settings.summarization
-    sum_in = gateway.estimate_tokens(document[:cleaned_text]) + (sections * 900)
-    sum_cost = AiBudget.cost_for(model: sum.model, input_tokens: sum_in + (sections * 500),
-                                 output_tokens: (sections * 600) + 1500)
-    sum_max = AiBudget.cost_for(model: sum.model, input_tokens: sum_in + (sections * 500),
-                                output_tokens: (sections * sum.chapter_max_output_tokens) + sum.book_max_output_tokens)
-    puts "Résumés (#{sum.model}) : #{sections} chapitres + 1 synopsis, ≈ #{sum_cost} $ (plafond #{sum_max} $)"
-    macros = chunks.select { |c| c[:level] == "macro" }
-    macro_in = macros.sum { |c| gateway.estimate_tokens(Roman::Summaries::Prompt::MACRO_SYSTEM + c[:text]) }
-    macro_cost = AiBudget.cost_for(model: sum.model, input_tokens: macro_in, output_tokens: macros.size * 350)
-    macro_max = AiBudget.cost_for(model: sum.model, input_tokens: macro_in, output_tokens: macros.size * sum.macro_max_output_tokens)
-    puts "Résumés d'épisodes (#{sum.model}) : #{macros.size} chunks macro, ≈ #{macro_cost} $ (plafond #{macro_max} $)"
-    sum_cost += macro_cost
-    sum_max += macro_max
-    puts "TOTAL estimé ≈ #{(embed_cost + kg_cost + sum_cost).round(4)} $ (plafond #{(embed_cost + kg_max + sum_max).round(4)} $)"
+    result = Roman::Estimator.call(ENV.fetch("PDF"))
+    puts "#{result.pages} pages, #{result.chapters.size} sections, chunks : #{result.chunks}"
+    result.steps.each do |step|
+      puts "#{step.label} (#{step.model}) : #{step.calls} appels, ≈ #{step.input_tokens} tokens en entrée, " \
+           "≈ #{step.cost_usd.round(6)} $ (plafond #{step.max_cost_usd.round(6)} $)"
+    end
+    puts "TOTAL estimé ≈ #{result.total_usd} $ (plafond #{result.max_usd} $)"
   end
 
   desc "Pipeline complet sans intervention : PDF -> corpus -> embeddings -> graphe -> activation (BOOK_ID, PDF ; LIMIT, ACTIVATE=1 facultatifs)"

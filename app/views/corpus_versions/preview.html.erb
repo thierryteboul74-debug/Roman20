@@ -1,0 +1,77 @@
+<% content_for :title, "#{@book.title} : analyse du PDF" %>
+<% roman_design_assets %>
+<div class="rds">
+  <div class="rds-frame">
+    <%= link_to "← Importer un autre PDF", new_book_corpus_version_path(@book), class: "rds-back" %>
+    <div class="rds-head">
+      <div>
+        <h1 class="rds-title">Analyse du PDF <span class="rds-kicker"><%= @blob.filename %></span></h1>
+        <p class="rds-lead">Analyse locale de « <%= @book.title %> », aucun appel IA. SHA-256 <code><%= @estimate.sha256.first(16) %>…</code></p>
+      </div>
+    </div>
+
+    <div class="row g-3 mb-4">
+      <div class="col-6 col-md"><div class="rds-stat"><div class="rds-stat-value"><%= @estimate.pages %></div><div class="rds-stat-label">pages</div></div></div>
+      <div class="col-6 col-md"><div class="rds-stat"><div class="rds-stat-value"><%= @estimate.chapters.size %></div><div class="rds-stat-label">sections détectées</div></div></div>
+      <% @estimate.chunks.each do |level, count| %>
+        <div class="col-6 col-md"><div class="rds-stat"><div class="rds-stat-value"><%= count %></div>
+          <div class="rds-stat-label">chunks <%= level %> · ≈ <%= @estimate.chunk_stats[level][:avg] %> car.</div></div></div>
+      <% end %>
+    </div>
+
+    <div class="row g-4">
+      <div class="col-lg-7">
+        <div class="rds-section-title">Coût estimé du traitement</div>
+        <div class="rds-table-wrap">
+          <table class="table table-sm mb-0">
+            <thead><tr><th>Étape</th><th>Modèle</th><th class="text-end">Appels</th><th class="text-end">Estimation</th><th class="text-end">Plafond</th></tr></thead>
+            <tbody>
+              <% @estimate.steps.each do |step| %>
+                <tr><td><%= step.label %><div class="small text-muted"><%= roman_number(step.input_tokens) %> tokens en entrée</div></td><td class="small"><%= step.model %></td>
+                    <td class="text-end"><%= roman_number(step.calls) %></td><td class="text-end"><%= roman_usd(step.cost_usd) %></td><td class="text-end text-muted"><%= roman_usd(step.max_cost_usd) %></td></tr>
+              <% end %>
+              <tr class="fw-bold"><td colspan="3">Total</td><td class="text-end">≈ <%= roman_usd(@estimate.total_usd) %></td><td class="text-end"><%= roman_usd(@estimate.max_usd) %></td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="small text-muted mt-2">Budget : <%= roman_usd(@budget.spent_usd) %> dépensés, <%= roman_usd(@budget.reserved_usd) %> réservés, plafond <%= roman_usd(@budget.cap_usd, 2) %>.
+          Le traitement s'arrête proprement si le plafond est atteint (reprise possible).</p>
+      </div>
+
+      <div class="col-lg-5">
+        <div class="rds-section-title">Lancer le traitement</div>
+        <%= form_with url: launch_book_corpus_versions_path(@book), data: { turbo_confirm: "Lancer le traitement ? Coût estimé ≈ #{roman_usd(@estimate.total_usd)} (plafond #{roman_usd(@estimate.max_usd)})" } do |f| %>
+          <%= hidden_field_tag :blob, @blob.signed_id %>
+          <div class="rds-options mb-3">
+            <label class="rds-option" for="mode_full">
+              <%= radio_button_tag :mode, "full", true, class: "form-check-input mt-1" %>
+              <span><span class="rds-option-title">Traitement complet</span>
+                <span class="rds-option-text d-block">Corpus, embeddings, résumés et graphe entier · ≈ <%= roman_usd(@estimate.total_usd) %></span></span>
+            </label>
+            <label class="rds-option" for="mode_partial">
+              <%= radio_button_tag :mode, "partial", false, class: "form-check-input mt-1" %>
+              <span><span class="rds-option-title">Essai partiel</span>
+                <span class="rds-option-text d-block">Corpus, embeddings et résumés, puis seulement
+                  <%= number_field_tag :limit, 5, min: 1, max: 1000, class: "form-control form-control-sm d-inline-block mx-1", style: "width: 5rem" %>
+                  extractions du graphe. Reprise possible ensuite.</span></span>
+            </label>
+          </div>
+          <div class="form-check mb-3">
+            <%= check_box_tag :activate, "always", false, class: "form-check-input" %>
+            <%= label_tag :activate, "Remplacer le graphe actif du livre (sinon, activé seulement s'il n'y en a pas)", class: "form-check-label small" %>
+          </div>
+          <%= f.submit "Lancer (appels IA payants)", class: "btn btn-danger" %>
+        <% end %>
+      </div>
+    </div>
+
+    <hr class="rds-rule">
+    <details class="p-3">
+      <summary class="rds-section-title d-inline">Sections détectées (<%= @estimate.chapters.size %>)</summary>
+      <table class="table table-sm small mt-3 mb-0">
+        <thead><tr><th>#</th><th>Titre</th><th class="text-end">Caractères</th></tr></thead>
+        <tbody><% @estimate.chapters.each_with_index do |chapter, i| %><tr><td><%= i %></td><td><%= chapter[:title] %></td><td class="text-end"><%= roman_number(chapter[:chars]) %></td></tr><% end %></tbody>
+      </table>
+    </details>
+  </div>
+</div>
