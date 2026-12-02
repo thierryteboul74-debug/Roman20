@@ -37,6 +37,20 @@
   <p><%= @book.description %></p>
 <% end %>
 
+<%# Zone suggestions : @same_author_books vient de BooksController#show %>
+<% if @same_author_books.any? %>
+  <h2>Du même auteur</h2>
+  <ul>
+    <% @same_author_books.each do |book| %>
+      <li>
+        <% if book.image.present? %>
+          <%= image_tag book.image, alt: "Couverture de #{book.title}", width: 80 %>
+        <% end %>
+        <%= link_to book.title, book_path(book) %>
+      </li>
+    <% end %>
+  </ul>
+<% end %>
 <%# Discuter avec ce livre : crée une conversation (POST /books/:book_id/chats) ou ouvre l'historique %>
 <div class="d-flex gap-2 my-4">
   <%= button_to "Nouvelle conversation", book_chats_path(@book), method: :post, class: "btn btn-primary" %>
