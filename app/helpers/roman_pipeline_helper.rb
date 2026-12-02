@@ -45,6 +45,18 @@ module RomanPipelineHelper
 
   def roman_entity_type(type) = ENTITY_TYPES.fetch(type.to_s, type.to_s)
 
+  # Durée lisible : « 45 s », « 12 min », « 1 h 05 ».
+  def roman_duration(seconds)
+    seconds = seconds.to_i
+    return "#{seconds} s" if seconds < 60
+    return "#{(seconds / 60.0).round} min" if seconds < 3600
+
+    format("%d h %02d", seconds / 3600, (seconds % 3600) / 60)
+  end
+
+  # « il y a 4 s », « il y a 3 min »…
+  def roman_ago(time) = "il y a #{roman_duration((Time.current - time).to_i.clamp(0, 10.years.to_i))}"
+
   def roman_number(value) = number_with_delimiter(value.to_i, delimiter: " ")
   def roman_usd(value, digits = 4) = "#{value.to_f.round(digits)} $"
 end

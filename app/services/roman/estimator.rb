@@ -6,10 +6,12 @@ require Rails.root.join("lib/roman_pipeline/document_pipeline").to_s
 # l'écran de contrôle de l'import (corpus_versions#preview).
 module Roman
   class Estimator
-    Step = Struct.new(:label, :model, :calls, :input_tokens, :cost_usd, :max_cost_usd, keyword_init: true)
+    Step = Struct.new(:label, :model, :calls, :input_tokens, :cost_usd, :max_cost_usd, :duration_s, keyword_init: true)
     Result = Struct.new(:pages, :chapters, :chunks, :chunk_stats, :steps, :sha256, keyword_init: true) do
       def total_usd = steps.sum(&:cost_usd).round(4)
       def max_usd = steps.sum(&:max_cost_usd).round(4)
+      # Durée murale estimée (appels parallèles compris) + extraction et découpage locaux.
+      def total_duration_s = steps.sum { |s| s.duration_s.to_i } + Roman::DurationModel::INGESTION_SECONDS
     end
 
     EXTRACTION_OUTPUT_GUESS = 1200 # tokens de sortie moyens par extraction (le plafond est max_output_tokens)
@@ -35,7 +37,7 @@ module Roman
         steps: [embeddings(by_level["micro"].to_a), extraction(by_level["micro"].to_a),
                 summaries(document), macro_summaries(by_level["macro"].to_a),
                 Step.new(label: "Consolidation du graphe (déterministe)", model: "—", calls: 0, input_tokens: 0,
-                         cost_usd: 0, max_cost_usd: 0)]
+                         cost_usd: 0, max_cost_usd: 0, duration_s: 2)]
       )
     end
 
@@ -55,8 +57,9 @@ module Roman
       model = @settings.embeddings.model
       input = tokens(micro.sum("") { |c| c[:text] })
       value = cost(model, input, 0)
+      calls = (micro.size / @settings.ingestion.embedding_batch_size.to_f).ceil
       Step.new(label: "Embeddings des micro-chunks", model: model, input_tokens: input, cost_usd: value, max_cost_usd: value,
-               calls: (micro.size / @settings.ingestion.embedding_batch_size.to_f).ceil)
+               calls: calls, duration_s: DurationModel.seconds_for("embedding", calls))
     end
 
     def extraction(micro)
@@ -65,7 +68,8 @@ module Roman
       input = micro.sum { |c| tokens(system + c[:text]) + 30 }
       Step.new(label: "Extraction du Knowledge Graph (1 appel par micro-chunk)", model: kg.model, calls: micro.size,
                input_tokens: input, cost_usd: cost(kg.model, input, micro.size * EXTRACTION_OUTPUT_GUESS),
-               max_cost_usd: cost(kg.model, input, micro.size * kg.max_output_tokens))
+               max_cost_usd: cost(kg.model, input, micro.size * kg.max_output_tokens),
+               duration_s: DurationModel.seconds_for("kg_extraction", micro.size))
     end
 
     def summaries(document)
@@ -74,7 +78,8 @@ module Roman
       input = tokens(document[:cleaned_text]) + (sections * 900) + (sections * 500)
       Step.new(label: "Résumés des chapitres + synopsis", model: sum.model, calls: sections + 1, input_tokens: input,
                cost_usd: cost(sum.model, input, (sections * 600) + 1500),
-               max_cost_usd: cost(sum.model, input, (sections * sum.chapter_max_output_tokens) + sum.book_max_output_tokens))
+               max_cost_usd: cost(sum.model, input, (sections * sum.chapter_max_output_tokens) + sum.book_max_output_tokens),
+               duration_s: DurationModel.seconds_for("summary", sections + 1))
     end
 
     def macro_summaries(macros)
@@ -82,7 +87,8 @@ module Roman
       input = macros.sum { |c| tokens(Roman::Summaries::Prompt::MACRO_SYSTEM + c[:text]) }
       Step.new(label: "Résumés des épisodes (chunks macro)", model: sum.model, calls: macros.size, input_tokens: input,
                cost_usd: cost(sum.model, input, macros.size * 350),
-               max_cost_usd: cost(sum.model, input, macros.size * sum.macro_max_output_tokens))
+               max_cost_usd: cost(sum.model, input, macros.size * sum.macro_max_output_tokens),
+               duration_s: DurationModel.seconds_for("summary", macros.size))
     end
   end
 end

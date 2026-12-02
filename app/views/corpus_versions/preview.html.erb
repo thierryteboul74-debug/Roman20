@@ -13,6 +13,7 @@
     <div class="row g-3 mb-4">
       <div class="col-6 col-md"><div class="rds-stat"><div class="rds-stat-value"><%= @estimate.pages %></div><div class="rds-stat-label">pages</div></div></div>
       <div class="col-6 col-md"><div class="rds-stat"><div class="rds-stat-value"><%= @estimate.chapters.size %></div><div class="rds-stat-label">sections détectées</div></div></div>
+      <div class="col-6 col-md"><div class="rds-stat"><div class="rds-stat-value">≈ <%= roman_duration(@estimate.total_duration_s) %></div><div class="rds-stat-label">durée du traitement complet</div></div></div>
       <% @estimate.chunks.each do |level, count| %>
         <div class="col-6 col-md"><div class="rds-stat"><div class="rds-stat-value"><%= count %></div>
           <div class="rds-stat-label">chunks <%= level %> · ≈ <%= @estimate.chunk_stats[level][:avg] %> car.</div></div></div>
@@ -24,13 +25,13 @@
         <div class="rds-section-title">Coût estimé du traitement</div>
         <div class="rds-table-wrap">
           <table class="table table-sm mb-0">
-            <thead><tr><th>Étape</th><th>Modèle</th><th class="text-end">Appels</th><th class="text-end">Estimation</th><th class="text-end">Plafond</th></tr></thead>
+            <thead><tr><th>Étape</th><th>Modèle</th><th class="text-end">Appels</th><th class="text-end">Durée</th><th class="text-end">Estimation</th><th class="text-end">Plafond</th></tr></thead>
             <tbody>
               <% @estimate.steps.each do |step| %>
                 <tr><td><%= step.label %><div class="small text-muted"><%= roman_number(step.input_tokens) %> tokens en entrée</div></td><td class="small"><%= step.model %></td>
-                    <td class="text-end"><%= roman_number(step.calls) %></td><td class="text-end"><%= roman_usd(step.cost_usd) %></td><td class="text-end text-muted"><%= roman_usd(step.max_cost_usd) %></td></tr>
+                    <td class="text-end"><%= roman_number(step.calls) %></td><td class="text-end text-nowrap"><%= step.duration_s.to_i.positive? ? "≈ #{roman_duration(step.duration_s)}" : "—" %></td><td class="text-end"><%= roman_usd(step.cost_usd) %></td><td class="text-end text-muted"><%= roman_usd(step.max_cost_usd) %></td></tr>
               <% end %>
-              <tr class="fw-bold"><td colspan="3">Total</td><td class="text-end">≈ <%= roman_usd(@estimate.total_usd) %></td><td class="text-end"><%= roman_usd(@estimate.max_usd) %></td></tr>
+              <tr class="fw-bold"><td colspan="3">Total</td><td class="text-end text-nowrap">≈ <%= roman_duration(@estimate.total_duration_s) %></td><td class="text-end">≈ <%= roman_usd(@estimate.total_usd) %></td><td class="text-end"><%= roman_usd(@estimate.max_usd) %></td></tr>
             </tbody>
           </table>
         </div>
@@ -46,7 +47,7 @@
             <label class="rds-option" for="mode_full">
               <%= radio_button_tag :mode, "full", true, class: "form-check-input mt-1" %>
               <span><span class="rds-option-title">Traitement complet</span>
-                <span class="rds-option-text d-block">Corpus, embeddings, résumés et graphe entier · ≈ <%= roman_usd(@estimate.total_usd) %></span></span>
+                <span class="rds-option-text d-block">Corpus, embeddings, résumés et graphe entier · ≈ <%= roman_usd(@estimate.total_usd) %> · ≈ <%= roman_duration(@estimate.total_duration_s) %></span></span>
             </label>
             <label class="rds-option" for="mode_partial">
               <%= radio_button_tag :mode, "partial", false, class: "form-check-input mt-1" %>

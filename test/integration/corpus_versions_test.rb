@@ -32,7 +32,57 @@ class CorpusVersionsTest < ActionDispatch::IntegrationTest
     assert_enqueued_with(job: Roman::ProcessBookJob, args: [@book.id, blob.id, 3, "auto"]) do
       post launch_book_corpus_versions_path(@book), params: { blob: blob.signed_id, mode: "partial", limit: 3 }
     end
-    assert_redirected_to book_corpus_versions_path(@book)
+    assert_redirected_to %r{/corpus_versions/waiting\?.*sha=#{Digest::SHA256.file(tiny_pdf_path).hexdigest}}
+    follow_redirect!
+    assert_response :success
+    assert_match "Préparation du PDF", response.body
+    assert_select "meta[http-equiv=refresh][content='3']"
+  end
+
+  test "page d'attente : bascule vers le suivi dès que la version existe, message si rien ne démarre" do
+    sha = Digest::SHA256.file(tiny_pdf_path).hexdigest
+    since = Time.current.to_i
+    get waiting_book_corpus_versions_path(@book, sha: sha, since: since)
+    assert_response :success
+
+    Roman::Pipeline.process!(book: @book, pdf_path: tiny_pdf_path, extraction_limit: 1)
+    corpus = @book.corpus_versions.last
+    get waiting_book_corpus_versions_path(@book, sha: sha, since: since)
+    assert_redirected_to book_corpus_version_path(@book, corpus)
+
+    get waiting_book_corpus_versions_path(@book, sha: "0" * 64, since: 5.minutes.ago.to_i)
+    assert_match "probablement pas démarré", response.body
+    assert_select "meta[http-equiv=refresh]", count: 0
+  end
+
+  test "suivi en direct : panneau rafraîchi, étape en cours, avancement, puis reprise après arrêt" do
+    Roman::Pipeline.process!(book: @book, pdf_path: tiny_pdf_path, extraction_limit: 1)
+    corpus = @book.corpus_versions.last
+    micro = corpus.chunks.micro.count
+
+    get book_corpus_version_path(@book, corpus)
+    assert_select "turbo-frame#corpus_progress[data-controller=frame-refresh]"
+
+    get progress_book_corpus_version_path(@book, corpus)
+    assert_response :success
+    assert_select "turbo-frame#corpus_progress"
+    assert_match "Traitement en cours", response.body
+    assert_match "1 / #{micro}", response.body
+    assert_select "[data-progress-finished]", count: 0
+
+    travel 10.minutes do
+      get progress_book_corpus_version_path(@book, corpus)
+      assert_match "Traitement arrêté avant la fin", response.body
+    end
+  end
+
+  test "traitement terminé : le panneau signale la fin et n'est plus affiché" do
+    Roman::Pipeline.process!(book: @book, pdf_path: tiny_pdf_path)
+    corpus = @book.corpus_versions.last
+    get progress_book_corpus_version_path(@book, corpus)
+    assert_select "[data-progress-finished]"
+    get book_corpus_version_path(@book, corpus)
+    assert_select "turbo-frame#corpus_progress", count: 0
   end
 
   test "fichier non PDF refusé" do

@@ -15,6 +15,8 @@ class RomanEstimatorTest < ActiveSupport::TestCase
     assert_equal result.chunks["micro"], extraction.calls
     assert_operator result.max_usd, :>=, result.total_usd
     assert result.total_usd.positive?
+    assert_operator result.total_duration_s, :>=, Roman::DurationModel::INGESTION_SECONDS
+    assert(result.steps.all? { |step| !step.duration_s.nil? })
     assert_empty @fake_ai.calls if @fake_ai.respond_to?(:calls)
     assert_equal 0, LlmCall.count
   end

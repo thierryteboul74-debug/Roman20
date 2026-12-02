@@ -4,13 +4,17 @@
 #               sinon : analyse gratuite (preview)
 #   preview  -> pages, chapitres détectés, chunks, appels et coût ESTIMÉS ; choix complet / essai partiel
 #   launch   -> lance le traitement en arrière-plan (Roman::ProcessBookJob) : appels IA PAYANTS
+#   waiting  -> page d'attente (extraction du PDF) jusqu'à la création de la version, puis suivi
 #   show     -> état et détail des étapes : PDF, nettoyage, structure, chunks, embeddings, résumés, graphe, coûts
 #   resume   -> reprend un traitement inachevé (essai partiel, erreur, budget) sans repayer ce qui est fait
+#   progress -> panneau de suivi en direct : étape en cours, avancement, temps restant, journal des appels
 class CorpusVersionsController < ApplicationController
   STEPS = Roman::CorpusReport::STEP_LABELS.keys.freeze
 
   before_action :set_book
-  before_action :set_corpus, only: %i[show resume]
+  before_action :set_corpus, only: %i[show resume progress]
+
+  WAITING_TIMEOUT = 2.minutes # sans version de corpus après ce délai, le lancement a probablement échoué
 
   def index
     @corpus_versions = @book.corpus_versions.includes(:graph_versions)
@@ -43,15 +47,33 @@ class CorpusVersionsController < ApplicationController
     blob = find_blob
     limit = params[:mode] == "partial" ? params[:limit].to_i.clamp(1, 1000) : nil
     activate = params[:activate] == "always" ? "always" : "auto"
+    sha = blob.open { |file| Digest::SHA256.file(file.path).hexdigest }
     Roman::ProcessBookJob.perform_later(@book.id, blob.id, limit, activate)
     notice = limit ? "Essai partiel lancé (#{limit} extractions)." : "Traitement complet lancé."
-    redirect_to book_corpus_versions_path(@book), notice: "#{notice} La page se met à jour toute seule."
+    redirect_to waiting_book_corpus_versions_path(@book, sha: sha, since: Time.current.to_i), notice: notice
+  end
+
+  # La version de corpus n'existe qu'après l'extraction du PDF (quelques secondes) : on attend ici.
+  def waiting
+    @since = Time.zone.at(params[:since].to_i)
+    corpus = @book.corpus_versions.where(source_sha256: params.require(:sha)).order(:version).last
+    if corpus && (corpus.created_at >= @since - 5.seconds || CorpusVersion::OPEN_STATUSES.include?(corpus.status))
+      return redirect_to book_corpus_version_path(@book, corpus)
+    end
+
+    @timed_out = Time.current - @since > WAITING_TIMEOUT
   end
 
   def show
     @report = Roman::CorpusReport.new(@corpus)
+    @progress = Roman::ProgressReport.new(@corpus, report: @report)
     @step = STEPS.include?(params[:step]) ? params[:step] : nil
     load_step_data
+  end
+
+  def progress
+    @progress = Roman::ProgressReport.new(@corpus)
+    render partial: "corpus_versions/progress_frame", locals: { progress: @progress }
   end
 
   def resume

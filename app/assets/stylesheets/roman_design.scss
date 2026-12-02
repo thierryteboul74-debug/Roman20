@@ -127,7 +127,7 @@ body:has(.rds) { background: var(--rd-bg); }
 
   // ---------- Badges de statut (pastille + libellé) ----------
   .badge { border-radius: 999px; font-weight: 600; font-size: 12px; padding: .3em .75em; letter-spacing: 0; }
-  .rds-status { display: inline-flex; align-items: center; gap: 6px; border-radius: 999px; padding: 3px 10px 3px 8px; font-size: 12px; font-weight: 600; white-space: nowrap; }
+  .rds-status { font-family: var(--rd-sans); vertical-align: middle; display: inline-flex; align-items: center; gap: 6px; border-radius: 999px; padding: 3px 10px 3px 8px; font-size: 12px; font-weight: 600; white-space: nowrap; }
   .rds-status::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: currentColor; flex: none; }
   .rds-status--done { background: var(--rd-green-soft); color: var(--rd-green); }
   .rds-status--running { background: var(--rd-navy-soft); color: var(--rd-navy); }
@@ -179,5 +179,16 @@ body:has(.rds) { background: var(--rd-bg); }
   pre { background: var(--rd-surface-2) !important; border: 1px solid var(--rd-border) !important; border-radius: 12px !important; font-family: var(--rd-serif); font-size: 14px; line-height: 1.6; color: var(--rd-ink); }
   .progress { background: var(--rd-sand-2); border-radius: 999px; }
   .progress-bar { background: var(--rd-plum); }
+  // Suivi en direct : phases du traitement
+  .rds-progress { border: 1px solid var(--rd-border); border-radius: 16px; padding: 18px 20px; background: var(--rd-surface); }
+  .rds-phases { display: grid; gap: 10px; }
+  .rds-phase { padding: 10px 14px; border-radius: 12px; border: 1px solid var(--rd-border); background: var(--rd-surface); }
+  .rds-phase-label { font-weight: 600; font-size: 14px; }
+  .rds-phase--done { background: var(--rd-surface-2); }
+  .rds-phase--done .rds-phase-label::before { content: "✓ "; color: var(--rd-green); }
+  .rds-phase--done .progress-bar { background: var(--rd-green); }
+  .rds-phase--current { border: 1.5px solid var(--rd-plum-dark); }
+  .rds-phase--pending { border-style: dashed; color: var(--rd-muted); }
+  .rds-phase--pending .rds-phase-label { font-weight: 500; }
   .rds-legend { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 13px; color: var(--rd-muted); }
 }

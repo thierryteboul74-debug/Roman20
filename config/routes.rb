@@ -20,9 +20,11 @@ Rails.application.routes.draw do
       collection do
         get :preview   # analyse gratuite du PDF déposé : chapitres, chunks, coût estimé
         post :launch   # lance le traitement (appels IA payants)
+        get :waiting   # attente de la création de la version de corpus, puis bascule vers le suivi
       end
       member do
         post :resume   # reprend un traitement inachevé
+        get :progress  # panneau de suivi en direct (turbo-frame rafraîchi toutes les 5 s)
       end
     end
 

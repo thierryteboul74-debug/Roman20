@@ -1,8 +1,5 @@
 <% content_for :title, "#{@book.title} : corpus v#{@corpus.version}" %>
 <% roman_design_assets %>
-<% if @report.running? %>
-  <% content_for :head do %><meta http-equiv="refresh" content="10"><% end %>
-<% end %>
 <div class="rds">
   <div class="rds-frame wide">
     <%= link_to "← #{@book.title}", book_corpus_versions_path(@book), class: "rds-back" %>
@@ -10,7 +7,7 @@
       <div>
         <h1 class="rds-title"><%= @book.title %> <span class="rds-kicker">Corpus v<%= @corpus.version %></span></h1>
         <p class="rds-lead"><%= roman_raw_badge(@corpus.status) %> <%= @corpus.source_filename %> · SHA-256 <code><%= @corpus.source_sha256.first(12) %>…</code>
-          <% if @report.running? %> · <%= roman_status_badge(:running) %> page actualisée toutes les 10 s<% end %></p>
+</p>
       </div>
       <% if @report.resumable? %>
         <% if @corpus.pdf.attached? %>
@@ -25,6 +22,10 @@
         <% end %>
       <% end %>
     </div>
+
+    <% unless @progress.finished? %>
+      <%= render "corpus_versions/progress_frame", progress: @progress %>
+    <% end %>
 
     <div class="row g-4">
       <nav class="col-lg-3">
