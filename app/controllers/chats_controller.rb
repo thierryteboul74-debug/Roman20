@@ -13,6 +13,7 @@ class ChatsController < ApplicationController
   end
 
   def create
+    current_user.books << @book unless current_user.books.include?(@book)
     @chat = Chat.new(book: @book, user: current_user, title: "Conversation du #{Date.today.strftime('%d/%m/%Y')}")
 
     if @chat.save
@@ -31,7 +32,7 @@ class ChatsController < ApplicationController
   private
 
   def set_book
-    @book = current_user.books.find(params[:book_id])
+    @book = Book.find(params[:book_id])
   end
 
   def set_chat
