@@ -1,20 +1,47 @@
 class ChatsController < ApplicationController
-  before_action :set_book, only: [:index, :create]
-  before_action :set_chat, only: [:show, :destroy]
+  before_action :set_book, only: [:index, :new, :create]
+  before_action :set_chat, only: [:show, :destroy, :theme, :toggle_suggestions]
 
+  # GET /books/:book_id/chats : deux onglets, conversations classiques ou histoires alternatives (?mode=alternative)
   def index
-    @chats = current_user.chats.where(book: @book).order(updated_at: :desc)
+    @mode = params[:mode] == "alternative" ? "alternative" : "discussion"
+    # Seulement les conversations qui ont au moins un message, de la plus récemment active à la plus ancienne
+    @chats = current_user.chats.where(book: @book, mode: @mode)
+                         .where.associated(:messages).distinct.order(updated_at: :desc)
   end
 
   def show
     @book = @chat.book
     @messages = @chat.messages.order(:created_at)
     @message = Message.new
+    @questions = @chat.current_suggestions
   end
 
+  # GET /books/:book_id/chats/new : choisir le type d'histoire alternative (« Et si… »)
+  def new
+  end
+
+  # POST /books/:book_id/chats
+  # Sans paramètre : conversation classique. Avec mode=alternative : histoire « Et si… ».
   def create
     current_user.books << @book unless current_user.books.include?(@book)
-    @chat = Chat.new(book: @book, user: current_user, title: "Conversation du #{Date.today.strftime('%d/%m/%Y')}")
+
+    mode = params[:mode] == "alternative" ? "alternative" : "discussion"
+    alteration_type = mode == "alternative" ? params[:alteration_type] : nil
+
+    if mode == "alternative" && !Chat::ALTERATION_TYPES.key?(alteration_type)
+      return redirect_to new_book_chat_path(@book), alert: "Choisis ce que tu veux imaginer."
+    end
+
+    # On réutilise la page blanche existante (même mode, même type, sans message) au lieu d'en créer une nouvelle
+    @chat = current_user.chats.where(book: @book, mode: mode, alteration_type: alteration_type)
+                        .where.missing(:messages).first ||
+            Chat.new(book: @book, user: current_user, title: Chat::DEFAULT_TITLE,
+                     mode: mode, alteration_type: alteration_type)
+
+    # Case « Me proposer des pistes » : décochée = "0" (mode libre). Par défaut, les pistes sont activées.
+    @chat.suggestions_enabled = params[:suggestions_enabled] != "0"
+    prepare_starters if @chat.alternative? && @chat.suggestions_enabled && @chat.setup["starters"].blank?
 
     if @chat.save
       redirect_to book_chat_path(@book, @chat)
@@ -23,10 +50,39 @@ class ChatsController < ApplicationController
     end
   end
 
+  # PATCH /chats/:id/theme : l'utilisateur choisit un thème -> l'IA propose des questions.
+  # Sans thème (params[:theme] vide) : on revient à la liste des thèmes.
+  def theme
+    if params[:theme].blank?
+      @chat.update!(theme: nil)
+      questions = []
+    elsif Chat::THEMES.key?(params[:theme])
+      @chat.update!(theme: params[:theme])
+      questions = suggest_for_theme
+    else
+      return head :unprocessable_entity
+    end
+
+    render turbo_stream: turbo_stream.replace("suggestions", partial: "chats/suggestions",
+                                                             locals: { chat: @chat, questions: questions })
+  end
+
+  # PATCH /chats/:id/toggle_suggestions : active ou désactive le mode libre pour cette conversation
+  def toggle_suggestions
+    @chat.update!(suggestions_enabled: !@chat.suggestions_enabled)
+
+    render turbo_stream: [
+      turbo_stream.replace("suggestions_toggle", partial: "chats/suggestions_toggle", locals: { chat: @chat }),
+      turbo_stream.replace("suggestions", partial: "chats/suggestions",
+                                          locals: { chat: @chat, questions: @chat.current_suggestions })
+    ]
+  end
+
   def destroy
     book = @chat.book
+    mode = @chat.alternative? ? "alternative" : nil
     @chat.destroy
-    redirect_to book_chats_path(book), notice: "Conversation supprimée.", status: :see_other
+    redirect_to book_chats_path(book, mode: mode), notice: "Conversation supprimée.", status: :see_other
   end
 
   private
@@ -37,5 +93,19 @@ class ChatsController < ApplicationController
 
   def set_chat
     @chat = current_user.chats.find(params[:id])
+  end
+
+  def suggest_for_theme
+    QuestionSuggester.new(@chat).for_theme(@chat.theme)
+  rescue StandardError => e
+    Rails.logger.error("[ChatsController] Suggestions indisponibles : #{e.message}")
+    []
+  end
+
+  # Les 3 points de départ proposés par l'IA pour une nouvelle histoire alternative
+  def prepare_starters
+    @chat.setup = @chat.setup.merge("starters" => QuestionSuggester.new(@chat).alternative_starters)
+  rescue StandardError => e
+    Rails.logger.error("[ChatsController] Points de départ indisponibles : #{e.message}")
   end
 end

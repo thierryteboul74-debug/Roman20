@@ -1,20 +1,63 @@
 <%= turbo_stream_from @chat %>
 
-<div class="container my-5" style="max-width: 760px;">
-  <%= link_to "← Mes conversations", book_chats_path(@book), class: "text-decoration-none" %>
-  <h1 class="h4 mt-3 mb-1"><%= @book.title %></h1>
-  <p class="text-muted mb-4"><%= @chat.title %></p>
+<%# Style des réponses mises en forme (Markdown) %>
+<style>
+  .message-content { line-height: 1.6; }
+  .message-content p { margin-bottom: .6rem; }
+  .message-content p:last-child, .message-content ul:last-child,
+  .message-content ol:last-child, .message-content blockquote:last-child { margin-bottom: 0; }
+  .message-content ul, .message-content ol { padding-left: 1.2rem; margin-bottom: .6rem; }
+  .message-content li { margin-bottom: .2rem; }
+  .message-content strong { font-weight: 600; }
+  .message-heading { font-size: .95rem; font-weight: 600; letter-spacing: .01em; margin-bottom: .5rem; }
+  .message-quote {
+    border-left: 3px solid var(--bs-primary);
+    padding: .35rem .75rem; margin: .6rem 0;
+    background: rgba(var(--bs-primary-rgb), .05);
+    font-size: .9rem; color: var(--bs-secondary-color);
+  }
+</style>
 
+<%# Page du chat sur toute la hauteur de l'écran : en-tête en haut, messages au milieu, suggestions et saisie en bas %>
+<div class="container d-flex flex-column py-3" style="max-width: 760px; height: calc(100vh - 100px);">
+
+  <%# En-tête compact : le livre (lien vers les conversations), le titre de la conversation, le mode libre %>
+  <div class="d-flex justify-content-between align-items-center gap-3 mb-3">
+    <div class="text-truncate">
+      <%= link_to "← #{@book.title}", book_chats_path(@book, mode: ("alternative" if @chat.alternative?)),
+            class: "small text-decoration-none" %>
+      <% if @chat.alternative? %>
+        <div><span class="badge rounded-pill text-bg-light border my-1">Version alternative · <%= @chat.alteration_label %></span></div>
+      <% end %>
+      <h1 id="chat_title" class="h5 mb-0 text-truncate"><%= @chat.title unless @chat.untitled? %></h1>
+    </div>
+  </div>
+
+  <%# Les messages prennent toute la place disponible et défilent ; la saisie reste toujours visible %>
   <div id="messages"
        data-controller="chat-scroll"
-       class="d-flex flex-column gap-3 mb-4 overflow-auto pe-2"
-       style="height: 60vh;">
+       class="flex-grow-1 overflow-auto d-flex flex-column gap-3 pe-2 mb-3"
+       style="min-height: 0;">
+    <%# Message d'accueil (non enregistré), retiré dès le premier message envoyé %>
     <% if @messages.empty? %>
-      <p id="empty_state" class="text-muted">Pose ta première question sur « <%= @book.title %> ».</p>
+      <div id="welcome" class="align-self-start bg-light rounded-3 px-3 py-2 small" style="max-width: 80%;">
+        <% if @chat.alternative? %>
+          Bienvenue dans une version alternative de « <%= @book.title %> » (<%= @chat.alteration_label %>).
+          Choisis un point de départ ci-dessous, ou écris ton propre « et si… ».
+        <% else %>
+          Bonjour ! Je suis ton guide pour « <%= @book.title %> ».
+          Choisis une piste ci-dessous, ou pose directement ta question.
+        <% end %>
+      </div>
     <% end %>
 
     <%= render partial: "messages/message", collection: @messages %>
   </div>
 
-  <%= render "messages/form", chat: @chat, message: @message %>
+  <%= render "chats/suggestions", chat: @chat, questions: @questions %>
+  <%= render "chats/suggestions_toggle", chat: @chat %>
+
+  <%# Champ bloqué si l'assistant est encore en train d'écrire (page rechargée pendant une réponse) %>
+  <%= render "messages/form", chat: @chat, message: @message,
+             busy: @messages.last&.role == "assistant" && @messages.last.content.blank? %>
 </div>

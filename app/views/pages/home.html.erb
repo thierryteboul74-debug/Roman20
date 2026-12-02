@@ -23,9 +23,10 @@
               <p class="card-text text-muted"><%= book.author.first_name %> <%= book.author.last_name %></p>
 
               <% if user_signed_in? %>
-                <div class="mt-auto d-flex gap-2">
+                <div class="mt-auto d-flex flex-wrap gap-2">
                   <%= button_to "Nouvelle conversation", book_chats_path(book), method: :post, class: "btn btn-primary btn-sm" %>
                   <%= link_to "Mes conversations", book_chats_path(book), class: "btn btn-outline-primary btn-sm" %>
+                  <%= link_to "Changer l'histoire", new_book_chat_path(book), class: "btn btn-outline-secondary btn-sm" %>
                 </div>
               <% end %>
             </div>

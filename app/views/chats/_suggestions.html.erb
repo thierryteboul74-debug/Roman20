@@ -1,0 +1,57 @@
+<%# Panneau des pistes de lecture, au-dessus de la barre de saisie.
+    Remplacé par Turbo : choix d'un thème, nouvelle réponse, fermeture / réouverture. %>
+<div id="suggestions" class="mb-2">
+  <% if chat.suggestions_enabled %>
+    <div class="border rounded-3 bg-white">
+
+      <%# En-tête : le fil suivi (thème) + Changer de thème + Fermer %>
+      <div class="d-flex justify-content-between align-items-center gap-2 px-3 py-2 border-bottom small">
+        <span class="text-muted text-truncate">
+          <% if chat.alternative? %>
+            <%= chat.messages.exists? ? "Et ensuite ?" : "Points de départ" %>
+          <% elsif questions.any? %>
+            Pistes<%= " · #{chat.theme_label}" if chat.theme_label %>
+          <% else %>
+            Par où commencer ?
+          <% end %>
+        </span>
+        <div class="d-flex align-items-center gap-3 flex-shrink-0">
+          <% if questions.any? && !chat.alternative? %>
+            <%= button_to "Changer de thème", theme_chat_path(chat), method: :patch,
+                  params: { theme: "" },
+                  class: "btn btn-link btn-sm p-0 text-muted text-decoration-none" %>
+          <% end %>
+          <%= button_to "Fermer", toggle_suggestions_chat_path(chat), method: :patch,
+                class: "btn btn-link btn-sm p-0 text-muted text-decoration-none",
+                title: "Fermer les pistes (mode libre)",
+                aria: { label: "Fermer les pistes" } %>
+        </div>
+      </div>
+
+      <% if questions.any? %>
+        <%# Les questions, alignées les unes sous les autres : un clic l'envoie directement %>
+        <div class="list-group list-group-flush rounded-bottom-3">
+          <% questions.each do |question| %>
+            <%= button_to "→  #{question}", chat_messages_path(chat), method: :post,
+                  params: { message: { content: question } },
+                  class: "list-group-item list-group-item-action border-0 text-start small py-2",
+                  form: { class: "m-0" } %>
+          <% end %>
+        </div>
+      <% elsif chat.alternative? %>
+        <%# Histoire alternative sans piste : on invite à écrire son propre « et si… » %>
+        <p class="small text-muted px-3 py-2 mb-0">Écris ton propre « et si… » ci-dessous.</p>
+      <% else %>
+        <%# Les 5 thèmes pour démarrer %>
+        <div class="d-flex flex-wrap gap-2 p-3">
+          <% Chat::THEMES.each do |key, theme| %>
+            <%= button_to theme[:label], theme_chat_path(chat), method: :patch,
+                  params: { theme: key },
+                  class: "btn btn-outline-primary btn-sm rounded-pill",
+                  form: { data: { turbo_submits_with: "Je cherche des idées…" } } %>
+          <% end %>
+        </div>
+      <% end %>
+    </div>
+  <% end %>
+</div>

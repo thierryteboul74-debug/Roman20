@@ -21,7 +21,7 @@ Rails.application.routes.draw do
     # create  POST   /books
     # destroy DELETE /books/:id
 
-    resources :chats, only: [:index, :show, :create] do
+    resources :chats, only: [:index, :show, :new, :create] do
       # index   GET    /books/:book_id/chats
       # show    GET    /user/user_id/books/:book_id/chats/:id
       # create  POST   /books/:book_id/chats
@@ -30,6 +30,10 @@ Rails.application.routes.draw do
   end
 
   resources :chats, only: [:destroy] do
+    member do
+      patch :theme               # PATCH /chats/:id/theme : choisir un thème de questions
+      patch :toggle_suggestions  # PATCH /chats/:id/toggle_suggestions : mode libre on/off
+    end
     resources :messages, only: [:create]
     # create  POST   /chats/:chat_id/messages
     resources :artefacts, only: [:create]
