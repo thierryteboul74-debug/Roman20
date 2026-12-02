@@ -1,0 +1,28 @@
+<% content_for :head do %><meta http-equiv="refresh" content="15"><% end %>
+<div class="container my-5" style="max-width: 900px;">
+  <%= link_to "← Conversations", book_chats_path(@book), class: "text-decoration-none" %>
+  <h1 class="h4 mt-3"><%= @book.title %> : corpus</h1>
+  <p><%= link_to "Importer un PDF", new_book_corpus_version_path(@book), class: "btn btn-sm btn-primary" %>
+     <span class="text-muted small ms-2">Page actualisée toutes les 15 s.</span></p>
+  <% if @corpus_versions.empty? %>
+    <p class="text-muted">Aucune version de corpus.</p>
+  <% end %>
+  <% @corpus_versions.each do |corpus| %>
+    <div class="border rounded p-3 mb-3">
+      <strong>Version <%= corpus.version %></strong> — <%= corpus.source_filename %> — statut <code><%= corpus.status %></code>
+      <div class="small text-muted">
+        <%= corpus.chunks.group(:level).count.map { |level, count| "#{count} #{level}" }.join(" · ") %> ·
+        embeddings <%= corpus.chunks.micro.where.not(embedding: nil).count %>/<%= corpus.chunks.micro.count %>
+      </div>
+      <% corpus.graph_versions.each do |graph| %>
+        <% done = graph.chunk_extractions.where(status: %w[succeeded skipped]).count %>
+        <div class="small mt-1">
+          Graphe #<%= graph.id %> : <code><%= graph.status %></code> / <code><%= graph.activation_state %></code> ·
+          extractions <%= done %>/<%= graph.pipeline_run.chunks_expected %> ·
+          <%= graph.entities.count %> entités · <%= graph.relations.count %> relations ·
+          modèle <%= graph.extraction_model %>
+        </div>
+      <% end %>
+    </div>
+  <% end %>
+</div>

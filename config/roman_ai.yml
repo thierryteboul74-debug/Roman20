@@ -1,0 +1,77 @@
+# Configuration IA UNIQUE de Roman 2.0. Aucun nom de modèle, dimension ou tarif ne doit
+# être écrit ailleurs dans le code. Les clés API viennent EXCLUSIVEMENT de l'environnement :
+# OPENAI_API_KEY (voir .env.example). Fournisseur unique : OpenAI.
+default: &default
+  embeddings:
+    provider: openai
+    model: text-embedding-3-small
+    dimensions: 1536            # doit égaler chunks.embedding (vector(1536)) — vérifié au démarrage
+  kg_extraction:
+    provider: openai
+    model: gpt-4o-mini          # décision 4.4 : OpenAI fournisseur unique (chatbot et enrichissements)
+    max_output_tokens: 2500
+    prompt_version: kg-extract-v1
+    use_batch_api: false        # appels synchrones (reprise par chunk) ; Batch API possible plus tard
+    concurrency: 4              # appels simultanés
+  kg_consolidation:
+    strategy: deterministic-v3  # fusion en Ruby (noms et alias compatibles) : aucun appel API
+    prompt_version: kg-consolidate-v1
+  summarization:                # étape 4.5 : résumés par chapitre + synopsis du livre (contexte large)
+    provider: openai
+    model: gpt-4o-mini
+    prompt_version: summary-v1
+    chapter_max_output_tokens: 1400
+    macro_prompt_version: summary-macro-v1  # résumés des chunks macro (option 2)
+    macro_max_output_tokens: 800
+    book_max_output_tokens: 3000
+    concurrency: 4
+  reranking:
+    enabled: true
+    provider: openai
+    model: gpt-4o-mini
+    candidates: 16              # unités méso reclassées (un passage méso = plusieurs micro-chunks)
+    max_output_tokens: 400
+    weight: 0.7                 # score final = 0,7 × rerank + 0,3 × RRF
+  chat:
+    provider: openai
+    model: gpt-4o-mini          # modèle conversationnel actuel de l'équipe (MessagesController)
+    max_output_tokens: 700
+  ingestion:
+    embedding_batch_size: 64    # textes par appel d'embeddings
+  retrieval:
+    rrf_k: 60
+    per_channel_limit: 20       # micro-chunks par canal avant fusion
+    graph_channel: auto
+    # Profils de contexte selon la question (étape 4.5) :
+    #  passages        : nombre d'unités méso (après rerank) ; macro_top : les N premières élargies au macro
+    #  chapter_summaries : résumés de chapitres (0 = tous, dans l'ordre du récit) ; synopsis : résumé du livre
+    #  macro_summaries : résumés d'épisodes (chunks macro) les plus pertinents
+    profiles:
+      local:        { passages: 6, macro_top: 0, chapter_summaries: 3, macro_summaries: 3, synopsis: false, max_output_tokens: 700 }
+      causal:       { passages: 5, macro_top: 1, chapter_summaries: 3, macro_summaries: 3, synopsis: false, max_output_tokens: 850 }
+      interpretive: { passages: 6, macro_top: 0, chapter_summaries: 8, macro_summaries: 6, synopsis: true,  max_output_tokens: 1100 }
+      global:       { passages: 4, macro_top: 0, chapter_summaries: 0, macro_summaries: 6, synopsis: true,  max_output_tokens: 1500 }
+  finalization:
+    lock_timeout: 30s
+  budget:
+    code: etape4-validation
+    cap_usd: 35.0               # A14 : plafond de la campagne 4.4 à 4.7
+    safety_margin: 0.03
+    stale_reservation_minutes: 15
+  pricing:
+    version: "2026-12-01"
+    source: "developers.openai.com/api/docs/pricing"
+    batch_multiplier: 0.5
+    models:                     # USD par million de tokens
+      text-embedding-3-small: { input: 0.02, output: 0.0 }
+      text-embedding-3-large: { input: 0.13, output: 0.0 }
+      gpt-4o-mini:            { input: 0.15, output: 0.60 }
+
+development:
+  <<: *default
+
+test:
+  <<: *default
+
+production:
+  <<: *default

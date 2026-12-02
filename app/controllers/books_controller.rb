@@ -35,9 +35,14 @@ class BooksController < ApplicationController
 
   # DELETE /books/:id : supprime le livre
   def destroy
-    @book.destroy
-    # On est redirigé vers la page index, une fois le livre supprimé
-    redirect_to books_path, notice: "Le livre a bien été supprimé.", status: :see_other
+    # Roman 2.0 : un livre qui a un corpus (PDF traité) ne peut pas être supprimé (destroy renvoie false)
+    if @book.destroy
+      # On est redirigé vers la page index, une fois le livre supprimé
+      redirect_to books_path, notice: "Le livre a bien été supprimé.", status: :see_other
+    else
+      redirect_to book_path(@book), alert: "Ce livre a un corpus Roman 2.0 : il ne peut pas être supprimé.",
+                                    status: :see_other
+    end
   end
 
   private

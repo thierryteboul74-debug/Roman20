@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Roman 2.0 — Sandpit RAG + GraphRAG</title>
+    <% if @built %>
+      <link rel="stylesheet" href="/sandpit_assets/sandpit.css?v=<%= @version %>">
+    <% end %>
+    <style>
+      .sandpit-back { position: fixed; right: 12px; bottom: 10px; z-index: 1000; font: 12px system-ui, sans-serif;
+                      background: #fff; border: 1px solid #ccc; border-radius: 6px; padding: 4px 8px;
+                      color: #333; text-decoration: none; opacity: .85; }
+    </style>
+  </head>
+  <body>
+    <% if @built %>
+      <div id="root"></div>
+      <script type="module" src="/sandpit_assets/sandpit.js?v=<%= @version %>"></script>
+    <% else %>
+      <p style="font-family: system-ui, sans-serif; margin: 2rem;">
+        Sandpit non compilé : lancer <code>cd frontend &amp;&amp; npm install &amp;&amp; npm run build</code>.
+      </p>
+    <% end %>
+    <%= link_to "← Roman 2.0 (page provisoire « sandpit »)", root_path, class: "sandpit-back" %>
+  </body>
+</html>

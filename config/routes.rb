@@ -15,6 +15,9 @@ Rails.application.routes.draw do
   # root "posts#index"
 
   resources :books, only: [:index, :show, :new, :create, :destroy] do
+    # Roman 2.0 : import d'un PDF (version de corpus) et suivi du pipeline
+    resources :corpus_versions, only: [:index, :new, :create]
+
     # index   GET    /books
     # show    GET    /books/:id
     # new     GET    /books/new
@@ -38,6 +41,26 @@ Rails.application.routes.draw do
     # create  POST   /chats/:chat_id/messages
     resources :artefacts, only: [:create]
     # create  POST   /chats/:chat_id/artefacts
+  end
+
+  # Roman 2.0 : page SANDPIT provisoire (banc de test RAG + GraphRAG), à retirer quand l'application
+  # sera finalisée, avec l'API JSON qu'elle utilise. Réservées aux utilisateurs connectés.
+  get "sandpit", to: "sandpit#show"
+  namespace :api, defaults: { format: :json } do
+    namespace :v1 do
+      resources :works, only: [:index, :show] do
+        member do
+          get :suggestions
+          get :chapters
+          get "chunks/:chunk_id", action: :chunk, as: :chunk
+          post :ask
+        end
+        resource :graph, only: :show do
+          get :timeline
+          get "entities/:id", action: :entity, as: :entity
+        end
+      end
+    end
   end
 
   resources :artefacts, only: [:index, :show]
