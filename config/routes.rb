@@ -30,6 +30,10 @@ Rails.application.routes.draw do
   end
 
   resources :chats, only: [:destroy] do
+    member do
+      patch :theme               # PATCH /chats/:id/theme : choisir un thème de questions
+      patch :toggle_suggestions  # PATCH /chats/:id/toggle_suggestions : mode libre on/off
+    end
     resources :messages, only: [:create]
     # create  POST   /chats/:chat_id/messages
     resources :artefacts, only: [:create]

@@ -5,3 +5,7 @@
 <%= turbo_stream.append "messages", partial: "messages/message", locals: { message: @assistant_message } %>
 
 <%= turbo_stream.replace "message_form", partial: "messages/form", locals: { chat: @chat, message: Message.new } %>
+
+<% if @chat.suggestions_enabled %>
+  <%= turbo_stream.update "suggestions", partial: "chats/suggestions_loading" %>
+<% end %>

@@ -1,20 +1,26 @@
 <%= turbo_stream_from @chat %>
 
-<div class="container my-5" style="max-width: 760px;">
-  <%= link_to "← Mes conversations", book_chats_path(@book), class: "text-decoration-none" %>
-  <h1 class="h4 mt-3 mb-1"><%= @book.title %></h1>
-  <p class="text-muted mb-4"><%= @chat.title %></p>
+<%# Page du chat sur toute la hauteur de l'écran : en-tête en haut, messages au milieu, suggestions et saisie en bas %>
+<div class="container d-flex flex-column py-3" style="max-width: 760px; height: calc(100vh - 100px);">
 
+  <%# En-tête compact : le livre (lien vers les conversations), le titre de la conversation, le mode libre %>
+  <div class="d-flex justify-content-between align-items-center gap-3 mb-3">
+    <div class="text-truncate">
+      <%= link_to "← #{@book.title}", book_chats_path(@book), class: "small text-decoration-none" %>
+      <h1 id="chat_title" class="h5 mb-0 text-truncate"><%= @chat.title unless @chat.untitled? %></h1>
+    </div>
+  </div>
+
+  <%# Les messages prennent toute la place disponible et défilent ; la saisie reste toujours visible %>
   <div id="messages"
        data-controller="chat-scroll"
-       class="d-flex flex-column gap-3 mb-4 overflow-auto pe-2"
-       style="height: 60vh;">
-    <% if @messages.empty? %>
-      <p id="empty_state" class="text-muted">Pose ta première question sur « <%= @book.title %> ».</p>
-    <% end %>
-
+       class="flex-grow-1 overflow-auto d-flex flex-column gap-3 pe-2 mb-3"
+       style="min-height: 0;">
     <%= render partial: "messages/message", collection: @messages %>
   </div>
+
+  <%= render "chats/suggestions", chat: @chat, questions: @questions %>
+  <%= render "chats/suggestions_toggle", chat: @chat %>
 
   <%= render "messages/form", chat: @chat, message: @message %>
 </div>
