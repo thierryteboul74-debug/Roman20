@@ -1,0 +1,21 @@
+<%# Page bibliothèque : GET /books %>
+<h1>Bibliothèque</h1>
+<%# @books vient de BooksController#index %>
+<% if @books.empty? %>
+  <p>Aucun livre pour le moment.</p>
+<% else %>
+  <ul>
+    <% @books.each do |book| %>
+      <li>
+        <%# Le titre est un lien vers la page de détail : GET /books/:id %>
+        <%# on affiche aussi le prénom et le nom de l'auteur %>
+        <%# s'il y a un genre on affiche le genre %>
+        <%= link_to book.title, book_path(book) %>
+        <%= book.author.first_name %> <%= book.author.last_name %>
+        <% if book.genres.any? %>
+          (<%= book.genres.map(&:name).join(", ") %>)
+        <% end %>
+      </li>
+    <% end %>
+  </ul>
+<% end %>

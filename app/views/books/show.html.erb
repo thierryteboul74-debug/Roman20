@@ -1,0 +1,40 @@
+<%# Page de détail d'un livre : GET /books/:id %>
+<%# @book vient de BooksController#show (rempli par set_book) %>
+<h1><%= @book.title %></h1>
+
+<p>
+  Auteur : <%= @book.author.first_name %> <%= @book.author.last_name %>
+</p>
+
+<% if @book.genres.any? %>
+  <p>
+  Genres :
+  <% @book.genres.each do |genre| %>
+    <%= genre.name %>
+  <% end %>
+</p>
+<% end %>
+
+<%# On n'affiche une information que si elle est renseignée %>
+<% if @book.publication_year.present? %>
+  <p>Année de publication : <%= @book.publication_year %></p>
+<% end %>
+
+<% if @book.page_number.present? %>
+  <p>Nombre de pages : <%= @book.page_number %></p>
+<% end %>
+
+<% if @book.awards.present? %>
+  <p>Prix : <%= @book.awards %></p>
+<% end %>
+
+<% if @book.description.present? %>
+  <h2>Description</h2>
+  <p><%= @book.description %></p>
+<% end %>
+
+<%= link_to "Retour à la bibliothèque", books_path %>
+<%# button_to crée un petit formulaire qui envoie DELETE /books/:id %>
+<%= button_to "Supprimer ce livre", book_path(@book),
+      method: :delete,
+      data: { turbo_confirm: "Supprimer ce livre ?" } %>
