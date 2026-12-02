@@ -10,6 +10,10 @@
         <%# Le titre est un lien vers la page de détail : GET /books/:id %>
         <%# on affiche aussi le prénom et le nom de l'auteur %>
         <%# s'il y a un genre on affiche le genre %>
+              <%# Couverture : affichée seulement si le livre a une image %>
+        <% if book.image.present? %>
+          <%= image_tag book.image, alt: "Couverture de #{book.title}", width: 80 %>
+        <% end %>
         <%= link_to book.title, book_path(book) %>
         <%= book.author.first_name %> <%= book.author.last_name %>
         <% if book.genres.any? %>
