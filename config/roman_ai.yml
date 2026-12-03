@@ -57,6 +57,7 @@ default: &default
     strict_similarity: 0.95     # N2 sans contrôle IA : seuil exigé
     candidates: 3               # questions voisines soumises au contrôle d'équivalence
     verify_with_llm: true       # N3 : contrôle d'équivalence par le modèle ci-dessous (≈ 0,0001 $)
+    same_intent_and_scope: false # phase B : 87 % des reformulations reconnues, 0 piège ; true = exiger la même intention et portée (QueryAnalyzer) ; toujours exigé sans contrôle IA
     provider: openai
     model: gpt-4o-mini
     max_output_tokens: 120

@@ -52,19 +52,23 @@ module Roman
         record && Hit.new(record: record, level: "exact", similarity: 1.0, verified: false)
       end
 
-      # N2 (+ N3) : question voisine, de même intention et portée, citant les mêmes entités.
+      # N2 (+ N3) : question voisine citant les mêmes entités (et, selon la configuration, de même intention et
+      # portée : toujours exigé sans contrôle IA).
       def similar(question, analysis, vector, entity_order)
         settings = self.class.settings
         verify = settings.verify_with_llm == true
         threshold = (verify ? settings.candidate_similarity : settings.strict_similarity).to_f
-        candidates = servable.where(intent: analysis.intent.to_s, scope: analysis.scope.to_s)
-                             .where.not(question_embedding: nil)
+        candidates = servable.where.not(question_embedding: nil)
+        if !verify || settings.same_intent_and_scope != false
+          candidates = candidates.where(intent: analysis.intent.to_s, scope: analysis.scope.to_s)
+        end
+        candidates = candidates
                              .nearest_neighbors(:question_embedding, vector, distance: "cosine")
                              .first(settings.candidates.to_i.clamp(1, 10))
         candidates.each do |record|
           similarity = 1.0 - record.neighbor_distance.to_f
           next if similarity < threshold
-          next unless same_entities?(entity_order, record.payload["entity_order"], ordered: !verify)
+          next unless self.class.same_entities?(entity_order, record.payload["entity_order"], ordered: !verify)
           next if verify && !equivalent?(question, record.question)
 
           return Hit.new(record: record, level: "similar", similarity: similarity.round(4), verified: verify)
@@ -78,17 +82,14 @@ module Roman
         matches.sort_by { |m| text.index(" #{m.normalized_alias} ") || text.length }.map(&:entity_id).uniq
       end
 
-      private
-
-      def servable = AnswerRecord.servable(@graph, @prompt_sha256, @reading_limit)
-
       # Sans contrôle IA, l'ordre des entités doit aussi être le même (garde-fou contre les inversions).
-      def same_entities?(left, right, ordered:)
+      def self.same_entities?(left, right, ordered:)
         left = Array(left)
         right = Array(right)
         ordered ? left == right : left.sort == right.sort
       end
 
+      # N3 : contrôle d'équivalence par le modèle (public pour la mesure de précision, roman:cache_probe).
       def equivalent?(question, other)
         settings = self.class.settings
         prompt = "Question A : #{question.to_s.squish}\nQuestion B : #{other.to_s.squish}"
@@ -102,6 +103,10 @@ module Roman
         Rails.logger.warn("[answer_cache] contrôle d'équivalence impossible : #{e.class} #{e.message}")
         false # dans le doute, on recalcule
       end
+
+      private
+
+      def servable = AnswerRecord.servable(@graph, @prompt_sha256, @reading_limit)
     end
   end
 end

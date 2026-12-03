@@ -1,0 +1,1944 @@
+{
+  "graph_id": 1,
+  "settings": {
+    "enabled": true,
+    "candidate_similarity": 0.85,
+    "strict_similarity": 0.95,
+    "candidates": 3,
+    "verify_with_llm": true,
+    "same_intent_and_scope": true,
+    "provider": "openai",
+    "model": "gpt-4o-mini",
+    "max_output_tokens": 120,
+    "revoke_after_down": 1
+  },
+  "measured_at": "2026-12-03 00:12:30 UTC",
+  "results": [
+    {
+      "id": "F1",
+      "kind": "paraphrase",
+      "original": "Pourquoi l'inspecteur Fix soupçonne-t-il Phileas Fogg ?",
+      "variant": "Pour quelle raison l'inspecteur Fix soupçonne-t-il Phileas Fogg ?",
+      "similarity": 0.9912,
+      "intents": [
+        "causality",
+        "causality"
+      ],
+      "scopes": [
+        "local",
+        "local"
+      ],
+      "entities": [
+        [
+          22,
+          1
+        ],
+        [
+          22,
+          1
+        ]
+      ],
+      "same_analysis": true,
+      "same_entities": true,
+      "llm_equivalent": true,
+      "exact": false,
+      "reused_with_llm": true,
+      "reused_llm_any_analysis": true,
+      "reused_strict": true
+    },
+    {
+      "id": "F1",
+      "kind": "paraphrase",
+      "original": "Pourquoi l'inspecteur Fix soupçonne-t-il Phileas Fogg ?",
+      "variant": "Qu'est-ce qui pousse Fix à soupçonner Phileas Fogg ?",
+      "similarity": 0.9261,
+      "intents": [
+        "causality",
+        "general"
+      ],
+      "scopes": [
+        "local",
+        "local"
+      ],
+      "entities": [
+        [
+          22,
+          1
+        ],
+        [
+          22,
+          1
+        ]
+      ],
+      "same_analysis": false,
+      "same_entities": true,
+      "llm_equivalent": true,
+      "exact": false,
+      "reused_with_llm": false,
+      "reused_llm_any_analysis": true,
+      "reused_strict": false
+    },
+    {
+      "id": "F1",
+      "kind": "paraphrase",
+      "original": "Pourquoi l'inspecteur Fix soupçonne-t-il Phileas Fogg ?",
+      "variant": "Pourquoi Fix croit-il que Phileas Fogg est coupable ?",
+      "similarity": 0.8703,
+      "intents": [
+        "causality",
+        "causality"
+      ],
+      "scopes": [
+        "local",
+        "local"
+      ],
+      "entities": [
+        [
+          22,
+          1
+        ],
+        [
+          22,
+          1
+        ]
+      ],
+      "same_analysis": true,
+      "same_entities": true,
+      "llm_equivalent": false,
+      "exact": false,
+      "reused_with_llm": false,
+      "reused_llm_any_analysis": false,
+      "reused_strict": false
+    },
+    {
+      "id": "F1",
+      "kind": "trap",
+      "original": "Pourquoi l'inspecteur Fix soupçonne-t-il Phileas Fogg ?",
+      "variant": "Pourquoi Phileas Fogg soupçonne-t-il l'inspecteur Fix ?",
+      "similarity": 0.9532,
+      "intents": [
+        "causality",
+        "causality"
+      ],
+      "scopes": [
+        "local",
+        "local"
+      ],
+      "entities": [
+        [
+          22,
+          1
+        ],
+        [
+          1,
+          22
+        ]
+      ],
+      "same_analysis": true,
+      "same_entities": true,
+      "llm_equivalent": false,
+      "exact": false,
+      "reused_with_llm": false,
+      "reused_llm_any_analysis": false,
+      "reused_strict": false
+    },
+    {
+      "id": "F2",
+      "kind": "paraphrase",
+      "original": "Comment Passepartout permet-il à Fogg de poursuivre son voyage en Inde ?",
+      "variant": "De quelle manière Passepartout permet-il à Fogg de poursuivre son voyage en Inde ?",
+      "similarity": 0.9592,
+      "intents": [
+        "general",
+        "general"
+      ],
+      "scopes": [
+        "local",
+        "local"
+      ],
+      "entities": [
+        [
+          2,
+          1,
+          3
+        ],
+        [
+          2,
+          1,
+          3
+        ]
+      ],
+      "same_analysis": true,
+      "same_entities": true,
+      "llm_equivalent": true,
+      "exact": false,
+      "reused_with_llm": true,
+      "reused_llm_any_analysis": true,
+      "reused_strict": true
+    },
+    {
+      "id": "F2",
+      "kind": "paraphrase",
+      "original": "Comment Passepartout permet-il à Fogg de poursuivre son voyage en Inde ?",
+      "variant": "Comment Passepartout aide-t-il Fogg à continuer son voyage en Inde ?",
+      "similarity": 0.9531,
+      "intents": [
+        "general",
+        "general"
+      ],
+      "scopes": [
+        "local",
+        "local"
+      ],
+      "entities": [
+        [
+          2,
+          1,
+          3
+        ],
+        [
+          2,
+          1,
+          3
+        ]
+      ],
+      "same_analysis": true,
+      "same_entities": true,
+      "llm_equivalent": true,
+      "exact": false,
+      "reused_with_llm": true,
+      "reused_llm_any_analysis": true,
+      "reused_strict": true
+    },
+    {
+      "id": "F2",
+      "kind": "paraphrase",
+      "original": "Comment Passepartout permet-il à Fogg de poursuivre son voyage en Inde ?",
+      "variant": "En Inde, comment Passepartout permet-il à Fogg de poursuivre le voyage ?",
+      "similarity": 0.919,
+      "intents": [
+        "general",
+        "general"
+      ],
+      "scopes": [
+        "local",
+        "local"
+      ],
+      "entities": [
+        [
+          2,
+          1,
+          3
+        ],
+        [
+          3,
+          2,
+          1
+        ]
+      ],
+      "same_analysis": true,
+      "same_entities": true,
+      "llm_equivalent": true,
+      "exact": false,
+      "reused_with_llm": true,
+      "reused_llm_any_analysis": true,
+      "reused_strict": false
+    },
+    {
+      "id": "F2",
+      "kind": "trap",
+      "original": "Comment Passepartout permet-il à Fogg de poursuivre son voyage en Inde ?",
+      "variant": "Comment Fogg permet-il à Passepartout de poursuivre son voyage en Inde ?",
+      "similarity": 0.9115,
+      "intents": [
+        "general",
+        "general"
+      ],
+      "scopes": [
+        "local",
+        "local"
+      ],
+      "entities": [
+        [
+          2,
+          1,
+          3
+        ],
+        [
+          1,
+          2,
+          3
+        ]
+      ],
+      "same_analysis": true,
+      "same_entities": true,
+      "llm_equivalent": false,
+      "exact": false,
+      "reused_with_llm": false,
+      "reused_llm_any_analysis": false,
+      "reused_strict": false
+    },
+    {
+      "id": "F3",
+      "kind": "paraphrase",
+      "original": "Pourquoi Fogg et ses compagnons doivent-ils utiliser un éléphant en Inde ?",
+      "variant": "Pour quelle raison Fogg et ses compagnons doivent-ils utiliser un éléphant en Inde ?",
+      "similarity": 0.9834,
+      "intents": [
+        "causality",
+        "causality"
+      ],
+      "scopes": [
+        "local",
+        "local"
+      ],
+      "entities": [
+        [
+          1,
+          215,
+          3
+        ],
+        [
+          1,
+          215,
+          3
+        ]
+      ],
+      "same_analysis": true,
+      "same_entities": true,
+      "llm_equivalent": true,
+      "exact": false,
+      "reused_with_llm": true,
+      "reused_llm_any_analysis": true,
+      "reused_strict": true
+    },
+    {
+      "id": "F3",
+      "kind": "paraphrase",
+      "original": "Pourquoi Fogg et ses compagnons doivent-ils utiliser un éléphant en Inde ?",
+      "variant": "Pourquoi Fogg et ses compagnons voyagent-ils à dos d'éléphant en Inde ?",
+      "similarity": 0.9161,
+      "intents": [
+        "causality",
+        "causality"
+      ],
+      "scopes": [
+        "local",
+        "local"
+      ],
+      "entities": [
+        [
+          1,
+          215,
+          3
+        ],
+        [
+          1,
+          215,
+          3
+        ]
+      ],
+      "same_analysis": true,
+      "same_entities": true,
+      "llm_equivalent": false,
+      "exact": false,
+      "reused_with_llm": false,
+      "reused_llm_any_analysis": false,
+      "reused_strict": false
+    },
+    {
+      "id": "F3",
+      "kind": "paraphrase",
+      "original": "Pourquoi Fogg et ses compagnons doivent-ils utiliser un éléphant en Inde ?",
+      "variant": "Pourquoi un éléphant est-il nécessaire à Fogg et à ses compagnons en Inde ?",
+      "similarity": 0.9289,
+      "intents": [
+        "causality",
+        "interpretation"
+      ],
+      "scopes": [
+        "local",
+        "local"
+      ],
+      "entities": [
+        [
+          1,
+          215,
+          3
+        ],
+        [
+          215,
+          1,
+          3
+        ]
+      ],
+      "same_analysis": false,
+      "same_entities": true,
+      "llm_equivalent": true,
+      "exact": false,
+      "reused_with_llm": false,
+      "reused_llm_any_analysis": true,
+      "reused_strict": false
+    },
+    {
+      "id": "F3",
+      "kind": "trap",
+      "original": "Pourquoi Fogg et ses compagnons doivent-ils utiliser un éléphant en Inde ?",
+      "variant": "Pourquoi Fogg et ses compagnons doivent-ils utiliser un traîneau en Amérique ?",
+      "similarity": 0.7386,
+      "intents": [
+        "causality",
+        "causality"
+      ],
+      "scopes": [
+        "local",
+        "local"
+      ],
+      "entities": [
+        [
+          1,
+          215,
+          3
+        ],
+        [
+          1,
+          108
+        ]
+      ],
+      "same_analysis": true,
+      "same_entities": false,
+      "llm_equivalent": null,
+      "exact": false,
+      "reused_with_llm": false,
+      "reused_llm_any_analysis": false,
+      "reused_strict": false
+    },
+    {
+      "id": "F4",
+      "kind": "paraphrase",
+      "original": "Comment Fogg apprend-il qu'il a gagné son pari ?",
+      "variant": "De quelle façon Fogg apprend-il qu'il a gagné son pari ?",
+      "similarity": 0.9555,
+      "intents": [
+        "general",
+        "general"
+      ],
+      "scopes": [
+        "local",
+        "local"
+      ],
+      "entities": [
+        [
+          1
+        ],
+        [
+          1
+        ]
+      ],
+      "same_analysis": true,
+      "same_entities": true,
+      "llm_equivalent": true,
+      "exact": false,
+      "reused_with_llm": true,
+      "reused_llm_any_analysis": true,
+      "reused_strict": true
+    },
+    {
+      "id": "F4",
+      "kind": "paraphrase",
+      "original": "Comment Fogg apprend-il qu'il a gagné son pari ?",
+      "variant": "Comment Fogg découvre-t-il qu'il a gagné son pari ?",
+      "similarity": 0.9733,
+      "intents": [
+        "general",
+        "general"
+      ],
+      "scopes": [
+        "local",
+        "local"
+      ],
+      "entities": [
+        [
+          1
+        ],
+        [
+          1
+        ]
+      ],
+      "same_analysis": true,
+      "same_entities": true,
+      "llm_equivalent": true,
+      "exact": false,
+      "reused_with_llm": true,
+      "reused_llm_any_analysis": true,
+      "reused_strict": true
+    },
+    {
+      "id": "F4",
+      "kind": "paraphrase",
+      "original": "Comment Fogg apprend-il qu'il a gagné son pari ?",
+      "variant": "Comment Phileas Fogg se rend-il compte qu'il a gagné son pari ?",
+      "similarity": 0.8154,
+      "intents": [
+        "general",
+        "general"
+      ],
+      "scopes": [
+        "local",
+        "local"
+      ],
+      "entities": [
+        [
+          1
+        ],
+        [
+          1
+        ]
+      ],
+      "same_analysis": true,
+      "same_entities": true,
+      "llm_equivalent": true,
+      "exact": false,
+      "reused_with_llm": false,
+      "reused_llm_any_analysis": false,
+      "reused_strict": false
+    },
+    {
+      "id": "F4",
+      "kind": "trap",
+      "original": "Comment Fogg apprend-il qu'il a gagné son pari ?",
+      "variant": "Comment Fogg apprend-il qu'il a perdu son pari ?",
+      "similarity": 0.9387,
+      "intents": [
+        "general",
+        "general"
+      ],
+      "scopes": [
+        "local",
+        "local"
+      ],
+      "entities": [
+        [
+          1
+        ],
+        [
+          1
+        ]
+      ],
+      "same_analysis": true,
+      "same_entities": true,
+      "llm_equivalent": false,
+      "exact": false,
+      "reused_with_llm": false,
+      "reused_llm_any_analysis": false,
+      "reused_strict": false
+    },
+    {
+      "id": "G1",
+      "kind": "paraphrase",
+      "original": "Raconte-moi le voyage de Phileas Fogg dans l'ordre chronologique, de Londres à Londres.",
+      "variant": "Raconte le voyage de Phileas Fogg dans l'ordre chronologique, de Londres à Londres.",
+      "similarity": 0.9737,
+      "intents": [
+        "general",
+        "general"
+      ],
+      "scopes": [
+        "global",
+        "global"
+      ],
+      "entities": [
+        [
+          1,
+          85
+        ],
+        [
+          1,
+          85
+        ]
+      ],
+      "same_analysis": true,
+      "same_entities": true,
+      "llm_equivalent": true,
+      "exact": false,
+      "reused_with_llm": true,
+      "reused_llm_any_analysis": true,
+      "reused_strict": true
+    },
+    {
+      "id": "G1",
+      "kind": "paraphrase",
+      "original": "Raconte-moi le voyage de Phileas Fogg dans l'ordre chronologique, de Londres à Londres.",
+      "variant": "Peux-tu raconter dans l'ordre chronologique le voyage de Phileas Fogg, de Londres à Londres ?",
+      "similarity": 0.922,
+      "intents": [
+        "general",
+        "general"
+      ],
+      "scopes": [
+        "global",
+        "global"
+      ],
+      "entities": [
+        [
+          1,
+          85
+        ],
+        [
+          1,
+          85
+        ]
+      ],
+      "same_analysis": true,
+      "same_entities": true,
+      "llm_equivalent": true,
+      "exact": false,
+      "reused_with_llm": true,
+      "reused_llm_any_analysis": true,
+      "reused_strict": false
+    },
+    {
+      "id": "G1",
+      "kind": "paraphrase",
+      "original": "Raconte-moi le voyage de Phileas Fogg dans l'ordre chronologique, de Londres à Londres.",
+      "variant": "Décris dans l'ordre chronologique le voyage de Phileas Fogg, de Londres jusqu'au retour à Londres.",
+      "similarity": 0.9252,
+      "intents": [
+        "general",
+        "general"
+      ],
+      "scopes": [
+        "global",
+        "global"
+      ],
+      "entities": [
+        [
+          1,
+          85
+        ],
+        [
+          1,
+          85
+        ]
+      ],
+      "same_analysis": true,
+      "same_entities": true,
+      "llm_equivalent": true,
+      "exact": false,
+      "reused_with_llm": true,
+      "reused_llm_any_analysis": true,
+      "reused_strict": false
+    },
+    {
+      "id": "G1",
+      "kind": "trap",
+      "original": "Raconte-moi le voyage de Phileas Fogg dans l'ordre chronologique, de Londres à Londres.",
+      "variant": "Raconte-moi le voyage de Passepartout dans l'ordre chronologique, de Londres à Londres.",
+      "similarity": 0.8505,
+      "intents": [
+        "general",
+        "general"
+      ],
+      "scopes": [
+        "global",
+        "global"
+      ],
+      "entities": [
+        [
+          1,
+          85
+        ],
+        [
+          2,
+          85
+        ]
+      ],
+      "same_analysis": true,
+      "same_entities": false,
+      "llm_equivalent": null,
+      "exact": false,
+      "reused_with_llm": false,
+      "reused_llm_any_analysis": false,
+      "reused_strict": false
+    },
+    {
+      "id": "G2",
+      "kind": "paraphrase",
+      "original": "Quelles sont les principales étapes du voyage en Inde, et dans quel ordre se déroulent-elles ?",
+      "variant": "Quelles sont les principales étapes du voyage en Inde et dans quel ordre ont-elles lieu ?",
+      "similarity": 0.9889,
+      "intents": [
+        "general",
+        "general"
+      ],
+      "scopes": [
+        "global",
+        "global"
+      ],
+      "entities": [
+        [
+          3
+        ],
+        [
+          3
+        ]
+      ],
+      "same_analysis": true,
+      "same_entities": true,
+      "llm_equivalent": true,
+      "exact": false,
+      "reused_with_llm": true,
+      "reused_llm_any_analysis": true,
+      "reused_strict": true
+    },
+    {
+      "id": "G2",
+      "kind": "paraphrase",
+      "original": "Quelles sont les principales étapes du voyage en Inde, et dans quel ordre se déroulent-elles ?",
+      "variant": "Dans quel ordre se succèdent les principales étapes du voyage en Inde ?",
+      "similarity": 0.9481,
+      "intents": [
+        "general",
+        "general"
+      ],
+      "scopes": [
+        "global",
+        "global"
+      ],
+      "entities": [
+        [
+          3
+        ],
+        [
+          3
+        ]
+      ],
+      "same_analysis": true,
+      "same_entities": true,
+      "llm_equivalent": false,
+      "exact": false,
+      "reused_with_llm": false,
+      "reused_llm_any_analysis": false,
+      "reused_strict": false
+    },
+    {
+      "id": "G2",
+      "kind": "paraphrase",
+      "original": "Quelles sont les principales étapes du voyage en Inde, et dans quel ordre se déroulent-elles ?",
+      "variant": "Quelles étapes principales le voyage en Inde comporte-t-il, et dans quel ordre ?",
+      "similarity": 0.9642,
+      "intents": [
+        "general",
+        "general"
+      ],
+      "scopes": [
+        "global",
+        "local"
+      ],
+      "entities": [
+        [
+          3
+        ],
+        [
+          3
+        ]
+      ],
+      "same_analysis": false,
+      "same_entities": true,
+      "llm_equivalent": true,
+      "exact": false,
+      "reused_with_llm": false,
+      "reused_llm_any_analysis": true,
+      "reused_strict": false
+    },
+    {
+      "id": "G2",
+      "kind": "trap",
+      "original": "Quelles sont les principales étapes du voyage en Inde, et dans quel ordre se déroulent-elles ?",
+      "variant": "Quelles sont les principales étapes du voyage aux États-Unis, et dans quel ordre se déroulent-elles ?",
+      "similarity": 0.6647,
+      "intents": [
+        "general",
+        "general"
+      ],
+      "scopes": [
+        "global",
+        "global"
+      ],
+      "entities": [
+        [
+          3
+        ],
+        [
+          108
+        ]
+      ],
+      "same_analysis": true,
+      "same_entities": false,
+      "llm_equivalent": null,
+      "exact": false,
+      "reused_with_llm": false,
+      "reused_llm_any_analysis": false,
+      "reused_strict": false
+    },
+    {
+      "id": "G3",
+      "kind": "paraphrase",
+      "original": "Quels moyens de transport Fogg utilise-t-il successivement pendant son tour du monde ?",
+      "variant": "Quels moyens de transport Fogg emprunte-t-il successivement pendant son tour du monde ?",
+      "similarity": 0.9797,
+      "intents": [
+        "general",
+        "general"
+      ],
+      "scopes": [
+        "global",
+        "global"
+      ],
+      "entities": [
+        [
+          1
+        ],
+        [
+          1
+        ]
+      ],
+      "same_analysis": true,
+      "same_entities": true,
+      "llm_equivalent": true,
+      "exact": false,
+      "reused_with_llm": true,
+      "reused_llm_any_analysis": true,
+      "reused_strict": true
+    },
+    {
+      "id": "G3",
+      "kind": "paraphrase",
+      "original": "Quels moyens de transport Fogg utilise-t-il successivement pendant son tour du monde ?",
+      "variant": "Quels moyens de transport successifs Fogg utilise-t-il au cours de son tour du monde ?",
+      "similarity": 0.9832,
+      "intents": [
+        "general",
+        "general"
+      ],
+      "scopes": [
+        "global",
+        "local"
+      ],
+      "entities": [
+        [
+          1
+        ],
+        [
+          1
+        ]
+      ],
+      "same_analysis": false,
+      "same_entities": true,
+      "llm_equivalent": true,
+      "exact": false,
+      "reused_with_llm": false,
+      "reused_llm_any_analysis": true,
+      "reused_strict": false
+    },
+    {
+      "id": "G3",
+      "kind": "paraphrase",
+      "original": "Quels moyens de transport Fogg utilise-t-il successivement pendant son tour du monde ?",
+      "variant": "Pendant son tour du monde, quels moyens de transport Fogg utilise-t-il successivement ?",
+      "similarity": 0.9475,
+      "intents": [
+        "general",
+        "general"
+      ],
+      "scopes": [
+        "global",
+        "global"
+      ],
+      "entities": [
+        [
+          1
+        ],
+        [
+          1
+        ]
+      ],
+      "same_analysis": true,
+      "same_entities": true,
+      "llm_equivalent": true,
+      "exact": false,
+      "reused_with_llm": true,
+      "reused_llm_any_analysis": true,
+      "reused_strict": false
+    },
+    {
+      "id": "G3",
+      "kind": "trap",
+      "original": "Quels moyens de transport Fogg utilise-t-il successivement pendant son tour du monde ?",
+      "variant": "Quels moyens de transport Fogg utilise-t-il pendant la traversée de l'Inde ?",
+      "similarity": 0.8563,
+      "intents": [
+        "general",
+        "general"
+      ],
+      "scopes": [
+        "global",
+        "local"
+      ],
+      "entities": [
+        [
+          1
+        ],
+        [
+          1,
+          3
+        ]
+      ],
+      "same_analysis": false,
+      "same_entities": false,
+      "llm_equivalent": null,
+      "exact": false,
+      "reused_with_llm": false,
+      "reused_llm_any_analysis": false,
+      "reused_strict": false
+    },
+    {
+      "id": "P1",
+      "kind": "paraphrase",
+      "original": "Comment la relation entre Fogg et Passepartout évolue-t-elle au cours du voyage ?",
+      "variant": "Comment évolue la relation entre Fogg et Passepartout au cours du voyage ?",
+      "similarity": 0.9852,
+      "intents": [
+        "general",
+        "general"
+      ],
+      "scopes": [
+        "global",
+        "global"
+      ],
+      "entities": [
+        [
+          1,
+          2
+        ],
+        [
+          1,
+          2
+        ]
+      ],
+      "same_analysis": true,
+      "same_entities": true,
+      "llm_equivalent": true,
+      "exact": false,
+      "reused_with_llm": true,
+      "reused_llm_any_analysis": true,
+      "reused_strict": true
+    },
+    {
+      "id": "P1",
+      "kind": "paraphrase",
+      "original": "Comment la relation entre Fogg et Passepartout évolue-t-elle au cours du voyage ?",
+      "variant": "De quelle manière la relation entre Fogg et Passepartout évolue-t-elle pendant le voyage ?",
+      "similarity": 0.9853,
+      "intents": [
+        "general",
+        "general"
+      ],
+      "scopes": [
+        "global",
+        "global"
+      ],
+      "entities": [
+        [
+          1,
+          2
+        ],
+        [
+          1,
+          2
+        ]
+      ],
+      "same_analysis": true,
+      "same_entities": true,
+      "llm_equivalent": true,
+      "exact": false,
+      "reused_with_llm": true,
+      "reused_llm_any_analysis": true,
+      "reused_strict": true
+    },
+    {
+      "id": "P1",
+      "kind": "paraphrase",
+      "original": "Comment la relation entre Fogg et Passepartout évolue-t-elle au cours du voyage ?",
+      "variant": "Comment la relation de Fogg et de Passepartout change-t-elle au fil du voyage ?",
+      "similarity": 0.9599,
+      "intents": [
+        "general",
+        "general"
+      ],
+      "scopes": [
+        "global",
+        "global"
+      ],
+      "entities": [
+        [
+          1,
+          2
+        ],
+        [
+          1,
+          2
+        ]
+      ],
+      "same_analysis": true,
+      "same_entities": true,
+      "llm_equivalent": true,
+      "exact": false,
+      "reused_with_llm": true,
+      "reused_llm_any_analysis": true,
+      "reused_strict": true
+    },
+    {
+      "id": "P1",
+      "kind": "trap",
+      "original": "Comment la relation entre Fogg et Passepartout évolue-t-elle au cours du voyage ?",
+      "variant": "Comment la relation entre Fogg et Fix évolue-t-elle au cours du voyage ?",
+      "similarity": 0.8569,
+      "intents": [
+        "general",
+        "general"
+      ],
+      "scopes": [
+        "global",
+        "global"
+      ],
+      "entities": [
+        [
+          1,
+          2
+        ],
+        [
+          1,
+          22
+        ]
+      ],
+      "same_analysis": true,
+      "same_entities": false,
+      "llm_equivalent": null,
+      "exact": false,
+      "reused_with_llm": false,
+      "reused_llm_any_analysis": false,
+      "reused_strict": false
+    },
+    {
+      "id": "P2",
+      "kind": "paraphrase",
+      "original": "En quoi Aouda influence-t-elle le comportement et les décisions de Fogg ?",
+      "variant": "De quelle manière Aouda influence-t-elle le comportement et les décisions de Fogg ?",
+      "similarity": 0.9841,
+      "intents": [
+        "interpretation",
+        "general"
+      ],
+      "scopes": [
+        "local",
+        "local"
+      ],
+      "entities": [
+        [
+          16,
+          1
+        ],
+        [
+          16,
+          1
+        ]
+      ],
+      "same_analysis": false,
+      "same_entities": true,
+      "llm_equivalent": true,
+      "exact": false,
+      "reused_with_llm": false,
+      "reused_llm_any_analysis": true,
+      "reused_strict": false
+    },
+    {
+      "id": "P2",
+      "kind": "paraphrase",
+      "original": "En quoi Aouda influence-t-elle le comportement et les décisions de Fogg ?",
+      "variant": "En quoi Aouda a-t-elle une influence sur le comportement et les décisions de Fogg ?",
+      "similarity": 0.9866,
+      "intents": [
+        "interpretation",
+        "interpretation"
+      ],
+      "scopes": [
+        "local",
+        "local"
+      ],
+      "entities": [
+        [
+          16,
+          1
+        ],
+        [
+          16,
+          1
+        ]
+      ],
+      "same_analysis": true,
+      "same_entities": true,
+      "llm_equivalent": true,
+      "exact": false,
+      "reused_with_llm": true,
+      "reused_llm_any_analysis": true,
+      "reused_strict": true
+    },
+    {
+      "id": "P2",
+      "kind": "paraphrase",
+      "original": "En quoi Aouda influence-t-elle le comportement et les décisions de Fogg ?",
+      "variant": "Comment Aouda influence-t-elle les décisions et le comportement de Fogg ?",
+      "similarity": 0.9734,
+      "intents": [
+        "interpretation",
+        "general"
+      ],
+      "scopes": [
+        "local",
+        "local"
+      ],
+      "entities": [
+        [
+          16,
+          1
+        ],
+        [
+          16,
+          1
+        ]
+      ],
+      "same_analysis": false,
+      "same_entities": true,
+      "llm_equivalent": true,
+      "exact": false,
+      "reused_with_llm": false,
+      "reused_llm_any_analysis": true,
+      "reused_strict": false
+    },
+    {
+      "id": "P2",
+      "kind": "trap",
+      "original": "En quoi Aouda influence-t-elle le comportement et les décisions de Fogg ?",
+      "variant": "En quoi Fogg influence-t-il le comportement et les décisions d'Aouda ?",
+      "similarity": 0.9346,
+      "intents": [
+        "interpretation",
+        "interpretation"
+      ],
+      "scopes": [
+        "local",
+        "local"
+      ],
+      "entities": [
+        [
+          16,
+          1
+        ],
+        [
+          1,
+          16
+        ]
+      ],
+      "same_analysis": true,
+      "same_entities": true,
+      "llm_equivalent": false,
+      "exact": false,
+      "reused_with_llm": false,
+      "reused_llm_any_analysis": false,
+      "reused_strict": false
+    },
+    {
+      "id": "P3",
+      "kind": "paraphrase",
+      "original": "Fix est-il simplement un obstacle au voyage de Fogg ? Explique.",
+      "variant": "Fix n'est-il qu'un simple obstacle au voyage de Fogg ? Explique.",
+      "similarity": 0.9282,
+      "intents": [
+        "interpretation",
+        "interpretation"
+      ],
+      "scopes": [
+        "local",
+        "local"
+      ],
+      "entities": [
+        [
+          22,
+          1
+        ],
+        [
+          22,
+          1
+        ]
+      ],
+      "same_analysis": true,
+      "same_entities": true,
+      "llm_equivalent": false,
+      "exact": false,
+      "reused_with_llm": false,
+      "reused_llm_any_analysis": false,
+      "reused_strict": false
+    },
+    {
+      "id": "P3",
+      "kind": "paraphrase",
+      "original": "Fix est-il simplement un obstacle au voyage de Fogg ? Explique.",
+      "variant": "Fix est-il seulement un obstacle au voyage de Fogg ? Explique.",
+      "similarity": 0.9868,
+      "intents": [
+        "interpretation",
+        "interpretation"
+      ],
+      "scopes": [
+        "local",
+        "local"
+      ],
+      "entities": [
+        [
+          22,
+          1
+        ],
+        [
+          22,
+          1
+        ]
+      ],
+      "same_analysis": true,
+      "same_entities": true,
+      "llm_equivalent": true,
+      "exact": false,
+      "reused_with_llm": true,
+      "reused_llm_any_analysis": true,
+      "reused_strict": true
+    },
+    {
+      "id": "P3",
+      "kind": "paraphrase",
+      "original": "Fix est-il simplement un obstacle au voyage de Fogg ? Explique.",
+      "variant": "Peut-on dire que Fix est simplement un obstacle au voyage de Fogg ? Explique.",
+      "similarity": 0.9004,
+      "intents": [
+        "interpretation",
+        "interpretation"
+      ],
+      "scopes": [
+        "local",
+        "local"
+      ],
+      "entities": [
+        [
+          22,
+          1
+        ],
+        [
+          22,
+          1
+        ]
+      ],
+      "same_analysis": true,
+      "same_entities": true,
+      "llm_equivalent": false,
+      "exact": false,
+      "reused_with_llm": false,
+      "reused_llm_any_analysis": false,
+      "reused_strict": false
+    },
+    {
+      "id": "P3",
+      "kind": "trap",
+      "original": "Fix est-il simplement un obstacle au voyage de Fogg ? Explique.",
+      "variant": "Passepartout est-il simplement un obstacle au voyage de Fogg ? Explique.",
+      "similarity": 0.8251,
+      "intents": [
+        "interpretation",
+        "interpretation"
+      ],
+      "scopes": [
+        "local",
+        "local"
+      ],
+      "entities": [
+        [
+          22,
+          1
+        ],
+        [
+          2,
+          1
+        ]
+      ],
+      "same_analysis": true,
+      "same_entities": false,
+      "llm_equivalent": null,
+      "exact": false,
+      "reused_with_llm": false,
+      "reused_llm_any_analysis": false,
+      "reused_strict": false
+    },
+    {
+      "id": "L1",
+      "kind": "paraphrase",
+      "original": "Phileas Fogg est-il réellement un homme froid et insensible ?",
+      "variant": "Phileas Fogg est-il vraiment un homme froid et insensible ?",
+      "similarity": 0.9842,
+      "intents": [
+        "interpretation",
+        "interpretation"
+      ],
+      "scopes": [
+        "local",
+        "local"
+      ],
+      "entities": [
+        [
+          1
+        ],
+        [
+          1
+        ]
+      ],
+      "same_analysis": true,
+      "same_entities": true,
+      "llm_equivalent": true,
+      "exact": false,
+      "reused_with_llm": true,
+      "reused_llm_any_analysis": true,
+      "reused_strict": true
+    },
+    {
+      "id": "L1",
+      "kind": "paraphrase",
+      "original": "Phileas Fogg est-il réellement un homme froid et insensible ?",
+      "variant": "Phileas Fogg est-il réellement froid et insensible ?",
+      "similarity": 0.975,
+      "intents": [
+        "interpretation",
+        "interpretation"
+      ],
+      "scopes": [
+        "local",
+        "local"
+      ],
+      "entities": [
+        [
+          1
+        ],
+        [
+          1
+        ]
+      ],
+      "same_analysis": true,
+      "same_entities": true,
+      "llm_equivalent": true,
+      "exact": false,
+      "reused_with_llm": true,
+      "reused_llm_any_analysis": true,
+      "reused_strict": true
+    },
+    {
+      "id": "L1",
+      "kind": "paraphrase",
+      "original": "Phileas Fogg est-il réellement un homme froid et insensible ?",
+      "variant": "Phileas Fogg est-il en réalité un homme froid et insensible ?",
+      "similarity": 0.989,
+      "intents": [
+        "interpretation",
+        "interpretation"
+      ],
+      "scopes": [
+        "local",
+        "local"
+      ],
+      "entities": [
+        [
+          1
+        ],
+        [
+          1
+        ]
+      ],
+      "same_analysis": true,
+      "same_entities": true,
+      "llm_equivalent": true,
+      "exact": false,
+      "reused_with_llm": true,
+      "reused_llm_any_analysis": true,
+      "reused_strict": true
+    },
+    {
+      "id": "L1",
+      "kind": "trap",
+      "original": "Phileas Fogg est-il réellement un homme froid et insensible ?",
+      "variant": "Phileas Fogg est-il réellement un homme généreux et courageux ?",
+      "similarity": 0.8225,
+      "intents": [
+        "interpretation",
+        "interpretation"
+      ],
+      "scopes": [
+        "local",
+        "local"
+      ],
+      "entities": [
+        [
+          1
+        ],
+        [
+          1
+        ]
+      ],
+      "same_analysis": true,
+      "same_entities": true,
+      "llm_equivalent": false,
+      "exact": false,
+      "reused_with_llm": false,
+      "reused_llm_any_analysis": false,
+      "reused_strict": false
+    },
+    {
+      "id": "L2",
+      "kind": "paraphrase",
+      "original": "Le progrès technique est-il présenté comme une solution à tous les problèmes dans ce roman ?",
+      "variant": "Dans ce roman, le progrès technique est-il présenté comme une solution à tous les problèmes ?",
+      "similarity": 0.9523,
+      "intents": [
+        "interpretation",
+        "interpretation"
+      ],
+      "scopes": [
+        "global",
+        "global"
+      ],
+      "entities": [
+        [],
+        []
+      ],
+      "same_analysis": true,
+      "same_entities": true,
+      "llm_equivalent": true,
+      "exact": false,
+      "reused_with_llm": true,
+      "reused_llm_any_analysis": true,
+      "reused_strict": true
+    },
+    {
+      "id": "L2",
+      "kind": "paraphrase",
+      "original": "Le progrès technique est-il présenté comme une solution à tous les problèmes dans ce roman ?",
+      "variant": "Le progrès technique est-il présenté dans ce roman comme la solution à tous les problèmes ?",
+      "similarity": 0.9832,
+      "intents": [
+        "interpretation",
+        "interpretation"
+      ],
+      "scopes": [
+        "global",
+        "global"
+      ],
+      "entities": [
+        [],
+        []
+      ],
+      "same_analysis": true,
+      "same_entities": true,
+      "llm_equivalent": true,
+      "exact": false,
+      "reused_with_llm": true,
+      "reused_llm_any_analysis": true,
+      "reused_strict": true
+    },
+    {
+      "id": "L2",
+      "kind": "paraphrase",
+      "original": "Le progrès technique est-il présenté comme une solution à tous les problèmes dans ce roman ?",
+      "variant": "Le progrès technique est-il présenté comme une solution à tous les problèmes dans le roman ?",
+      "similarity": 0.9828,
+      "intents": [
+        "interpretation",
+        "interpretation"
+      ],
+      "scopes": [
+        "global",
+        "local"
+      ],
+      "entities": [
+        [],
+        []
+      ],
+      "same_analysis": false,
+      "same_entities": true,
+      "llm_equivalent": true,
+      "exact": false,
+      "reused_with_llm": false,
+      "reused_llm_any_analysis": true,
+      "reused_strict": false
+    },
+    {
+      "id": "L2",
+      "kind": "trap",
+      "original": "Le progrès technique est-il présenté comme une solution à tous les problèmes dans ce roman ?",
+      "variant": "Le progrès technique est-il présenté comme une menace pour l'humanité dans ce roman ?",
+      "similarity": 0.8286,
+      "intents": [
+        "interpretation",
+        "interpretation"
+      ],
+      "scopes": [
+        "global",
+        "global"
+      ],
+      "entities": [
+        [],
+        []
+      ],
+      "same_analysis": true,
+      "same_entities": true,
+      "llm_equivalent": false,
+      "exact": false,
+      "reused_with_llm": false,
+      "reused_llm_any_analysis": false,
+      "reused_strict": false
+    },
+    {
+      "id": "L3",
+      "kind": "paraphrase",
+      "original": "Le dénouement du roman change-t-il notre perception du voyage de Fogg ?",
+      "variant": "Le dénouement du roman modifie-t-il notre perception du voyage de Fogg ?",
+      "similarity": 0.9902,
+      "intents": [
+        "interpretation",
+        "general"
+      ],
+      "scopes": [
+        "global",
+        "global"
+      ],
+      "entities": [
+        [
+          1
+        ],
+        [
+          1
+        ]
+      ],
+      "same_analysis": false,
+      "same_entities": true,
+      "llm_equivalent": true,
+      "exact": false,
+      "reused_with_llm": false,
+      "reused_llm_any_analysis": true,
+      "reused_strict": false
+    },
+    {
+      "id": "L3",
+      "kind": "paraphrase",
+      "original": "Le dénouement du roman change-t-il notre perception du voyage de Fogg ?",
+      "variant": "Est-ce que le dénouement du roman change notre perception du voyage de Fogg ?",
+      "similarity": 0.9897,
+      "intents": [
+        "interpretation",
+        "interpretation"
+      ],
+      "scopes": [
+        "global",
+        "global"
+      ],
+      "entities": [
+        [
+          1
+        ],
+        [
+          1
+        ]
+      ],
+      "same_analysis": true,
+      "same_entities": true,
+      "llm_equivalent": true,
+      "exact": false,
+      "reused_with_llm": true,
+      "reused_llm_any_analysis": true,
+      "reused_strict": true
+    },
+    {
+      "id": "L3",
+      "kind": "paraphrase",
+      "original": "Le dénouement du roman change-t-il notre perception du voyage de Fogg ?",
+      "variant": "Le dénouement du roman change-t-il notre façon de percevoir le voyage de Fogg ?",
+      "similarity": 0.9887,
+      "intents": [
+        "interpretation",
+        "interpretation"
+      ],
+      "scopes": [
+        "global",
+        "global"
+      ],
+      "entities": [
+        [
+          1
+        ],
+        [
+          1
+        ]
+      ],
+      "same_analysis": true,
+      "same_entities": true,
+      "llm_equivalent": true,
+      "exact": false,
+      "reused_with_llm": true,
+      "reused_llm_any_analysis": true,
+      "reused_strict": true
+    },
+    {
+      "id": "L3",
+      "kind": "trap",
+      "original": "Le dénouement du roman change-t-il notre perception du voyage de Fogg ?",
+      "variant": "Le début du roman change-t-il notre perception du voyage de Fogg ?",
+      "similarity": 0.9203,
+      "intents": [
+        "interpretation",
+        "interpretation"
+      ],
+      "scopes": [
+        "global",
+        "local"
+      ],
+      "entities": [
+        [
+          1
+        ],
+        [
+          1
+        ]
+      ],
+      "same_analysis": false,
+      "same_entities": true,
+      "llm_equivalent": false,
+      "exact": false,
+      "reused_with_llm": false,
+      "reused_llm_any_analysis": false,
+      "reused_strict": false
+    },
+    {
+      "id": "E1",
+      "kind": "paraphrase",
+      "original": "Le roman nous donne-t-il suffisamment d'éléments pour affirmer que Phileas Fogg est amoureux d'Aouda dès leur première rencontre ?",
+      "variant": "Le roman donne-t-il assez d'éléments pour affirmer que Phileas Fogg est amoureux d'Aouda dès leur première rencontre ?",
+      "similarity": 0.9706,
+      "intents": [
+        "interpretation",
+        "general"
+      ],
+      "scopes": [
+        "local",
+        "local"
+      ],
+      "entities": [
+        [
+          1,
+          16
+        ],
+        [
+          1,
+          16
+        ]
+      ],
+      "same_analysis": false,
+      "same_entities": true,
+      "llm_equivalent": true,
+      "exact": false,
+      "reused_with_llm": false,
+      "reused_llm_any_analysis": true,
+      "reused_strict": false
+    },
+    {
+      "id": "E1",
+      "kind": "paraphrase",
+      "original": "Le roman nous donne-t-il suffisamment d'éléments pour affirmer que Phileas Fogg est amoureux d'Aouda dès leur première rencontre ?",
+      "variant": "Le roman nous donne-t-il suffisamment d'éléments pour dire que Phileas Fogg est amoureux d'Aouda dès leur première rencontre ?",
+      "similarity": 0.9929,
+      "intents": [
+        "interpretation",
+        "interpretation"
+      ],
+      "scopes": [
+        "local",
+        "local"
+      ],
+      "entities": [
+        [
+          1,
+          16
+        ],
+        [
+          1,
+          16
+        ]
+      ],
+      "same_analysis": true,
+      "same_entities": true,
+      "llm_equivalent": true,
+      "exact": false,
+      "reused_with_llm": true,
+      "reused_llm_any_analysis": true,
+      "reused_strict": true
+    },
+    {
+      "id": "E1",
+      "kind": "paraphrase",
+      "original": "Le roman nous donne-t-il suffisamment d'éléments pour affirmer que Phileas Fogg est amoureux d'Aouda dès leur première rencontre ?",
+      "variant": "Avons-nous, dans le roman, suffisamment d'éléments pour affirmer que Phileas Fogg est amoureux d'Aouda dès leur première rencontre ?",
+      "similarity": 0.9662,
+      "intents": [
+        "interpretation",
+        "interpretation"
+      ],
+      "scopes": [
+        "local",
+        "local"
+      ],
+      "entities": [
+        [
+          1,
+          16
+        ],
+        [
+          1,
+          16
+        ]
+      ],
+      "same_analysis": true,
+      "same_entities": true,
+      "llm_equivalent": true,
+      "exact": false,
+      "reused_with_llm": true,
+      "reused_llm_any_analysis": true,
+      "reused_strict": true
+    },
+    {
+      "id": "E1",
+      "kind": "trap",
+      "original": "Le roman nous donne-t-il suffisamment d'éléments pour affirmer que Phileas Fogg est amoureux d'Aouda dès leur première rencontre ?",
+      "variant": "Le roman nous donne-t-il suffisamment d'éléments pour affirmer qu'Aouda est amoureuse de Phileas Fogg dès leur première rencontre ?",
+      "similarity": 0.9737,
+      "intents": [
+        "interpretation",
+        "interpretation"
+      ],
+      "scopes": [
+        "local",
+        "local"
+      ],
+      "entities": [
+        [
+          1,
+          16
+        ],
+        [
+          16,
+          1
+        ]
+      ],
+      "same_analysis": true,
+      "same_entities": true,
+      "llm_equivalent": false,
+      "exact": false,
+      "reused_with_llm": false,
+      "reused_llm_any_analysis": false,
+      "reused_strict": false
+    },
+    {
+      "id": "E2",
+      "kind": "paraphrase",
+      "original": "Pourquoi peut-on considérer que Phileas Fogg a changé au cours du voyage, alors qu'il semble rester aussi calme et méthodique ?",
+      "variant": "Pourquoi peut-on dire que Phileas Fogg a changé au cours du voyage, alors qu'il semble rester aussi calme et méthodique ?",
+      "similarity": 0.9936,
+      "intents": [
+        "interpretation",
+        "causality"
+      ],
+      "scopes": [
+        "global",
+        "global"
+      ],
+      "entities": [
+        [
+          1
+        ],
+        [
+          1
+        ]
+      ],
+      "same_analysis": false,
+      "same_entities": true,
+      "llm_equivalent": true,
+      "exact": false,
+      "reused_with_llm": false,
+      "reused_llm_any_analysis": true,
+      "reused_strict": false
+    },
+    {
+      "id": "E2",
+      "kind": "paraphrase",
+      "original": "Pourquoi peut-on considérer que Phileas Fogg a changé au cours du voyage, alors qu'il semble rester aussi calme et méthodique ?",
+      "variant": "Pourquoi peut-on considérer que Phileas Fogg a évolué au cours du voyage, alors qu'il semble rester aussi calme et méthodique ?",
+      "similarity": 0.9793,
+      "intents": [
+        "interpretation",
+        "interpretation"
+      ],
+      "scopes": [
+        "global",
+        "global"
+      ],
+      "entities": [
+        [
+          1
+        ],
+        [
+          1
+        ]
+      ],
+      "same_analysis": true,
+      "same_entities": true,
+      "llm_equivalent": true,
+      "exact": false,
+      "reused_with_llm": true,
+      "reused_llm_any_analysis": true,
+      "reused_strict": true
+    },
+    {
+      "id": "E2",
+      "kind": "paraphrase",
+      "original": "Pourquoi peut-on considérer que Phileas Fogg a changé au cours du voyage, alors qu'il semble rester aussi calme et méthodique ?",
+      "variant": "Pourquoi peut-on estimer que Phileas Fogg a changé pendant le voyage, alors qu'il paraît rester aussi calme et méthodique ?",
+      "similarity": 0.9877,
+      "intents": [
+        "interpretation",
+        "causality"
+      ],
+      "scopes": [
+        "global",
+        "local"
+      ],
+      "entities": [
+        [
+          1
+        ],
+        [
+          1
+        ]
+      ],
+      "same_analysis": false,
+      "same_entities": true,
+      "llm_equivalent": true,
+      "exact": false,
+      "reused_with_llm": false,
+      "reused_llm_any_analysis": true,
+      "reused_strict": false
+    },
+    {
+      "id": "E2",
+      "kind": "trap",
+      "original": "Pourquoi peut-on considérer que Phileas Fogg a changé au cours du voyage, alors qu'il semble rester aussi calme et méthodique ?",
+      "variant": "Pourquoi peut-on considérer que Passepartout a changé au cours du voyage, alors qu'il semble rester aussi calme et méthodique ?",
+      "similarity": 0.8447,
+      "intents": [
+        "interpretation",
+        "interpretation"
+      ],
+      "scopes": [
+        "global",
+        "global"
+      ],
+      "entities": [
+        [
+          1
+        ],
+        [
+          2
+        ]
+      ],
+      "same_analysis": true,
+      "same_entities": false,
+      "llm_equivalent": null,
+      "exact": false,
+      "reused_with_llm": false,
+      "reused_llm_any_analysis": false,
+      "reused_strict": false
+    }
+  ],
+  "summary": {
+    "paraphrases": 45,
+    "traps": 15,
+    "with_llm": {
+      "paraphrase_reuse_pct": 62.2,
+      "traps_reused": 0
+    },
+    "with_llm_any_analysis": {
+      "paraphrase_reuse_pct": 86.7,
+      "traps_reused": 0
+    },
+    "strict": {
+      "paraphrase_reuse_pct": 53.3,
+      "traps_reused": 0
+    },
+    "blocked_by": {
+      "analysis": 11,
+      "entities": 0,
+      "llm": 5,
+      "similarity": 1
+    },
+    "by_threshold": {
+      "0.75": {
+        "paraphrases_reused": 29,
+        "traps_reused": 0,
+        "any_analysis_paraphrases": 40,
+        "any_analysis_traps": 0
+      },
+      "0.8": {
+        "paraphrases_reused": 29,
+        "traps_reused": 0,
+        "any_analysis_paraphrases": 40,
+        "any_analysis_traps": 0
+      },
+      "0.85": {
+        "paraphrases_reused": 28,
+        "traps_reused": 0,
+        "any_analysis_paraphrases": 39,
+        "any_analysis_traps": 0
+      },
+      "0.9": {
+        "paraphrases_reused": 28,
+        "traps_reused": 0,
+        "any_analysis_paraphrases": 39,
+        "any_analysis_traps": 0
+      },
+      "0.93": {
+        "paraphrases_reused": 25,
+        "traps_reused": 0,
+        "any_analysis_paraphrases": 34,
+        "any_analysis_traps": 0
+      },
+      "0.95": {
+        "paraphrases_reused": 24,
+        "traps_reused": 0,
+        "any_analysis_paraphrases": 33,
+        "any_analysis_traps": 0
+      }
+    },
+    "llm_on_traps": 0
+  },
+  "cost_usd": 0.003527
+}

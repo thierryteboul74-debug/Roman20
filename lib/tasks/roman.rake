@@ -52,6 +52,22 @@ namespace :roman do
     end
   end
 
+  desc "Étape 5.3 : précision du cache des réponses (reformulations et pièges) — PAYANT (≈ 0,01 $)"
+  task cache_probe: :environment do
+    book = Book.find(ENV.fetch("BOOK_ID"))
+    user = User.find_by!(email: ENV.fetch("USER_EMAIL", "lucas@example.com"))
+    chat = Chat.create!(book: book, user: user, title: "Mesure du cache (étape 5.3)")
+    report = Roman::Rag::CacheProbe.new(book, chat: chat).call(
+      Rails.root.join(ENV.fetch("PAIRS", "evaluation/cache_pairs_tour_du_monde_v1.yml")),
+      Rails.root.join("evaluation/questions_tour_du_monde_v1.yml")
+    )
+    report[:cost_usd] = AiSpendEntry.where(chat_id: chat.id).sum(:actual_usd).to_f
+    path = Rails.root.join("evaluation/results/cache_probe_#{Time.current.strftime('%Y%m%d_%H%M%S')}.json")
+    FileUtils.mkdir_p(path.dirname)
+    File.write(path, JSON.pretty_generate(report))
+    puts JSON.pretty_generate(report[:summary]), "Coût : #{report[:cost_usd].round(5)} $ · détail : #{path}"
+  end
+
   namespace :budget do
     desc "Affiche l'état du budget IA de la campagne"
     task status: :environment do

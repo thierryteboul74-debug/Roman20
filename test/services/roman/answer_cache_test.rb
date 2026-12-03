@@ -93,6 +93,18 @@ class Roman::AnswerCacheTest < ActiveSupport::TestCase
     assert_not_includes purposes(chat), "cache_check"
   end
 
+  test "intention différente (analyse déterministe) : réutilisée seulement si same_intent_and_scope est désactivé (défaut)" do
+    @settings.same_intent_and_scope = true
+    ask("Qui est Passepartout dans le roman ?")
+    _, kept, = ask("Dans le roman, qui est Passepartout ?") # intention « general » au lieu d'« identification »
+    assert_nil kept.last_hit
+    kept.last_record.update!(revoked_at: Time.current) # on ne garde que la 1re réponse comme candidate
+    @settings.same_intent_and_scope = false
+    _, relaxed, chat = ask("Dans le roman, qui est Passepartout ?")
+    assert_equal "similar", relaxed.last_hit&.level
+    assert_includes purposes(chat), "cache_check"
+  end
+
   test "question de suivi, mode « Et si… », Régénérer : jamais servis depuis le cache" do
     ask(QUESTION)
     chat = new_chat

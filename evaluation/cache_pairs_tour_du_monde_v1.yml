@@ -1,0 +1,96 @@
+# Étape 5.3, phase B : précision du cache des réponses partagées (AnswerCache).
+# Pour chaque question de la campagne : 3 REFORMULATIONS (même réponse attendue : le cache doit resservir)
+# et 1 PIÈGE (proche dans les mots, réponse différente : le cache doit recalculer).
+# Écrit à la main, sans IA. Utilisé par : bin/rails roman:cache_probe BOOK_ID=…
+book: "Le tour du monde en quatre-vingts jours"
+pairs:
+  F1:
+    paraphrases:
+      - "Pour quelle raison l'inspecteur Fix soupçonne-t-il Phileas Fogg ?"
+      - "Qu'est-ce qui pousse Fix à soupçonner Phileas Fogg ?"
+      - "Pourquoi Fix croit-il que Phileas Fogg est coupable ?"
+    trap: "Pourquoi Phileas Fogg soupçonne-t-il l'inspecteur Fix ?"
+  F2:
+    paraphrases:
+      - "De quelle manière Passepartout permet-il à Fogg de poursuivre son voyage en Inde ?"
+      - "Comment Passepartout aide-t-il Fogg à continuer son voyage en Inde ?"
+      - "En Inde, comment Passepartout permet-il à Fogg de poursuivre le voyage ?"
+    trap: "Comment Fogg permet-il à Passepartout de poursuivre son voyage en Inde ?"
+  F3:
+    paraphrases:
+      - "Pour quelle raison Fogg et ses compagnons doivent-ils utiliser un éléphant en Inde ?"
+      - "Pourquoi Fogg et ses compagnons voyagent-ils à dos d'éléphant en Inde ?"
+      - "Pourquoi un éléphant est-il nécessaire à Fogg et à ses compagnons en Inde ?"
+    trap: "Pourquoi Fogg et ses compagnons doivent-ils utiliser un traîneau en Amérique ?"
+  F4:
+    paraphrases:
+      - "De quelle façon Fogg apprend-il qu'il a gagné son pari ?"
+      - "Comment Fogg découvre-t-il qu'il a gagné son pari ?"
+      - "Comment Phileas Fogg se rend-il compte qu'il a gagné son pari ?"
+    trap: "Comment Fogg apprend-il qu'il a perdu son pari ?"
+  G1:
+    paraphrases:
+      - "Raconte le voyage de Phileas Fogg dans l'ordre chronologique, de Londres à Londres."
+      - "Peux-tu raconter dans l'ordre chronologique le voyage de Phileas Fogg, de Londres à Londres ?"
+      - "Décris dans l'ordre chronologique le voyage de Phileas Fogg, de Londres jusqu'au retour à Londres."
+    trap: "Raconte-moi le voyage de Passepartout dans l'ordre chronologique, de Londres à Londres."
+  G2:
+    paraphrases:
+      - "Quelles sont les principales étapes du voyage en Inde et dans quel ordre ont-elles lieu ?"
+      - "Dans quel ordre se succèdent les principales étapes du voyage en Inde ?"
+      - "Quelles étapes principales le voyage en Inde comporte-t-il, et dans quel ordre ?"
+    trap: "Quelles sont les principales étapes du voyage aux États-Unis, et dans quel ordre se déroulent-elles ?"
+  G3:
+    paraphrases:
+      - "Quels moyens de transport Fogg emprunte-t-il successivement pendant son tour du monde ?"
+      - "Quels moyens de transport successifs Fogg utilise-t-il au cours de son tour du monde ?"
+      - "Pendant son tour du monde, quels moyens de transport Fogg utilise-t-il successivement ?"
+    trap: "Quels moyens de transport Fogg utilise-t-il pendant la traversée de l'Inde ?"
+  P1:
+    paraphrases:
+      - "Comment évolue la relation entre Fogg et Passepartout au cours du voyage ?"
+      - "De quelle manière la relation entre Fogg et Passepartout évolue-t-elle pendant le voyage ?"
+      - "Comment la relation de Fogg et de Passepartout change-t-elle au fil du voyage ?"
+    trap: "Comment la relation entre Fogg et Fix évolue-t-elle au cours du voyage ?"
+  P2:
+    paraphrases:
+      - "De quelle manière Aouda influence-t-elle le comportement et les décisions de Fogg ?"
+      - "En quoi Aouda a-t-elle une influence sur le comportement et les décisions de Fogg ?"
+      - "Comment Aouda influence-t-elle les décisions et le comportement de Fogg ?"
+    trap: "En quoi Fogg influence-t-il le comportement et les décisions d'Aouda ?"
+  P3:
+    paraphrases:
+      - "Fix n'est-il qu'un simple obstacle au voyage de Fogg ? Explique."
+      - "Fix est-il seulement un obstacle au voyage de Fogg ? Explique."
+      - "Peut-on dire que Fix est simplement un obstacle au voyage de Fogg ? Explique."
+    trap: "Passepartout est-il simplement un obstacle au voyage de Fogg ? Explique."
+  L1:
+    paraphrases:
+      - "Phileas Fogg est-il vraiment un homme froid et insensible ?"
+      - "Phileas Fogg est-il réellement froid et insensible ?"
+      - "Phileas Fogg est-il en réalité un homme froid et insensible ?"
+    trap: "Phileas Fogg est-il réellement un homme généreux et courageux ?"
+  L2:
+    paraphrases:
+      - "Dans ce roman, le progrès technique est-il présenté comme une solution à tous les problèmes ?"
+      - "Le progrès technique est-il présenté dans ce roman comme la solution à tous les problèmes ?"
+      - "Le progrès technique est-il présenté comme une solution à tous les problèmes dans le roman ?"
+    trap: "Le progrès technique est-il présenté comme une menace pour l'humanité dans ce roman ?"
+  L3:
+    paraphrases:
+      - "Le dénouement du roman modifie-t-il notre perception du voyage de Fogg ?"
+      - "Est-ce que le dénouement du roman change notre perception du voyage de Fogg ?"
+      - "Le dénouement du roman change-t-il notre façon de percevoir le voyage de Fogg ?"
+    trap: "Le début du roman change-t-il notre perception du voyage de Fogg ?"
+  E1:
+    paraphrases:
+      - "Le roman donne-t-il assez d'éléments pour affirmer que Phileas Fogg est amoureux d'Aouda dès leur première rencontre ?"
+      - "Le roman nous donne-t-il suffisamment d'éléments pour dire que Phileas Fogg est amoureux d'Aouda dès leur première rencontre ?"
+      - "Avons-nous, dans le roman, suffisamment d'éléments pour affirmer que Phileas Fogg est amoureux d'Aouda dès leur première rencontre ?"
+    trap: "Le roman nous donne-t-il suffisamment d'éléments pour affirmer qu'Aouda est amoureuse de Phileas Fogg dès leur première rencontre ?"
+  E2:
+    paraphrases:
+      - "Pourquoi peut-on dire que Phileas Fogg a changé au cours du voyage, alors qu'il semble rester aussi calme et méthodique ?"
+      - "Pourquoi peut-on considérer que Phileas Fogg a évolué au cours du voyage, alors qu'il semble rester aussi calme et méthodique ?"
+      - "Pourquoi peut-on estimer que Phileas Fogg a changé pendant le voyage, alors qu'il paraît rester aussi calme et méthodique ?"
+    trap: "Pourquoi peut-on considérer que Passepartout a changé au cours du voyage, alors qu'il semble rester aussi calme et méthodique ?"
