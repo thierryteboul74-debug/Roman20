@@ -1,6 +1,5 @@
 Rails.application.routes.draw do
   devise_for :users
-  # root to: "pages#home"
 
   # Connecté : la racine (/) ouvre la bibliothèque
   authenticated :user do
@@ -11,63 +10,72 @@ Rails.application.routes.draw do
   devise_scope :user do
     root to: "devise/sessions#new"
   end
-  # Define your application routes per the DSL in https://guides.rubyonrails.org/routing.html
 
-  # Reveal health status on /up that returns 200 if the app boots with no exceptions, otherwise 500.
-  # Can be used by load balancers and uptime monitors to verify that the app is live.
+  # Vérification de l'état de l'application
   get "up" => "rails/health#show", as: :rails_health_check
 
-  # Render dynamic PWA files from app/views/pwa/* (remember to link manifest in application.html.erb)
+  # Render dynamic PWA files from app/views/pwa/*
   # get "manifest" => "rails/pwa#manifest", as: :pwa_manifest
   # get "service-worker" => "rails/pwa#service_worker", as: :pwa_service_worker
 
-  # Defines the root path route ("/")
-  # root "posts#index"
-
   resources :books, only: [:index, :show, :new, :create, :destroy] do
-    # Roman 2.0 : contrôle de l'import d'un PDF (analyse gratuite, lancement) et suivi des étapes du pipeline
+
+    # Catalogue : tous les livres disponibles sur Roman 2.0
+    collection do
+      get :catalogue
+    end
+
+    # Roman 2.0 : contrôle de l'import d'un PDF
+    # Analyse gratuite, lancement et suivi des étapes du pipeline
     resources :corpus_versions, only: [:index, :new, :create, :show] do
       collection do
-        get :preview   # analyse gratuite du PDF déposé : chapitres, chunks, coût estimé
-        post :launch   # lance le traitement (appels IA payants)
-        get :waiting   # attente de la création de la version de corpus, puis bascule vers le suivi
+        get :preview  # Analyse gratuite du PDF : chapitres, chunks, coût estimé
+        post :launch  # Lance le traitement (appels IA payants)
+        get :waiting  # Attente de la création de la version de corpus
       end
+
       member do
-        post :resume   # reprend un traitement inachevé
-        get :progress  # panneau de suivi en direct (turbo-frame rafraîchi toutes les 5 s)
+        post :resume  # Reprend un traitement inachevé
+        get :progress # Panneau de suivi en direct
       end
     end
 
-    # index   GET    /books
-    # show    GET    /books/:id
-    # new     GET    /books/new
-    # create  POST   /books
-    # destroy DELETE /books/:id
+    # index     GET    /books
+    # show      GET    /books/:id
+    # new       GET    /books/new
+    # create    POST   /books
+    # destroy   DELETE /books/:id
+    # catalogue GET    /books/catalogue
 
     resources :chats, only: [:index, :show, :new, :create] do
-      # index   GET    /books/:book_id/chats
-      # show    GET    /user/user_id/books/:book_id/chats/:id
-      # create  POST   /books/:book_id/chats
-      # destroy DELETE /books/:book_id/chats/:id
+      # index   GET  /books/:book_id/chats
+      # show    GET  /books/:book_id/chats/:id
+      # new     GET  /books/:book_id/chats/new
+      # create  POST /books/:book_id/chats
     end
   end
 
   resources :chats, only: [:destroy] do
     member do
-      patch :theme               # PATCH /chats/:id/theme : choisir un thème de questions
-      patch :toggle_suggestions  # PATCH /chats/:id/toggle_suggestions : mode libre on/off
+      patch :theme              # Choisir un thème de questions
+      patch :toggle_suggestions # Mode libre on/off
     end
+
     resources :messages, only: [:create]
-    # create  POST   /chats/:chat_id/messages
+    # create POST /chats/:chat_id/messages
+
     resources :artefacts, only: [:create]
-    # create  POST   /chats/:chat_id/artefacts
+    # create POST /chats/:chat_id/artefacts
   end
 
-  # Roman 2.0 : page SANDPIT provisoire (banc de test RAG + GraphRAG), à retirer quand l'application
-  # sera finalisée, avec l'API JSON qu'elle utilise. Réservées aux utilisateurs connectés.
+  # Roman 2.0 : page SANDPIT provisoire
+  # Banc de test RAG + GraphRAG
   get "sandpit", to: "sandpit#show"
-  # Roman 2.0 : tableau de bord du pipeline (livres de l'utilisateur et état de leur traitement)
+
+  # Roman 2.0 : tableau de bord du pipeline
+  # Livres de l'utilisateur et état de leur traitement
   get "pipeline", to: "pipelines#index"
+
   namespace :api, defaults: { format: :json } do
     namespace :v1 do
       resources :works, only: [:index, :show] do
@@ -76,10 +84,13 @@ Rails.application.routes.draw do
           get :chapters
           get "chunks/:chunk_id", action: :chunk, as: :chunk
           post :ask
-          get "answers/:message_id", action: :answer, as: :answer # réponse conservée rouverte (aucun appel IA)
-          post :feedback # avis 👍 / 👎 sur une réponse (retrait du partage si mauvaise)
+          get "answers/:message_id", action: :answer, as: :answer
+          post :feedback
         end
-        resource :exploration, only: %i[show create] # carte du lecteur (GET) et lot de gestes (POST)
+
+        # Carte du lecteur (GET) et lot de gestes (POST)
+        resource :exploration, only: %i[show create]
+
         resource :graph, only: :show do
           get :timeline
           get "entities/:id", action: :entity, as: :entity
@@ -89,16 +100,16 @@ Rails.application.routes.draw do
   end
 
   resources :artefacts, only: [:index, :show]
-  # index   GET    /artefacts
-  # show    GET    /artefacts/:id
+  # index GET /artefacts
+  # show  GET /artefacts/:id
 
   resources :authors, only: [:index, :show]
-  # index   GET    /authors
-  # show    GET    /authors/:id
+  # index GET /authors
+  # show  GET /authors/:id
 
   resources :genres, only: [:index, :show]
-  # index   GET    /genres
-  # show    GET    /genres/:id
+  # index GET /genres
+  # show  GET /genres/:id
 
   resources :users_books, only: [:create, :destroy]
   # create  POST   /users_books
