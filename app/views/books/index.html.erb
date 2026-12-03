@@ -1,25 +1,56 @@
 <%# Page bibliothèque : GET /books %>
-<h1>Bibliothèque</h1>
-<%# @books vient de BooksController#index %>
-<% if @books.empty? %>
-  <p>Aucun livre pour le moment.</p>
-<% else %>
-  <ul>
-    <% @books.each do |book| %>
-      <li>
-        <%# Le titre est un lien vers la page de détail : GET /books/:id %>
-        <%# on affiche aussi le prénom et le nom de l'auteur %>
-        <%# s'il y a un genre on affiche le genre %>
-              <%# Couverture : affichée seulement si le livre a une image %>
-        <% if book.image.present? %>
-          <%= image_tag book.image, alt: "Couverture de #{book.title}", width: 80 %>
+<div class="page">
+  <h1 class="page-title">Bibliothèque</h1>
+
+  <%# @books vient de BooksController#index %>
+  <% if @books.empty? %>
+    <p class="empty-state">Aucun livre pour le moment.</p>
+  <% else %>
+    <div class="bookshelf-head">
+      <h2 class="section-title">Tous les livres</h2>
+      <span class="bookshelf-head__count"><%= pluralize(@books.size, "livre") %></span>
+    </div>
+
+    <%# Étagère : le déplacement est géré par app/javascript/controllers/bookshelf_controller.js %>
+    <div class="bookshelf"
+         data-controller="bookshelf"
+         data-action="keydown->bookshelf#keydown"
+         tabindex="0"
+         aria-roledescription="carrousel"
+         aria-label="Livres de la bibliothèque">
+      <div class="bookshelf__stage">
+        <button type="button" class="bookshelf__arrow bookshelf__arrow--prev"
+                data-bookshelf-target="previousButton" data-action="bookshelf#previous"
+                aria-label="Livre précédent">
+          <i class="fa-solid fa-chevron-left"></i>
+        </button>
+
+        <% @books.each do |book| %>
+          <%# meta : le texte affiché sous l'étagère quand ce livre est au milieu %>
+          <% genres = book.genres.map(&:name).join(", ") %>
+          <% meta = ["#{book.author.first_name} #{book.author.last_name}", genres.presence].compact.join(" · ") %>
+          <%= link_to book_path(book), class: "bookshelf__item",
+                data: { bookshelf_target: "item", action: "click->bookshelf#pick", title: book.title, meta: meta } do %>
+            <% if book.image.present? %>
+              <%= image_tag book.image, alt: "Couverture de #{book.title}", class: "bookshelf__cover" %>
+            <% else %>
+              <div class="bookshelf__cover bookshelf__cover--empty"><i class="fa-solid fa-book"></i></div>
+              <span class="visually-hidden"><%= book.title %></span>
+            <% end %>
+          <% end %>
         <% end %>
-        <%= link_to book.title, book_path(book) %>
-        <%= book.author.first_name %> <%= book.author.last_name %>
-        <% if book.genres.any? %>
-          (<%= book.genres.map(&:name).join(", ") %>)
-        <% end %>
-      </li>
-    <% end %>
-  </ul>
-<% end %>
+
+        <button type="button" class="bookshelf__arrow bookshelf__arrow--next"
+                data-bookshelf-target="nextButton" data-action="bookshelf#next"
+                aria-label="Livre suivant">
+          <i class="fa-solid fa-chevron-right"></i>
+        </button>
+      </div>
+
+      <div class="bookshelf__caption" aria-live="polite">
+        <h3 class="bookshelf__title" data-bookshelf-target="title"></h3>
+        <p class="bookshelf__meta" data-bookshelf-target="meta"></p>
+      </div>
+    </div>
+  <% end %>
+</div>

@@ -1,5 +1,8 @@
 <div class="container my-5" style="max-width: 760px;">
   <h1 class="h4 mb-3"><%= @book.title %></h1>
+  <%= link_to book_path(@book), class: "back-link" do %>
+    <i class="fa-solid fa-arrow-left"></i> <%= @book.title %>
+  <% end %>
 
   <%# Deux onglets : conversations classiques / histoires alternatives %>
   <ul class="nav nav-tabs mb-3">
@@ -26,20 +29,22 @@
       <%= @mode == "alternative" ? "Aucune histoire alternative pour ce livre." : "Aucune conversation pour ce livre." %>
     </p>
   <% else %>
-    <div class="list-group">
+    <ul class="conversation-list">
       <% @chats.each do |chat| %>
-        <div class="list-group-item d-flex align-items-center gap-3">
-          <%= link_to book_chat_path(@book, chat), class: "flex-grow-1 text-decoration-none text-reset" do %>
-            <%= chat.title %>
+         <li>
+          <%= link_to book_chat_path(@book, chat), class: "conversation-list__item" do %>
+            <span><%= chat.title %></span>
             <% if chat.alternative? %><small class="text-muted">· <%= chat.alteration_label %></small><% end %>
+            <div>
+              <span class="conversation-list__count"><%= pluralize(chat.messages.count, "message") %></span>
+              <%= button_to "Supprimer", chat_path(chat), method: :delete,
+                  class: "btn btn-outline-danger btn-sm rounded-pill py-0 px-2",
+                  style: "font-size: 0.75rem;",
+                  form: { data: { turbo_confirm: "Supprimer cette conversation ?" } } %>
+            </div>
           <% end %>
-          <small class="text-muted text-nowrap"><%= pluralize(chat.messages.size, "message") %></small>
-          <%= button_to "Supprimer", chat_path(chat), method: :delete,
-                class: "btn btn-outline-danger btn-sm rounded-pill py-0 px-2",
-                style: "font-size: 0.75rem;",
-                form: { data: { turbo_confirm: "Supprimer cette conversation ?" } } %>
-        </div>
+        </li>
       <% end %>
-    </div>
+    </ul>
   <% end %>
 </div>
