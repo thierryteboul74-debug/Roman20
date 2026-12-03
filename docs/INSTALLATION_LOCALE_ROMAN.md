@@ -1,98 +1,110 @@
-# Roman 2.0 : faire tourner la branche `feat/roman-pipeline-rag` en local
+# Roman 2.0 en local (Mac) : pas à pas
 
-Ce guide vous permet d'avoir, sur votre machine, la même application et les mêmes livres que Thierry :
-le pipeline (import de PDF, découpage, embeddings, résumés, Knowledge Graph), le chatbot RAG + GraphRAG,
-la page Sandpit (graphe et chat) et l'écran Pipeline.
+Ce guide installe sur votre machine l'application telle qu'elle est sur `master` et en production
+(Heroku), avec les mêmes livres déjà traités :
+- le pipeline (import de PDF, découpage, embeddings, résumés, Knowledge Graph) ;
+- le chatbot RAG + GraphRAG ;
+- les pages `/pipeline` et `/sandpit`.
 
-**Aucun appel IA payant n'est nécessaire pour l'installation.** Les livres déjà traités se copient
-(fichier d'export ou image de base), au lieu d'être retraités.
+**Durée :** 20 à 30 minutes. **Coût :** aucun appel IA payant n'est nécessaire. Les livres déjà traités
+sont importés depuis un fichier d'export, et non retraités.
 
-Temps estimé : 20 à 30 minutes, dont l'essentiel pour PostgreSQL et pgvector.
-
----
-
-## 1. Prérequis
-
-| Outil | Version testée | Remarque |
-|---|---|---|
-| Ruby | 3.3.5 (`.ruby-version`) | comme le reste du projet |
-| PostgreSQL | 15 (15.19 testé) | 15 ou plus |
-| **pgvector** | 0.8.0 | extension PostgreSQL pour les vecteurs (embeddings) ; **obligatoire** |
-| unaccent | fourni avec PostgreSQL | recherche plein texte sans accents |
-| Node.js | 20 | **seulement** pour modifier l'interface Sandpit (`frontend/`) |
-| Clé OpenAI | — | **seulement** pour poser des questions ou traiter un nouveau PDF |
+> Ubuntu, Debian ou WSL : mêmes étapes, avec les commandes indiquées en [annexe](#annexe--ubuntu-debian-wsl).
 
 ---
 
-## 2. Installer pgvector
-
-Sans pgvector, le schéma ne se charge pas (erreur `type "vector" does not exist`).
-
-### Étape 1 : vérifier si pgvector est déjà installé
+## 1. Mettre à jour le code
 
 ```bash
-ls "$(pg_config --sharedir)/extension" | grep '^vector'
+cd <dossier-du-projet>/Roman20
+git switch master
+git pull origin master
+rbenv install -s 3.3.5        # version du projet (.ruby-version) ; ne fait rien si déjà installée
+bundle install
 ```
 
-Si la commande affiche des fichiers `vector…`, pgvector est installé pour **votre** PostgreSQL : passez
-directement à l'étape 4.
+---
 
-### Étape 2 (macOS, Homebrew)
+## 2. Vérifier PostgreSQL : version 15 ou plus obligatoire
+
+```bash
+brew services list | grep postgres     # quelle version tourne (« started »)
+psql -d postgres -c "SHOW server_version;"
+psql --version                         # le client psql doit être de la MÊME version majeure
+```
+
+| Version du serveur | Suite |
+|---|---|
+| 17 ou 18 | étape 3A |
+| 15 ou 16 | étape 3B (pgvector à compiler) |
+| 14 ou moins | installer une version récente (ci-dessous) : le schéma utilise `NULLS NOT DISTINCT`, qui n'existe qu'à partir de PostgreSQL 15 |
+
+**Installer PostgreSQL 17 :**
+
+```bash
+brew services stop postgresql@14          # adapter au numéro affiché
+brew install postgresql@17
+brew services start postgresql@17
+echo 'export PATH="$(brew --prefix postgresql@17)/bin:$PATH"' >> ~/.zshrc
+exec zsh
+createdb "$USER" 2>/dev/null; psql -d postgres -c "SHOW server_version;"   # 17.x
+```
+
+Les bases de vos autres projets restent dans l'ancienne version : elles ne sont pas supprimées.
+Recréez-les dans la nouvelle version au besoin (`rails db:create db:migrate`).
+
+> **Piège fréquent : `psql` absent du PATH ou d'une autre version que le serveur.**
+> Rails utilise `psql` pour charger `db/structure.sql`. Si `which psql` ne trouve rien, ou si
+> `psql --version` diffère du serveur, ajoutez la ligne `export PATH=…` ci-dessus avec **votre** numéro
+> de version.
+
+---
+
+## 3. Installer pgvector
+
+pgvector est l'extension PostgreSQL qui stocke et compare les vecteurs (embeddings). Sans elle, le
+schéma ne se charge pas.
+
+### 3A. PostgreSQL 17 ou 18 (Homebrew)
 
 ```bash
 brew install pgvector
-brew services restart postgresql@15
+brew services restart postgresql@17      # ou @18
 ```
 
-Relancez ensuite la commande de l'étape 1. Si elle n'affiche toujours rien, la formule Homebrew vise une
-autre version de PostgreSQL que la vôtre (cas fréquent avec `postgresql@15`). Compilez alors pgvector
-pour votre version :
+### 3B. PostgreSQL 15 ou 16 : compilation
+
+La formule Homebrew ne vise que PostgreSQL 17 et 18 : il faut donc compiler.
 
 ```bash
 cd /tmp
 git clone --branch v0.8.0 https://github.com/pgvector/pgvector.git
 cd pgvector
-make PG_CONFIG="$(brew --prefix postgresql@15)/bin/pg_config"
+make PG_CONFIG="$(brew --prefix postgresql@15)/bin/pg_config"          # ou @16
 make install PG_CONFIG="$(brew --prefix postgresql@15)/bin/pg_config"
 brew services restart postgresql@15
+cd -
 ```
 
-### Étape 3 (Ubuntu, Debian ou WSL sous Windows)
+### Vérification, quelle que soit la version
 
 ```bash
-sudo apt install postgresql-15-pgvector   # remplacer 15 par votre version de PostgreSQL
-sudo service postgresql restart
+psql -d postgres -c "CREATE EXTENSION IF NOT EXISTS vector; SELECT extversion FROM pg_extension WHERE extname='vector';"
+psql -d postgres -c "DROP EXTENSION vector;"
 ```
 
-### Étape 4 : vérifier
-
-```bash
-psql -d postgres -c "CREATE EXTENSION IF NOT EXISTS vector; SELECT extversion FROM pg_extension WHERE extname = 'vector';"
-```
-
-La commande doit afficher `0.8.0` ou plus. Vous pouvez ensuite retirer l'extension de cette base
-d'essai avec `psql -d postgres -c "DROP EXTENSION vector;"`.
-
-> **Linux, erreur `permission denied to create extension "vector"` :** votre rôle PostgreSQL n'est pas
-> super-utilisateur. Le plus simple en développement :
-> `sudo -u postgres psql -c "ALTER ROLE $USER SUPERUSER;"`
+La version affichée doit être **0.8.0 ou plus**.
 
 ---
 
-## 3. Récupérer la branche
+## 4. Clé OpenAI (facultative)
 
-```bash
-git fetch origin
-git switch feat/roman-pipeline-rag
-bundle install
-```
-
-Clé OpenAI (facultative) : créez un fichier `.env` à la racine. Il est ignoré par git ; ne le commitez
-jamais.
+La clé n'est utile que pour poser de **nouvelles** questions ou traiter un nouveau PDF. La navigation,
+le graphe et les réponses déjà conservées fonctionnent sans elle.
 
 ```bash
 echo "OPENAI_API_KEY=sk-..." > .env
-chmod 600 .env
+chmod 600 .env       # .env est ignoré par git : ne jamais le commiter
 ```
 
 Seule cette variable est utilisée. Toute la configuration IA (modèles, tarifs, budget, cache des
@@ -100,129 +112,138 @@ réponses) est dans `config/roman_ai.yml`.
 
 ---
 
-## 4. Créer la base et copier les livres
+## 5. Créer la base et importer les livres
 
-Deux méthodes. **Méthode A recommandée** : une base propre, puis import des livres (quelques secondes,
-0 $). **Méthode B** : une copie à l'identique de la base de Thierry, conversations comprises.
-
-### Méthode A : base neuve + import des livres
-
-> ⚠️ `db:drop` **supprime votre base locale** `roman20_development`. Si vous voulez garder vos données
-> de test, lisez d'abord l'encadré « Garder ma base actuelle » ci-dessous.
+> ⚠️ Cette étape **supprime** votre base locale `roman20_development`. Arrêtez d'abord
+> `bin/rails server` et `rails console` s'ils tournent.
 
 ```bash
-bin/rails db:drop db:create db:schema:load   # schéma complet (db/structure.sql), dont les 34 gardes
-bin/rails db:seed                            # comptes de démo, livres, prédicats du graphe
+bin/rails db:drop db:create db:schema:load
+bin/rails db:seed
 bin/rails roman:import FILE=db/roman_exports/le-tour-du-monde-en-quatre-vingts-jours.roman.json.gz ACTIVATE=1
 ```
 
-L'import doit se terminer par une ligne de ce type :
+- `db:schema:load` charge `db/structure.sql`, y compris les 34 gardes PostgreSQL.
+- `db:seed` crée les comptes de démo, les livres et les prédicats du graphe.
+- `roman:import` copie le livre déjà traité : 0 $, quelques secondes.
+
+Résultat attendu à la fin de l'import :
 
 ```
-Import terminé : {… :graph=>"finalized/active", :entities=>523, :relations=>507, :llm_calls=>729 …}
+Import terminé : {… :graph=>"finalized/active", :entities=>523, :relations=>507 …}
 ```
 
-- **Contenu importé :** texte, chapitres, chunks et embeddings, résumés, graphe actif, et la trace des
-  appels IA d'origine. Ces appels servent de cache : un traitement identique ne sera jamais repayé.
-- **Ce qui n'est pas importé :** les dépenses (chaque base a son propre budget), les conversations,
-  et le PDF source.
+**Contenu importé :**
+- texte, chapitres, chunks et embeddings, résumés, graphe actif ;
+- la trace des appels IA d'origine. Ces appels servent de cache : un traitement identique ne sera jamais
+  repayé.
+
+**Ce qui n'est pas importé :**
+- les dépenses (chaque base a son propre budget) ;
+- les conversations ;
+- le PDF source.
 
 **Alice au pays des merveilles** n'est **pas** dans le dépôt : celui-ci est public, et cette traduction
-française peut être protégée par le droit d'auteur. Thierry vous transmet le fichier
-`alice-au-pays-des-merveilles.roman.json.gz` en privé (Drive, Slack…). Ensuite :
+peut être protégée par le droit d'auteur. Thierry vous transmet le fichier en privé. Ensuite :
 
 ```bash
-bin/rails roman:import FILE=~/Téléchargements/alice-au-pays-des-merveilles.roman.json.gz ACTIVATE=1
+bin/rails roman:import FILE=~/Downloads/alice-au-pays-des-merveilles.roman.json.gz ACTIVATE=1
 ```
 
-> **Garder ma base actuelle :** au lieu de `db:drop db:create db:schema:load`, lancez simplement
-> `bin/rails db:migrate`. Les migrations `2026120220xxxx` ajoutent les tables Roman 2.0 sans toucher
-> aux vôtres. Puis lancez `bin/rails db:seed` si les prédicats manquent, et `roman:import` comme
-> ci-dessus. Le livre doit exister dans `books` avec **le même titre** ; sinon, précisez son id avec
-> `BOOK_ID=…`.
-
-### Méthode B : image complète de la base de Thierry
-
-Cette méthode donne exactement les mêmes données, y compris les comptes de démo, les conversations
-de test, les réponses conservées et le budget consommé.
-
-Chez Thierry (fichier d'environ 10 Mo, à transmettre en privé : il contient des comptes et des
-conversations) :
-
-```bash
-pg_dump -Fc --no-owner --no-privileges -d roman20_development -f roman20_image.dump
-```
-
-Chez vous :
-
-```bash
-bin/rails db:drop db:create
-pg_restore --no-owner --no-privileges -d roman20_development roman20_image.dump
-bin/rails db:migrate:status   # toutes les migrations doivent être « up »
-```
-
-Cette restauration a été testée : les gardes PostgreSQL sont recréées après le chargement des
-données, sans erreur.
-
-### Les PDF sources (facultatif)
-
-Les PDF ne sont pas copiés. Ils ne servent qu'à **reprendre** ou **retraiter** un livre. Pour en
-rattacher un : sur `/pipeline`, déposez **le même fichier PDF**. L'application le reconnaît
-(empreinte SHA-256), répond « déjà traité » et le rattache, **sans aucun traitement payant**.
+> **Les PDF sources (facultatif).** Ils ne servent qu'à reprendre ou retraiter un livre. Pour en
+> rattacher un, déposez **le même fichier PDF** sur `/pipeline`. L'application le reconnaît (empreinte
+> SHA-256) et le rattache sans aucun traitement payant.
 
 ---
 
-## 5. Vérifier
+## 6. Vérifier
 
 ```bash
-bin/rails roman:integrity   # « OK : 34 triggers d'immutabilité actifs (ENABLE ALWAYS). »
-bin/rails test              # 152 tests, AUCUN appel API (faux client IA)
+bin/rails roman:integrity     # « OK : 34 triggers d'immutabilité actifs (ENABLE ALWAYS). »
+bin/rails test                # 152 tests, 0 échec ; aucun appel IA (faux client)
 bin/rails server
 ```
 
-Connectez-vous avec `lucas@example.com` / `password123` (seeds), puis ouvrez :
-
-- http://localhost:3000/pipeline : livres, état de chaque étape, import d'un PDF ;
-- http://localhost:3000/sandpit : chat, graphe avec carte d'exploration, chapitres et résumés.
+Connectez-vous sur http://localhost:3000 avec `lucas@example.com` / `password123`. Ces identifiants ne
+valent qu'en local : ils sont différents en production. Ouvrez ensuite :
+- la **Bibliothèque** ;
+- **/pipeline** : livres, état de chaque étape, import d'un PDF ;
+- **/sandpit** : chat, graphe avec carte d'exploration, frise des chapitres et résumés.
 
 L'interface Sandpit est déjà compilée dans `public/sandpit_assets/`. Node n'est utile que si vous
 modifiez `frontend/` : `cd frontend && npm install && npm run build`.
 
 ---
 
-## 6. À savoir avant de coder
+## 7. Règles à connaître
 
-- **Coûts :**
-  - Poser une **nouvelle** question coûte environ 0,002 $ (OpenAI, `gpt-4o-mini`).
-  - Une question déjà résolue sur le même livre est resservie gratuitement (cache partagé, badge
-    « réponse conservée »).
-  - Traiter un nouveau PDF coûte quelques centimes. Estimez toujours d'abord :
-    `bin/rails roman:estimate PDF="chemin.pdf"` (gratuit).
-  - Un budget plafond est appliqué en base : `bin/rails roman:budget:status`.
+- **`db/structure.sql` :** un `bin/rails db:migrate` local réécrit ce fichier avec **votre** version de
+  `pg_dump`. Cela crée des différences parasites, et PostgreSQL 17 ou 18 ajoute des lignes `\restrict`
+  que Heroku ne sait pas lire.
+  - Ne commitez `structure.sql` **que si vous avez créé une migration**, après avoir relu le diff.
+  - Sinon, annulez les changements : `git restore db/structure.sql`.
+  - Ne retirez pas l'initializer `config/initializers/structure_dump.rb`. Il supprime les lignes
+    `COMMENT ON EXTENSION` du fichier, qui font échouer le déploiement sur Heroku.
+- **Évolution du schéma :** toujours par une **nouvelle** migration. Ne modifiez jamais une migration
+  déjà appliquée.
+- **Seeds :** `bin/rails db:seed` ne se lance que sur une base vide. Sur une base contenant un livre
+  traité, il s'arrête volontairement.
 - **Données immuables :**
-  - Les corpus scellés, graphes, résumés et réponses conservées sont protégés par 34 triggers
-    PostgreSQL.
-  - Un `UPDATE` ou un `DELETE` interdit lève une erreur : c'est voulu, ne pas contourner.
-  - Pour abandonner un graphe : `GraphVersion#discard!`.
-  - Toute évolution de schéma passe par une **nouvelle** migration.
-- **Bandeau « corpus antérieur au pipeline actuel » sur le *Tour du monde* :** il est sans
-  conséquence. Le texte est identique avec le nettoyage actuel. **Ne lancez pas** de retraitement
-  (payant) pour le faire disparaître.
+  - les corpus scellés, graphes, résumés et réponses conservées sont protégés par 34 triggers
+    PostgreSQL ;
+  - une erreur `roman: … interdit` est voulue : ne contournez pas ces protections ;
+  - pour abandonner un graphe : `GraphVersion#discard!`.
+- **Coûts :**
+  - une nouvelle question coûte environ 0,002 $ (`gpt-4o-mini`) ; une question déjà résolue est
+    resservie gratuitement (badge « réponse conservée ») ;
+  - ne lancez jamais de retraitement de PDF sans en parler ;
+  - estimez toujours d'abord : `bin/rails roman:estimate PDF="chemin.pdf"` (gratuit) ;
+  - budget plafond en base : `bin/rails roman:budget:status`.
+- **Bandeau « corpus antérieur au pipeline actuel » sur le *Tour du monde* :** sans conséquence. **Ne
+  lancez pas** de retraitement (payant) pour le faire disparaître.
 - **Redémarrage :** après une modification de `config/roman_ai.yml` ou d'un initializer, lancez
-  `bin/rails restart`. La configuration n'est pas rechargée à chaud.
+  `bin/rails restart`.
+- **Production (Heroku) :** ne lancez jamais `heroku run … db:seed`, `db:schema:load`, `db:reset` ni
+  `db:prepare`. Ces commandes effacent ou rechargent la base en ligne. Les déploiements appliquent les
+  migrations automatiquement (`release: bin/rails db:migrate` dans le `Procfile`).
 - **Note de stratégie du pipeline :** `docs/STRATEGIE_PIPELINE_RAG.md`.
 
 ---
 
-## 7. Dépannage
+## 8. Dépannage
 
-| Message | Cause | Solution |
-|---|---|---|
-| `type "vector" does not exist` / `extension "vector" is not available` | pgvector absent pour votre version de PostgreSQL | section 2, étape 1, puis compiler si besoin |
-| `permission denied to create extension` | rôle PostgreSQL non super-utilisateur (Linux) | `ALTER ROLE … SUPERUSER` (section 2) |
-| `Seeds interrompus : au moins un livre a un corpus Roman 2.0` | les seeds suppriment les livres, ce que les gardes interdisent | normal sur une base déjà remplie ; seeds inutiles |
-| `Import refusé : prédicats absents` | vocabulaire du graphe non chargé | `bin/rails db:seed` |
-| `Import refusé : ce PDF est déjà importé` | le livre est déjà dans votre base | rien à faire |
-| `Aucun livre « … » dans cette base : préciser BOOK_ID` | titre absent de `books` | créer le livre, ou `BOOK_ID=…` |
-| `TRUNCATE refusé sur des tables protégées` | `db:truncate_all` / `db:seed:replant` | recréer la base : `db:drop db:create db:schema:load` |
-| `Budget IA atteint` (réponse 402) | plafond du budget atteint | `bin/rails roman:budget:status` ; voir avec Thierry |
+| Message | Solution |
+|---|---|
+| `type "vector" does not exist` / `extension "vector" is not available` | pgvector n'est pas installé pour **votre** version de PostgreSQL : reprendre l'étape 3 (3B si vous êtes en 15 ou 16) |
+| `syntax error at or near "NULLS"` | serveur PostgreSQL trop ancien : étape 2 |
+| `failed to execute: psql` | `psql` est absent du PATH : ligne `export PATH=…` de l'étape 2 |
+| `permission denied to create extension "vector"` | rôle PostgreSQL non super-utilisateur (surtout sous Linux) : voir l'annexe |
+| `database "roman20_development" is being accessed by other users` | fermer `bin/rails server` et `rails console`, puis relancer |
+| `Seeds interrompus : au moins un livre a un corpus Roman 2.0` | base déjà remplie : seeds inutiles |
+| `Import refusé : prédicats absents` | lancer `bin/rails db:seed` sur une base vide |
+| `Import refusé : ce PDF est déjà importé` | le livre est déjà là : rien à faire |
+| `Aucun livre « … » dans cette base : préciser BOOK_ID` | titre absent de `books` : créer le livre ou ajouter `BOOK_ID=…` |
+| `TRUNCATE refusé sur des tables protégées` | recréer la base : `bin/rails db:drop db:create db:schema:load` |
+| `Budget IA atteint` (réponse 402) | `bin/rails roman:budget:status` ; voir avec Thierry |
+
+---
+
+## Annexe : Ubuntu, Debian, WSL
+
+Toutes les étapes sont les mêmes, sauf les étapes 2 et 3 :
+
+```bash
+psql --version                                   # 15 ou plus
+sudo apt install postgresql-<version>-pgvector   # ex. postgresql-18-pgvector (pgvector ≥ 0.8.1 pour PG 18)
+sudo service postgresql restart
+```
+
+Si vous obtenez `permission denied to create extension`, votre rôle PostgreSQL n'est pas
+super-utilisateur. En développement, le plus simple est :
+
+```bash
+sudo -u postgres psql -c "ALTER ROLE $USER SUPERUSER;"
+```
+
+Si vous avez oublié votre mot de passe `sudo` sous WSL, ouvrez PowerShell et lancez
+`wsl -u root`, puis `passwd <votre_utilisateur>`. Le nom d'utilisateur s'obtient avec `ls /home`.
