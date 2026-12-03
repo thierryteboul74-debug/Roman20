@@ -1,0 +1,63 @@
+<%# Page d'importation : GET /books/new %>
+
+<div class="pdf-import-page">
+
+  <h1 class="pdf-import-title">Importer un PDF</h1>
+
+  <p class="pdf-import-subtitle">
+    Que veux-tu rendre interrogeable dans
+    « <%= @book.title.presence || "Alice au pays des merveilles" %> » ?
+  </p>
+
+  <%= simple_form_for @book do |f| %>
+
+    <%= f.error_notification %>
+
+    <div class="pdf-upload-zone">
+
+      <%= label_tag :book_pdf,
+                    "Choisis le fichier PDF du roman",
+                    class: "pdf-upload-label" %>
+
+      <%= file_field_tag "book[pdf]",
+                        id: "book_pdf",
+                        accept: "application/pdf",
+                        class: "pdf-file-input",
+                        required: true %>
+
+    </div>
+
+    <%= f.button :submit,
+                 "Analyser le PDF (gratuit)",
+                 class: "pdf-analyze-button" %>
+
+  <% end %>
+
+  <hr class="pdf-import-divider">
+
+  <section class="pdf-import-help">
+
+    <h2>Comment ça se passe</h2>
+
+    <div class="pdf-import-steps">
+
+      <div class="pdf-import-step">
+        → Le PDF est d'abord <strong>analysé gratuitement</strong> :
+        pages, chapitres détectés, chunks, coût estimé.
+      </div>
+
+      <div class="pdf-import-step">
+        → Tu choisis ensuite un traitement complet ou un essai
+        partiel, puis tu lances (appels IA payants).
+      </div>
+
+      <div class="pdf-import-step">
+        → Un PDF déjà traité pour ce livre (même contenu)
+        n'est jamais retraité ni repayé.
+      </div>
+
+    </div>
+
+  </section>
+
+</div>
