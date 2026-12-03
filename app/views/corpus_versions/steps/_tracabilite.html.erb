@@ -1,0 +1,37 @@
+<h2>8. Traçabilité et coûts</h2>
+<% budget = AiBudget.current %>
+<p class="small">Budget IA : <strong><%= roman_usd(budget.spent_usd) %></strong> dépensés sur <%= roman_usd(budget.cap_usd, 2) %>
+  (plafond effectif <%= roman_usd(budget.effective_cap, 2) %>, statut <%= budget.status %>).
+  Un appel « rejoué » reprend une réponse déjà payée : il ne coûte rien.</p>
+<h3 class="h6">Runs du pipeline</h3>
+<table class="table table-sm small">
+  <thead><tr><th>#</th><th>Type</th><th>Statut</th><th>Début</th><th>Durée</th><th>Modèle / prompt</th><th>Erreur ou pause</th></tr></thead>
+  <tbody>
+    <% @corpus.pipeline_runs.order(:id).each do |run| %>
+      <tr>
+        <td><%= run.id %></td><td><%= run.kind %></td><td><%= roman_raw_badge(run.status) %></td>
+        <td><%= run.started_at.strftime("%d/%m %H:%M") %></td>
+        <td><%= run.finished_at ? distance_of_time_in_words(run.started_at, run.finished_at) : "—" %></td>
+        <td><%= [run.generation_model || run.embedding_model, run.prompt_version].compact.join(" · ") %></td>
+        <td class="text-danger"><%= run.error_message&.truncate(120) || run.pause_reason %></td>
+      </tr>
+    <% end %>
+  </tbody>
+</table>
+<h3 class="h6">Appels IA par run et par usage</h3>
+<table class="table table-sm small">
+  <thead><tr><th>Run</th><th>Usage</th><th>Statut</th><th class="text-end">Appels</th><th class="text-end">dont rejoués</th>
+    <th class="text-end">Tokens entrée</th><th class="text-end">Tokens sortie</th><th class="text-end">Coût</th><th class="text-end">Durée moy.</th></tr></thead>
+  <tbody>
+    <% rows = @report.calls_by_run %>
+    <% rows.each do |row| %>
+      <tr><td><%= row[:run_id] %></td><td><%= row[:purpose] %></td><td><%= roman_raw_badge(row[:status]) %></td>
+        <td class="text-end"><%= roman_number(row[:count]) %></td><td class="text-end"><%= roman_number(row[:replayed]) %></td>
+        <td class="text-end"><%= roman_number(row[:input_tokens]) %></td><td class="text-end"><%= roman_number(row[:output_tokens]) %></td>
+        <td class="text-end"><%= roman_usd(row[:cost_usd]) %></td><td class="text-end"><%= row[:avg_ms] %> ms</td></tr>
+    <% end %>
+    <tr class="fw-bold"><td colspan="3">Total</td><td class="text-end"><%= roman_number(rows.sum { |r| r[:count] }) %></td>
+      <td class="text-end"><%= roman_number(rows.sum { |r| r[:replayed] }) %></td><td colspan="2"></td>
+      <td class="text-end"><%= roman_usd(rows.sum { |r| r[:cost_usd] }) %></td><td></td></tr>
+  </tbody>
+</table>

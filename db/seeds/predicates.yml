@@ -1,0 +1,13 @@
+# Vocabulaire FERMÉ des relations du Knowledge Graph (repris du run V4-2 du laboratoire,
+# kg_v4_2_full_run_metrics.json : 10 prédicats). Codes ASCII sans accent (contrainte predicates_code_format).
+# Un prédicat retiré de ce fichier est DÉSACTIVÉ au prochain db:seed, jamais supprimé.
+- { code: se_rend_a,      label: "se rend à",      category: spatial, is_symmetric: false, description: "Le sujet se déplace vers le lieu objet." }
+- { code: est_localise_a, label: "est localisé à", category: spatial, is_symmetric: false, description: "Le sujet se trouve dans le lieu objet." }
+- { code: accompagne,     label: "accompagne",     category: social,  is_symmetric: false, description: "Le sujet accompagne l'objet." }
+- { code: rencontre,      label: "rencontre",      category: social,  is_symmetric: true,  description: "Le sujet et l'objet se rencontrent." }
+- { code: voyage_avec,    label: "voyage avec",    category: social,  is_symmetric: true,  description: "Le sujet voyage avec l'objet." }
+- { code: emploie,        label: "emploie",        category: social,  is_symmetric: false, description: "Le sujet emploie l'objet (relation de service)." }
+- { code: aide,           label: "aide",           category: action,  is_symmetric: false, description: "Le sujet aide l'objet." }
+- { code: poursuit,       label: "poursuit",       category: action,  is_symmetric: false, description: "Le sujet poursuit ou traque l'objet." }
+- { code: parie_avec,     label: "parie avec",     category: action,  is_symmetric: true,  description: "Le sujet fait un pari avec l'objet." }
+- { code: participe_a,    label: "participe à",    category: action,  is_symmetric: false, description: "Le sujet participe à l'événement ou au groupe objet." }

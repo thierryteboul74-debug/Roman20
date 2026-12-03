@@ -19,7 +19,8 @@ module Roman20
     # Please, add to the `ignore` list any other `lib` subdirectories that do
     # not contain `.rb` files, or that should not be reloaded or eager loaded.
     # Common ones are `templates`, `generators`, or `middleware`, for example.
-    config.autoload_lib(ignore: %w[assets tasks])
+    # roman_pipeline : code d'ingestion PDF repris du laboratoire, chargé par require (pas par Zeitwerk)
+    config.autoload_lib(ignore: %w[assets tasks roman_pipeline])
 
     # Configuration for the application, engines, and railties goes here.
     #
@@ -28,5 +29,12 @@ module Roman20
     #
     # config.time_zone = "Central Time (US & Canada)"
     # config.eager_load_paths << Rails.root.join("extras")
+
+    # Roman 2.0 : schéma au format SQL (db/structure.sql). C'est le seul format qui conserve les
+    # extensions (vector, unaccent), la configuration de recherche french_unaccent, les colonnes
+    # générées et les triggers d'immutabilité du pipeline. db/schema.rb n'est plus utilisé.
+    config.active_record.schema_format = :sql
+    # Dump complet : le filtre --schema=public omettrait les CREATE EXTENSION.
+    config.active_record.dump_schemas = :all
   end
 end

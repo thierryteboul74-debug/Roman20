@@ -49,6 +49,8 @@ gem "sassc-rails"
 gem "pundit"
 gem "ruby_llm"
 gem "neighbor"
+# Roman 2.0 : extraction du texte des PDF (pipeline d'ingestion RAG + Knowledge Graph)
+gem "pdf-reader", "~> 2.12"
 
 
 group :development, :test do

@@ -1,0 +1,258 @@
+# Répond à une question du chatbot avec RAG + GraphRAG, et enregistre les sources de la réponse.
+#   0. cache partagé (étape 5.3, AnswerCache) : une question autonome déjà résolue sur le même graphe est
+#      resservie sans nouveau calcul (même question normalisée, ou question voisine contrôlée par l'IA) ;
+#   1. recherche hybride, regroupement en unités méso, rerank (Retriever, Reranker) ;
+#   2. contexte selon le profil de la question (ContextBuilder) : passages méso/macro, résumés de
+#      chapitres, synopsis, faits, chronologie des relations et itinéraire tirés du graphe ;
+#   3. génération par le modèle conversationnel (RubyLLM.chat ; question et réponse enregistrées dans `messages`,
+#      comme le fait ChatResponseJob : les modèles Chat et Message de l'équipe n'utilisent pas acts_as_chat) ;
+#   4. message_sources : passages, résumés et relations utilisés (rang, scores, canaux, profil) ;
+#   5. answer_records : trace complète de la réponse (contexte, sources, coût, durée), réutilisable.
+module Roman
+  module Rag
+    class Answerer
+      class NoActiveGraph < StandardError; end
+
+      HISTORY_LIMIT = 20 # messages précédents de la conversation transmis au modèle
+      PROMPT_VERSION = "answer-v1"
+
+      RULES = <<~TEXT.freeze
+        Tu es l'assistant de lecture de Roman 2.0 pour le livre « %<title>s ».
+        Réponds en français, clairement, UNIQUEMENT à partir des sources ci-dessous :
+        - [S…] extraits exacts du roman : priorité pour les détails précis (noms, montants, causes, dates) ;
+        - [R] synopsis et [C…] résumés de chapitres : vue d'ensemble et ORDRE des événements (numéros de chapitre) ;
+        - [M…] résumés d'épisodes (quelques pages) : enchaînement précis d'un épisode ;
+        - [F…] faits, [T] chronologie d'une relation, [I] itinéraire : tirés du graphe de connaissances.
+        Règles :
+        - Respecte l'ordre du récit : un événement d'un chapitre antérieur vient avant.
+        - Pour une question d'ensemble (parcours, étapes, évolution, dénouement), couvre TOUT le récit, du début à la fin.
+        - Distingue ce que le texte affirme explicitement de ce qui relève de l'interprétation, et dis-le.
+        - En cas de contradiction entre sources, préfère les extraits [S] et signale-la.
+        - Cite tes sources entre crochets ([S2], [M14], [C12], [R], [F1], [T], [I]).
+        - Si les sources ne permettent pas de répondre, dis-le honnêtement : n'invente rien.
+      TEXT
+
+      # Contexte réellement envoyé au modèle lors du dernier appel (banc de test, API de développement).
+      # last_payload : ce contexte sérialisé (identique pour une réponse calculée ou réutilisée) ;
+      # last_hit : correspondance du cache si la réponse a été réutilisée (sinon nil) ; last_record : answer_record.
+      attr_reader :last_context, :last_retrieval, :last_payload, :last_hit, :last_record
+
+      # Empreinte de tout ce qui détermine une réponse à graphe égal : consignes, modèle, profils de contexte,
+      # reclassement. La modifier repart d'un cache vide (les anciennes réponses restent conservées).
+      def self.prompt_sha256
+        config = RomanAi.config
+        Digest::SHA256.hexdigest([PROMPT_VERSION, RULES, config.chat.to_h.to_json, config.retrieval.to_h.to_json,
+                                  config.reranking.to_h.to_json].join("\u0000"))
+      end
+
+      def initialize(chat, gateway: Roman::Ai::Gateway.new, responder: nil)
+        @chat = chat
+        @gateway = gateway
+        @responder = responder || Roman::Ai.chat_responder || method(:ruby_llm_responder)
+      end
+
+      # fresh: true (bouton « Régénérer ») : recalcule même si une réponse équivalente est conservée.
+      def call(question, fresh: false)
+        graph = @chat.book.active_graph_version or raise NoActiveGraph, "aucun graphe actif pour ce livre"
+        @last_hit = @last_record = @last_context = @last_retrieval = nil
+        started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+        started_at = Time.current
+        cache = AnswerCache.new(graph, chat: @chat, gateway: @gateway, prompt_sha256: self.class.prompt_sha256)
+        shareable = cache.shareable?
+        use_cache = shareable && !fresh && AnswerCache.enabled?
+
+        if use_cache && (hit = cache.exact(question))
+          return reuse(hit, question)
+        end
+
+        analysis = QueryAnalyzer.call(question)
+        vectors = Retriever.embed(analysis, chat: @chat, gateway: @gateway)
+        entity_order = AnswerCache.entity_order(question, Roman::AliasResolver.new(graph).resolve(question))
+        if use_cache && (hit = cache.similar(question, analysis, vectors[0], entity_order))
+          return reuse(hit, question)
+        end
+
+        retrieval = Retriever.new(graph, chat: @chat, gateway: @gateway)
+                             .call(question, preferred_entity_ids: previous_entities, analysis: analysis,
+                                             query_vectors: vectors)
+        ranked = Reranker.new(chat: @chat, gateway: @gateway).call(question, retrieval.candidates,
+                                                                   intent: retrieval.analysis.intent)
+        context = ContextBuilder.new(retrieval, ranked).call
+        @last_context = context
+        @last_retrieval = retrieval
+        answer = generate(instructions(graph, context), question, context.max_output_tokens)
+        save_sources(answer, graph, context, retrieval)
+        @last_payload = AnswerPayload.build(context, retrieval)
+        @last_record = store(graph, question, analysis, vectors[0], entity_order, answer, shareable,
+                             started, started_at)
+        answer
+      end
+
+      private
+
+      def generate(instructions, question, max_output_tokens)
+        settings = RomanAi.config.chat
+        entry = AiBudget.current.reserve!(
+          idempotency_key: "conversation:chat_answer:#{@chat.id}:#{SecureRandom.uuid}", scope: "conversation",
+          purpose: "chat_answer", model: settings.model, est_input_tokens: @gateway.estimate_tokens(instructions + question),
+          est_output_tokens: max_output_tokens, chat_id: @chat.id
+        )
+        @max_output_tokens = max_output_tokens
+        answer, tokens = @responder.call(@chat, instructions, question)
+        @last_tokens = tokens
+        entry.settle!(input_tokens: tokens[:input].to_i, output_tokens: tokens[:output].to_i)
+        answer
+      rescue StandardError => e
+        entry&.reload&.status == "reserved" && entry.release!(error_code: e.class.name.truncate(60))
+        raise
+      end
+
+      # Génération réelle : historique de la conversation + question envoyés au modèle (RubyLLM.chat),
+      # puis question et réponse enregistrées dans `messages` (rôles user / assistant de l'équipe).
+      def ruby_llm_responder(chat, instructions, question)
+        settings = RomanAi.config.chat
+        history = chat.messages.where.not(content: [nil, ""]).order(:id).last(HISTORY_LIMIT)
+        chat.messages.create!(role: "user", content: question)
+        llm = RubyLLM.chat(model: settings.model).with_instructions(instructions)
+                     .with_max_output_tokens(@max_output_tokens || settings.max_output_tokens)
+        history.each { |message| llm.add_message(role: message.role.to_sym, content: message.content) }
+        response = llm.ask(question)
+        answer = chat.messages.create!(role: "assistant", content: response.content.to_s)
+        [answer, { input: response.tokens&.input, output: response.tokens&.output }]
+      end
+
+      def instructions(graph, context)
+        "#{format(RULES, title: graph.book.title)}#{sections(context).join("\n\n")}\n"
+      end
+
+      def sections(context)
+        list = []
+        list << "## Synopsis du roman [R]\n#{context.synopsis.context_text}" if context.synopsis
+        if context.summaries.any?
+          list << ("## Résumés de chapitres (ordre du récit)\n" +
+                  context.summaries.map { |s|
+                    "[C#{s.position}] Chapitre #{s.chapter.title}\n#{s.context_text}"
+                  }.join("\n\n"))
+        end
+        if context.macro_summaries.any?
+          list << "## Résumés d'épisodes (ordre du récit)\n" +
+                  context.macro_summaries.map { |s| "[M#{s.chunk.position}] Chapitre #{s.chunk.chapter&.title}, p. #{s.chunk.page_start}-#{s.chunk.page_end}\n#{s.context_text}" }.join("\n\n")
+        end
+        if context.itinerary.any?
+          list << ("## Itinéraire tiré du graphe [I] (ordre du récit)\n" +
+                  context.itinerary.map { |s| "#{s.label} (ch. #{s.chapter})" }.join(" → "))
+        end
+        if context.timeline.any?
+          list << ("## Chronologie de la relation [T] (ordre du récit)\n" +
+                  context.timeline.map { |s|
+                    "- ch. #{s.chapter} : #{s.label} « #{s.text.to_s.squish.truncate(220)} »"
+                  }.join("\n"))
+        end
+        list << ("## Extraits du roman (ordre du récit)\n" +
+                context.passages.each_with_index.map { |(chunk, _), i| passage_text(chunk, i) }.join("\n\n"))
+        list << "## Faits du graphe de connaissances\n#{facts_text(context.facts)}"
+        list
+      end
+
+      def passage_text(chunk, index)
+        "[S#{index + 1}] (chapitre #{chunk.chapter&.title}, p. #{chunk.page_start}-#{chunk.page_end})\n#{chunk.content}"
+      end
+
+      def facts_text(facts)
+        return "aucun fait pertinent" if facts.empty?
+
+        facts.each_with_index.map do |r, i|
+          "[F#{i + 1}] #{r.subject_entity.name} — #{r.predicate.label} → #{r.object_entity.name} " \
+            "(confiance #{r.confidence_score.to_i}/100, #{r.assertion_type}) « #{r.relation_evidences.first&.quote} »"
+        end.join("\n")
+      end
+
+      def save_sources(answer, graph, context, retrieval)
+        rank = 0
+        base = { intent: retrieval.analysis.intent, scope: retrieval.analysis.scope, profile: context.profile }
+        context.passages.each_with_index do |(chunk, unit), i|
+          MessageSource.create!(message: answer, graph_version: graph, source_type: "chunk", chunk: chunk, rank: rank += 1,
+                                rrf_score: unit.rrf_score, rerank_score: unit.rerank_score, final_score: unit.final_score,
+                                channels: base.merge(label: "S#{i + 1}", ranks: unit.channels, level: chunk.level,
+                                                     active_channels: retrieval.active_channels, aliases: alias_trace(retrieval)))
+        end
+        [context.synopsis, *context.summaries, *context.macro_summaries].compact.each do |summary|
+          label = { "book" => "R", "macro" => "M#{summary.chunk&.position}" }.fetch(summary.level, "C#{summary.position}")
+          MessageSource.create!(message: answer, graph_version: graph, source_type: "summary", corpus_summary: summary,
+                                rank: rank += 1, channels: base.merge(label: label))
+        end
+        context.facts.each_with_index do |relation, i|
+          MessageSource.create!(message: answer, graph_version: graph, source_type: "relation", relation: relation,
+                                rank: rank += 1, final_score: relation.confidence_score.to_f / 100,
+                                channels: base.merge(label: "F#{i + 1}"))
+        end
+      end
+
+      # Trace complète de la réponse calculée (et entrée du cache si elle est partageable).
+      # Un échec d'enregistrement ne doit pas faire perdre une réponse déjà payée : il est journalisé.
+      def store(graph, question, analysis, vector, entity_order, answer, shareable, started, started_at)
+        return if answer.content.blank?
+
+        AnswerRecord.transaction do
+          record = AnswerRecord.create!(
+            book_id: graph.book_id, graph_version: graph, corpus_version_id: graph.corpus_version_id,
+            question: question, question_normalized: AnswerCache.normalize(question),
+            question_sha256: AnswerCache.question_sha256(question), question_embedding: vector,
+            intent: analysis.intent.to_s, scope: analysis.scope.to_s, keywords: analysis.keywords,
+            answer_prompt_sha256: self.class.prompt_sha256, model: RomanAi.config.chat.model,
+            profile: @last_context.profile.to_s, payload: @last_payload.merge("entity_order" => entity_order),
+            sources: source_rows(answer), answer: answer.content, input_tokens: @last_tokens&.dig(:input),
+            output_tokens: @last_tokens&.dig(:output), shareable: shareable, origin_message: answer,
+            duration_ms: ((Process.clock_gettime(Process::CLOCK_MONOTONIC) - started) * 1000).round,
+            cost_usd: AiSpendEntry.where(chat_id: @chat.id, reserved_at: started_at..).sum(:actual_usd)
+          )
+          AnswerRecordUse.create!(answer_record: record, message: answer, kind: "computed")
+          record
+        end
+      rescue StandardError => e
+        Rails.logger.error("[answer_records] réponse non conservée : #{e.class} #{e.message}")
+        nil
+      end
+
+      SOURCE_COLUMNS = %w[source_type chunk_id relation_id corpus_summary_id rank distance rrf_score rerank_score
+                          final_score channels].freeze
+
+      def source_rows(answer)
+        MessageSource.where(message_id: answer.id).order(:rank).map { |s| s.attributes.slice(*SOURCE_COLUMNS) }
+      end
+
+      # Réponse conservée resservie : question et réponse ajoutées à la conversation, sources recopiées,
+      # réutilisation tracée. Aucun appel au modèle de réponse.
+      def reuse(hit, question)
+        record = hit.record
+        answer = Message.transaction do
+          @chat.messages.create!(role: "user", content: question)
+          message = @chat.messages.create!(role: "assistant", content: record.answer)
+          record.sources.each do |row|
+            MessageSource.create!(row.slice(*SOURCE_COLUMNS).merge(message: message, graph_version_id: record.graph_version_id))
+          end
+          AnswerRecordUse.create!(answer_record: record, message: message, kind: "reused", match_level: hit.level,
+                                  similarity: hit.similarity, verified_by_llm: hit.verified)
+          AnswerRecord.where(id: record.id).update_all("reuse_count = reuse_count + 1, updated_at = now()")
+          message
+        end
+        @last_hit = hit
+        @last_record = record
+        @last_payload = record.payload.except("entity_order")
+        answer
+      end
+
+      def alias_trace(retrieval)
+        retrieval.entity_matches.map do |m|
+          { alias: m.normalized_alias, entity_id: m.entity_id, candidates: m.candidate_entity_ids }
+        end
+      end
+
+      # Entités déjà citées dans la conversation (désambiguïsation des alias).
+      def previous_entities
+        Relation.joins(:message_sources).where(message_sources: { chat_id: @chat.id })
+                .pluck(:subject_entity_id, :object_entity_id).flatten.uniq
+      end
+    end
+  end
+end

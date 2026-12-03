@@ -1,0 +1,27 @@
+<% content_for :title, "#{@book.title} : importer un PDF" %>
+<% roman_design_assets %>
+<div class="rds">
+  <div class="rds-frame narrow">
+    <%= link_to "← #{@book.title}", book_corpus_versions_path(@book), class: "rds-back" %>
+    <div class="rds-head">
+      <div>
+        <h1 class="rds-title">Importer un PDF</h1>
+        <p class="rds-lead">Que veux-tu rendre interrogeable dans « <%= @book.title %> » ?</p>
+      </div>
+    </div>
+    <%= form_with url: book_corpus_versions_path(@book), multipart: true do |f| %>
+      <div class="rds-drop mb-3">
+        <div class="rds-section-title">Choisis le fichier PDF du roman</div>
+        <%= f.file_field :pdf, accept: "application/pdf", class: "form-control mx-auto", style: "max-width: 460px", required: true %>
+      </div>
+      <%= f.submit "Analyser le PDF (gratuit)", class: "btn btn-primary", data: { turbo_submits_with: "Analyse en cours…" } %>
+    <% end %>
+    <hr class="rds-rule">
+    <div class="rds-section-title">Comment ça se passe</div>
+    <div class="rds-list">
+      <div>→ Le PDF est d'abord <strong>analysé gratuitement</strong> : pages, chapitres détectés, chunks, coût estimé.</div>
+      <div>→ Tu choisis ensuite un traitement complet ou un essai partiel, puis tu lances (appels IA payants).</div>
+      <div>→ Un PDF déjà traité pour ce livre (même contenu) n'est jamais retraité ni repayé.</div>
+    </div>
+  </div>
+</div>

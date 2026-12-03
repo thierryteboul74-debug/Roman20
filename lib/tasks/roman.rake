@@ -1,0 +1,121 @@
+namespace :roman do
+  desc "Estime le volume d'appels et le coût du pipeline pour un PDF, SANS appel API (PDF=chemin)"
+  task estimate: :environment do
+    result = Roman::Estimator.call(ENV.fetch("PDF"))
+    puts "#{result.pages} pages, #{result.chapters.size} sections, chunks : #{result.chunks}"
+    result.steps.each do |step|
+      puts "#{step.label} (#{step.model}) : #{step.calls} appels, ≈ #{step.input_tokens} tokens en entrée, " \
+           "≈ #{step.cost_usd.round(6)} $ (plafond #{step.max_cost_usd.round(6)} $)"
+    end
+    puts "TOTAL estimé ≈ #{result.total_usd} $ (plafond #{result.max_usd} $)"
+  end
+
+  desc "Pipeline complet sans intervention : PDF -> corpus -> embeddings -> graphe -> activation (BOOK_ID, PDF ; LIMIT, ACTIVATE=1 facultatifs)"
+  task process: :environment do
+    book = Book.find(ENV.fetch("BOOK_ID"))
+    limit = ENV["LIMIT"]&.to_i
+    result = Roman::Pipeline.process!(book: book, pdf_path: ENV.fetch("PDF"), extraction_limit: limit,
+                                      activate: ENV["ACTIVATE"] == "1" ? :always : :auto,
+                                      log: ->(message) { puts "[#{Time.current.strftime('%H:%M:%S')}] #{message}" })
+    puts "Résultat : #{result.status} (extractions restantes : #{result.remaining_extractions})"
+    budget = AiBudget.current
+    puts "Budget : dépensé #{budget.spent_usd} $, réservé #{budget.reserved_usd} $ / plafond #{budget.cap_usd} $"
+  end
+  desc "PAYANT : retraite un livre avec le pipeline ACTUEL (nouvelle version de corpus, graphe activé). " \
+       "BOOK_ID=3 [LIMIT=n]. Le PDF source est celui de la dernière version (doit être conservé)."
+  task reprocess: :environment do
+    book = Book.find(ENV.fetch("BOOK_ID"))
+    corpus = book.corpus_versions.where.not(status: "failed").order(:version).last
+    abort "Aucune version de corpus pour ce livre." unless corpus
+    abort "PDF source absent pour la version #{corpus.version} : le déposer depuis l'écran d'import." unless corpus.pdf.attached?
+    abort "La version #{corpus.version} vient déjà du pipeline actuel : rien à retraiter." unless corpus.outdated_pipeline?
+
+    log = ->(message) { puts "[#{Time.current.strftime('%H:%M:%S')}] #{message}" }
+    log.call("Retraitement de « #{book.title} » (version #{corpus.version}, nettoyage #{corpus.cleaning_version || 'antérieur à /4'})")
+    result = corpus.pdf.open do |file|
+      Roman::Pipeline.process!(book: book, pdf_path: file.path, extraction_limit: ENV["LIMIT"]&.to_i,
+                               activate: :always, reprocess: true, log: log)
+    end
+    puts "Résultat : #{result.status} · corpus v#{result.corpus_version.version} · graphe #{result.graph_version.id} " \
+         "(#{result.graph_version.activation_state}) · extractions restantes : #{result.remaining_extractions}"
+    budget = AiBudget.current
+    puts "Budget : dépensé #{budget.spent_usd} $, réservé #{budget.reserved_usd} $ / plafond #{budget.cap_usd} $"
+  end
+
+  desc "Vérifie les gardes d'immutabilité PostgreSQL (triggers présents et en ENABLE ALWAYS)"
+  task integrity: :environment do
+    problems = Roman::Integrity.problems
+    if problems.empty?
+      puts "OK : #{Roman::Integrity::PROTECTED_TABLES.size * 2} triggers d'immutabilité actifs (ENABLE ALWAYS)."
+    else
+      abort "ANOMALIES :\n  - #{problems.join("\n  - ")}"
+    end
+  end
+
+  desc "Étape 5.3 : précision du cache des réponses (reformulations et pièges) — PAYANT (≈ 0,01 $)"
+  task cache_probe: :environment do
+    book = Book.find(ENV.fetch("BOOK_ID"))
+    user = User.find_by!(email: ENV.fetch("USER_EMAIL", "lucas@example.com"))
+    chat = Chat.create!(book: book, user: user, title: "Mesure du cache (étape 5.3)")
+    report = Roman::Rag::CacheProbe.new(book, chat: chat).call(
+      Rails.root.join(ENV.fetch("PAIRS", "evaluation/cache_pairs_tour_du_monde_v1.yml")),
+      Rails.root.join("evaluation/questions_tour_du_monde_v1.yml")
+    )
+    report[:cost_usd] = AiSpendEntry.where(chat_id: chat.id).sum(:actual_usd).to_f
+    path = Rails.root.join("evaluation/results/cache_probe_#{Time.current.strftime('%Y%m%d_%H%M%S')}.json")
+    FileUtils.mkdir_p(path.dirname)
+    File.write(path, JSON.pretty_generate(report))
+    puts JSON.pretty_generate(report[:summary]), "Coût : #{report[:cost_usd].round(5)} $ · détail : #{path}"
+  end
+
+  namespace :budget do
+    desc "Affiche l'état du budget IA de la campagne"
+    task status: :environment do
+      budget = AiBudget.current
+      puts "Budget #{budget.code} [#{budget.status}] : plafond #{budget.cap_usd} $ " \
+           "(effectif #{budget.effective_cap.round(4)} $), " \
+           "dépensé #{budget.spent_usd} $, réservé #{budget.reserved_usd} $"
+    end
+
+    desc "Rapproche les compteurs du budget et les dépenses enregistrées"
+    task reconcile: :environment do
+      budget = AiBudget.current
+      stale = budget.spend_entries.where(status: "reserved")
+                    .where(reserved_at: ...RomanAi.config.budget.stale_reservation_minutes.minutes.ago)
+      stale.find_each(&:mark_unknown!)
+      gaps = budget.reconciliation
+      puts "#{stale.size} réservation(s) ancienne(s) passée(s) en unknown ; écarts : #{gaps}"
+      abort "ÉCART DÉTECTÉ" unless gaps.values.all?(&:zero?)
+    end
+  end
+end
+
+# Transfert d'un livre DÉJÀ TRAITÉ entre bases (Roman::Transfer) : aucun appel IA, aucun coût.
+namespace :roman do
+  desc "Exporte un livre traité (corpus scellé, résumés, graphe actif) : BOOK_ID ; FILE facultatif"
+  task export: :environment do
+    book = Book.find(ENV.fetch("BOOK_ID"))
+    file = ENV.fetch("FILE") do
+      Rails.root.join("db/roman_exports/#{book.title.parameterize}.roman.json.gz").to_s
+    end
+    stats = Roman::Transfer::Exporter.call(book: book, path: file)
+    puts "Export de « #{book.title} » : #{stats.except(:file, :bytes)}"
+    puts "Fichier : #{stats[:file]} (#{(stats[:bytes] / 1024.0 / 1024).round(1)} Mo)"
+  end
+
+  desc "Importe un livre exporté par roman:export, sans appel IA : FILE ; BOOK_ID facultatif (sinon livre de même titre) ; ACTIVATE=1"
+  task import: :environment do
+    file = ENV.fetch("FILE")
+    book = if ENV["BOOK_ID"].present?
+             Book.find(ENV["BOOK_ID"])
+           else
+             title = JSON.parse(Zlib::GzipReader.open(file, &:read)).dig("source", "book_title")
+             Book.find_by(title: title) or abort "Aucun livre « #{title} » dans cette base : préciser BOOK_ID."
+           end
+    stats = Roman::Transfer::Importer.call(path: file, book: book, activate: ENV["ACTIVATE"] == "1" ? :always : :auto,
+                                           log: ->(message) { puts "[#{Time.current.strftime('%H:%M:%S')}] #{message}" })
+    puts "Import terminé : #{stats}"
+  rescue Roman::Transfer::Error => e
+    abort "Import refusé : #{e.message}"
+  end
+end

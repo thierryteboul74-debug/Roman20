@@ -1,0 +1,22 @@
+<h2>6. Résumés multi-niveaux</h2>
+<p class="small text-muted"><%= @report.summary_counts["chapter"].to_i %> résumés de chapitres · <%= @report.summary_counts["macro"].to_i %> résumés d'épisodes ·
+  synopsis : <%= @synopsis ? "oui" : "non" %> · modèle <%= RomanAi.config.summarization.model %>. Un résumé n'est jamais modifié : une nouvelle version du prompt produit de nouvelles lignes.</p>
+<% if @synopsis %>
+  <div class="rds-bubble mb-3"><h3 class="h6 mt-0">Synopsis du livre <span class="badge text-bg-light"><%= @synopsis.prompt_version %></span></h3>
+    <p class="small mb-1" style="white-space: pre-wrap"><%= @synopsis.content %></p>
+    <% if (places = @synopsis.structured&.dig("itinerary")).present? %><p class="small text-muted mb-0">Itinéraire : <%= Array(places).map { |p| p.is_a?(Hash) ? p["place"] || p.values.first : p }.join(" → ") %></p><% end %>
+  </div>
+<% end %>
+<% macros_by_chapter = @macro_summaries.group_by { |s| s.chunk.chapter_id } %>
+<% @chapter_summaries.each do |summary| %>
+  <details class="border rounded p-2 mb-2">
+    <summary><strong><%= summary.chapter&.position %>. <%= summary.chapter&.title %></strong> · <%= Array(macros_by_chapter[summary.chapter_id]).size %> épisodes
+      <div class="small text-muted"><%= summary.content.truncate(240) %></div></summary>
+    <p class="small mt-2" style="white-space: pre-wrap"><%= summary.context_text %></p>
+    <% Array(macros_by_chapter[summary.chapter_id]).each do |macro| %>
+      <div class="rds-callout my-2 small"><strong>Épisode (macro #<%= macro.chunk.position %>, p. <%= [macro.chunk.page_start, macro.chunk.page_end].uniq.join("–") %>)</strong>
+        <div style="white-space: pre-wrap"><%= macro.content %></div></div>
+    <% end %>
+  </details>
+<% end %>
+<% if @chapter_summaries.empty? %><p class="text-muted">Aucun résumé pour l'instant.</p><% end %>

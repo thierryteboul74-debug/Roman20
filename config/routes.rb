@@ -25,6 +25,19 @@ Rails.application.routes.draw do
   # root "posts#index"
 
   resources :books, only: [:index, :show, :new, :create, :destroy] do
+    # Roman 2.0 : contrôle de l'import d'un PDF (analyse gratuite, lancement) et suivi des étapes du pipeline
+    resources :corpus_versions, only: [:index, :new, :create, :show] do
+      collection do
+        get :preview   # analyse gratuite du PDF déposé : chapitres, chunks, coût estimé
+        post :launch   # lance le traitement (appels IA payants)
+        get :waiting   # attente de la création de la version de corpus, puis bascule vers le suivi
+      end
+      member do
+        post :resume   # reprend un traitement inachevé
+        get :progress  # panneau de suivi en direct (turbo-frame rafraîchi toutes les 5 s)
+      end
+    end
+
     # index   GET    /books
     # show    GET    /books/:id
     # new     GET    /books/new
@@ -48,6 +61,31 @@ Rails.application.routes.draw do
     # create  POST   /chats/:chat_id/messages
     resources :artefacts, only: [:create]
     # create  POST   /chats/:chat_id/artefacts
+  end
+
+  # Roman 2.0 : page SANDPIT provisoire (banc de test RAG + GraphRAG), à retirer quand l'application
+  # sera finalisée, avec l'API JSON qu'elle utilise. Réservées aux utilisateurs connectés.
+  get "sandpit", to: "sandpit#show"
+  # Roman 2.0 : tableau de bord du pipeline (livres de l'utilisateur et état de leur traitement)
+  get "pipeline", to: "pipelines#index"
+  namespace :api, defaults: { format: :json } do
+    namespace :v1 do
+      resources :works, only: [:index, :show] do
+        member do
+          get :suggestions
+          get :chapters
+          get "chunks/:chunk_id", action: :chunk, as: :chunk
+          post :ask
+          get "answers/:message_id", action: :answer, as: :answer # réponse conservée rouverte (aucun appel IA)
+          post :feedback # avis 👍 / 👎 sur une réponse (retrait du partage si mauvaise)
+        end
+        resource :exploration, only: %i[show create] # carte du lecteur (GET) et lot de gestes (POST)
+        resource :graph, only: :show do
+          get :timeline
+          get "entities/:id", action: :entity, as: :entity
+        end
+      end
+    end
   end
 
   resources :artefacts, only: [:index, :show]
