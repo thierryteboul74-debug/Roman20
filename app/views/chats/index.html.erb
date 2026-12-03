@@ -31,18 +31,21 @@
   <% else %>
     <ul class="conversation-list">
       <% @chats.each do |chat| %>
-         <li>
-          <%= link_to book_chat_path(@book, chat), class: "conversation-list__item" do %>
-            <span><%= chat.title %></span>
-            <% if chat.alternative? %><small class="text-muted">· <%= chat.alteration_label %></small><% end %>
-            <div>
-              <span class="conversation-list__count"><%= pluralize(chat.messages.count, "message") %></span>
+         <li id="<%= dom_id(chat, :item) %>">
+          <%# Le bouton Supprimer est un formulaire : il ne doit pas être à l'intérieur du lien,
+              sinon un clic ouvre la conversation au lieu de la supprimer. %>
+          <div class="conversation-list__item">
+            <%= link_to book_chat_path(@book, chat), class: "flex-grow-1 text-reset text-decoration-none" do %>
+              <span><%= chat.title %></span>
+              <% if chat.alternative? %><small class="text-muted">· <%= chat.alteration_label %></small><% end %>
+            <% end %>
+            <div class="d-flex align-items-center gap-2">
               <%= button_to "Supprimer", chat_path(chat), method: :delete,
                   class: "btn btn-outline-danger btn-sm rounded-pill py-0 px-2",
                   style: "font-size: 0.75rem;",
                   form: { data: { turbo_confirm: "Supprimer cette conversation ?" } } %>
             </div>
-          <% end %>
+          </div>
         </li>
       <% end %>
     </ul>

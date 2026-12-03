@@ -3,7 +3,7 @@
     <%= message.content %>
   </div>
 <% else %>
-  <div id="<%= dom_id(message) %>" class="align-self-start bg-light rounded-3 px-3 py-2 message message--assistant message-content" style="max-width: 80%;">
+  <div id="<%= dom_id(message) %>" class="message message--assistant message-content">
     <% if message.content.blank? %>
       <span class="message__thinking">
         <span class="spinner-grow spinner-grow-sm" role="status"></span>
@@ -11,6 +11,12 @@
       </span>
     <% else %>
       <%= format_message(message.content) %>
+      <%# Actions discrètes sous la réponse %>
+      <div class="message-actions" data-controller="clipboard" data-clipboard-content-value="<%= message.content %>">
+        <button type="button" data-action="clipboard#copy">
+          <i class="fa-regular fa-copy" aria-hidden="true"></i> <span data-clipboard-target="label">Copier</span>
+        </button>
+      </div>
     <% end %>
   </div>
 <% end %>
