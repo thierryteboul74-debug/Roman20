@@ -61,6 +61,12 @@ module Roman
       }
     end
 
+    # Entités et relations données (celles d'une réponse du chat), si elles sont dans ce graphe.
+    def subgraph(entity_ids:, relation_ids:)
+      relations = @graph.relations.where(id: relation_ids).includes(:predicate)
+      { nodes: nodes_json(entity_ids, mention_counts(entity_ids)), edges: relations.map { |r| edge_json(r) } }
+    end
+
     private
 
     def int(key, default, min, max) = (@params[key].presence || default).to_i.clamp(min, max)

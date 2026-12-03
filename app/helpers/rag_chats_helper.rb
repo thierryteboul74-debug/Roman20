@@ -1,8 +1,5 @@
 # Roman 2.0 : affichage des réponses du chat RAG.
 module RagChatsHelper
-  LABEL = /(?:[SCMF]\d+|R|T|I)/
-  CITATION = /\[(#{LABEL}(?:\s*,\s*#{LABEL})*)\]/
-
   PROFILES = {
     "local" => "question factuelle", "causal" => "pourquoi / comment",
     "interpretive" => "interprétation", "global" => "tout le récit"
@@ -13,7 +10,7 @@ module RagChatsHelper
   # Réponse mise en forme (Markdown déjà assaini par format_message), où [S2] ou [C12, M30] deviennent des liens
   # vers le tiroir des sources.
   def rag_answer_html(book, turn)
-    html = format_message(turn.answer.content).to_str.gsub(CITATION) do
+    html = format_message(turn.answer.content).to_str.gsub(RagTurn::CITATION) do
       safe_join(Regexp.last_match(1).split(",").map { |label| citation_link(book, turn, label.strip) }, " ")
     end
     html.html_safe

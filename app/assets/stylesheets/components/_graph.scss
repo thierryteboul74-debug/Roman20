@@ -10,10 +10,10 @@ $entity-colors: (
   display: grid;
   grid-template-columns: minmax(280px, 380px) minmax(0, 1fr);
   gap: 1rem;
-  height: calc(100vh - 210px);
-  min-height: 520px;
+  min-height: calc(100vh - 190px);
   &__sheet {
     @include surface-card;
+    contain: size; // la hauteur vient du graphe : une longue fiche défile
     padding: 1.25rem;
     overflow-y: auto;
   }
@@ -49,6 +49,16 @@ $entity-colors: (
   &__legend {
     border-top: 1px solid $line;
   }
+  &__focus {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    margin: 0;
+    padding: 0.5rem 1rem;
+    background: $sand;
+    font-size: 0.875rem;
+  }
   &__tools {
     display: flex;
     gap: 0.4rem;
@@ -69,7 +79,7 @@ $entity-colors: (
   &__svg {
     flex: 1;
     width: 100%;
-    min-height: 0;
+    min-height: 420px;
     cursor: grab;
     touch-action: none;
     user-select: none;
@@ -87,10 +97,15 @@ $entity-colors: (
   }
   @media (max-width: 991.98px) {
     grid-template-columns: minmax(0, 1fr);
-    height: auto;
+    &__sheet {
+      contain: none;
+    }
     &__pane {
       order: -1;
-      height: 70vh;
+    }
+    &__svg {
+      flex: none;
+      height: 60vh;
     }
   }
 }
@@ -109,6 +124,10 @@ $entity-colors: (
   &:focus-visible circle,
   &.is-selected circle {
     stroke: #A0562B;
+    stroke-width: 4px;
+  }
+  &.is-focus circle {
+    stroke: #E0A100;
     stroke-width: 4px;
   }
   @each $type, $color in $entity-colors {
@@ -136,6 +155,14 @@ $entity-colors: (
   }
   &.is-dim line {
     stroke-opacity: 0.15;
+  }
+  &.is-focus line {
+    stroke: #A0562B;
+    stroke-opacity: 1;
+    stroke-dasharray: 5 4;
+  }
+  &.is-focus:not(.is-dim) text {
+    display: block;
   }
   &:hover line {
     stroke: $ink;
@@ -201,5 +228,100 @@ $entity-colors: (
     flex: 1;
     border-radius: 2px 2px 0 0;
     background: $prune;
+    cursor: pointer;
+    &.is-chosen {
+      background: #A0562B;
+    }
+  }
+}
+// Filtres, repliés au-dessus du graphe
+.graph-filters {
+  padding: 0.5rem 1rem;
+  border-bottom: 1px solid $line;
+  font-size: 0.875rem;
+  summary {
+    color: $prune;
+    font-weight: 600;
+  }
+  &__body {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+    gap: 0.5rem 1.5rem;
+    padding: 0.5rem 0;
+  }
+  fieldset {
+    display: flex;
+    flex-wrap: wrap;
+    grid-column: 1 / -1;
+    gap: 0.25rem 1.25rem;
+  }
+  legend {
+    margin: 0;
+    font-size: inherit;
+    font-weight: 600;
+  }
+  input {
+    accent-color: $prune;
+  }
+  &__range {
+    display: grid;
+  }
+}
+// Frise du livre : une barre par chapitre
+.book-strip {
+  padding: 0.5rem 1rem;
+  border-bottom: 1px solid $line;
+  font-size: 0.875rem;
+  &__head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.25rem 1rem;
+    min-height: 36px;
+  }
+  &__bookmark {
+    margin-left: auto;
+    input {
+      accent-color: $prune;
+    }
+  }
+  &__bars {
+    display: flex;
+    gap: 2px;
+    height: 46px;
+  }
+  &__bar {
+    @include focus-ring;
+    display: flex;
+    flex: 1;
+    align-items: flex-end;
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    background: none;
+    span {
+      width: 100%;
+      border-radius: 3px 3px 0 0;
+      background: $prune;
+      opacity: 0.5;
+    }
+    &.is-faded span {
+      opacity: 0.2;
+    }
+    &.is-chosen span {
+      background: #A0562B;
+      opacity: 1;
+    }
+    &:hover span {
+      opacity: 1;
+    }
+    &.is-preamble span {
+      background: repeating-linear-gradient(45deg, $muted 0 2px, transparent 2px 5px);
+    }
+  }
+  &__help {
+    margin: 0.25rem 0 0;
+    color: $muted;
+    font-size: 0.8125rem;
   }
 }

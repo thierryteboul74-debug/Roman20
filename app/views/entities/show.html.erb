@@ -1,4 +1,5 @@
 <%# Fiche d'une entité : dans le turbo-frame à côté du graphe, ou en page entière si on ouvre le lien directement %>
+<% scope = @details[:scope] %>
 <% best = @details[:edges].first %>
 <% partner = best && @names[best[:source] == @entity[:id] ? best[:target] : best[:source]] %>
 <div class="page page--narrow">
@@ -11,7 +12,7 @@
           <h2 class="source-title"><i class="entity-dot entity-dot--<%= @entity[:type] %>"></i> <%= @entity[:name] %></h2>
           <p class="text-muted">
             <%= GraphsHelper::ENTITY_TYPES[@entity[:type]] %> · <%= pluralize(@entity[:mentions], "mention") %> ·
-            <%= pluralize(@entity[:degree], "relation") %>
+            <%= pluralize(@entity[:degree], "relation") %><%= " dans les chapitres choisis" if scope %>
           </p>
         </div>
         <button type="button" class="btn-close" aria-label="Fermer la fiche" data-action="graph#close"></button>
@@ -28,9 +29,12 @@
       <% if (presence = entity_presence(@entity[:chapters])) %>
         <% most = @entity[:chapters].pluck(:mentions).max %>
         <h3>Présence au fil du roman</h3>
+        <%# Raccourci à la souris ; la frise du livre permet le même choix au clavier %>
         <div class="presence" aria-hidden="true">
           <% @entity[:chapters].reject { |chapter| chapter[:preamble] }.each do |chapter| %>
-            <span title="Chapitre <%= chapter[:title] %> : <%= pluralize(chapter[:mentions], "mention") %>"
+            <span class="<%= "is-chosen" if scope && chapter[:position].between?(scope[:from], scope[:to]) %>"
+                  data-action="click->book-strip#pick" data-position="<%= chapter[:position] %>"
+                  title="Chapitre <%= chapter[:title] %> : <%= pluralize(chapter[:mentions], "mention") %>"
                   style="height: <%= chapter[:mentions].zero? ? 2 : 4 + (26 * chapter[:mentions] / most) %>px"></span>
           <% end %>
         </div>

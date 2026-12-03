@@ -60,8 +60,11 @@
   }
   &__actions {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
-    justify-content: space-between;
+    > :first-child {
+      margin-right: auto;
+    }
   }
 }
 .rag-feedback {

@@ -5,9 +5,11 @@
     <i class="fa-solid fa-arrow-left"></i> <%= @book.title %>
   <% end %>
 
-  <div class="graph" data-controller="graph"
+  <div class="graph" data-controller="graph book-strip"
+       data-action="book-strip:change->graph#changeChapters"
        data-graph-data-url-value="<%= api_v1_work_graph_path(@book) %>"
-       data-graph-entity-url-value="<%= book_entity_path(@book, "ENTITY_ID") %>">
+       data-graph-entity-url-value="<%= book_entity_path(@book, "ENTITY_ID") %>"
+       <% if @focus %>data-graph-focus-value="<%= @focus.to_json %>"<% end %>>
     <aside class="graph__sheet">
       <%= turbo_frame_tag "entity_sheet", data: { graph_target: "sheet",
                                                   action: "turbo:frame-missing->graph#leave" } %>
@@ -33,15 +35,27 @@
           <button type="button" data-action="graph#reset">Réinitialiser</button>
         </div>
       </header>
+      <% if @turn %>
+        <p class="graph__focus" data-graph-target="focus">
+          <span>
+            <% if @focus[:nodes].any? %>En surbrillance : les entités et les faits cités dans la réponse à
+            <% else %>Le graphe a changé depuis cette réponse, qui ne peut plus y être montrée :<% end %>
+            <%= link_to "« #{@turn.question.content.truncate(90)} »", book_rag_chat_path(@book, @turn.answer.chat_id) %>
+          </span>
+          <button type="button" class="btn-close" aria-label="Retirer la surbrillance" data-action="graph#clearFocus"></button>
+        </p>
+      <% end %>
+      <%= render "graphs/strip", chapters: @chapters, summary_ids: @summary_ids, book: @book %>
+      <%= render "graphs/filters" %>
       <svg class="graph__svg" data-graph-target="svg"
            data-action="wheel->graph#wheel:!passive pointerdown->graph#grab pointermove->graph#drag pointerup->graph#release pointercancel->graph#release keydown->graph#key">
         <g data-graph-target="world"><g data-graph-target="edges"></g><g data-graph-target="nodes"></g></g>
       </svg>
       <footer class="graph__legend">
-        <% GraphsHelper::ENTITY_TYPES.slice("character", "location").each do |type, label| %>
+        <% GraphsHelper::ENTITY_TYPES.each do |type, label| %>
           <span><i class="entity-dot entity-dot--<%= type %>"></i> <%= label %></span>
         <% end %>
-        <span class="text-muted">Taille : nombre de mentions</span>
+        <span class="text-muted">Taille d'une entité : nombre de mentions · épaisseur d'un lien : nombre de relations</span>
       </footer>
     </section>
   </div>

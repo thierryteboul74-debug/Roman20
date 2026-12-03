@@ -9,6 +9,9 @@
   <% if turn.use %>
     <div class="rag-turn__actions">
       <%= render "rag_answers/feedback", book: book, use: turn.use %>
+      <% if turn.graph_focus[:entity_ids].any? %>
+        <%= link_to "Voir dans le graphe", book_graph_path(book, answer: turn.answer), class: "btn btn-link btn-sm" %>
+      <% end %>
       <%= button_to "Régénérer", book_rag_chats_path(book), params: { question: turn.question.content, fresh: "1" },
                     class: "btn btn-link btn-sm", title: "Nouveau calcul (payant) dans une nouvelle conversation" %>
     </div>

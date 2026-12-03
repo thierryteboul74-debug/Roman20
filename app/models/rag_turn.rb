@@ -1,6 +1,9 @@
 # Roman 2.0 : un échange du chat RAG : la question, la réponse et le contexte qui l'a produite
 # (answer_records.payload, voir Roman::Rag::AnswerPayload).
 class RagTurn
+  LABEL = /(?:[SCMF]\d+|R|T|I)/
+  CITATION = /\[(#{LABEL}(?:\s*,\s*#{LABEL})*)\]/
+
   attr_reader :question, :answer, :use
 
   # Échanges d'une conversation, du plus récent au plus ancien. Une question sans réponse est ignorée.
@@ -28,6 +31,15 @@ class RagTurn
   def facts = Array(payload["facts"])
   def timeline = Array(payload["timeline"])
   def itinerary = Array(payload["itinerary"])
+
+  # Ce que la réponse montre dans le graphe : entités reconnues dans la question et faits réellement CITÉS
+  # (pas tous les faits transmis au modèle, qui incluent les meilleurs liens du personnage principal).
+  def graph_focus
+    labels = answer.content.scan(CITATION).flatten.flat_map { |list| list.split(",").map(&:strip) }
+    cited = facts.select { |fact| labels.include?(fact["label"]) }
+    { entity_ids: (entities.pluck("entity_id") + cited.flat_map { |f| f.values_at("subject_id", "object_id") }).uniq,
+      relation_ids: cited.pluck("relation_id") }
+  end
 
   # Source correspondant à un libellé cité ([S2], [C12], [M30], [R], [F1]), ou nil si elle n'a pas été transmise.
   def source(label)

@@ -3,10 +3,15 @@ import { Controller } from "@hotwired/stimulus"
 // Roman 2.0 : dessin et navigation du graphe d'un livre (SVG, disposition calculée par d3-force).
 //  - vue initiale : entités les plus mentionnées, liens les plus sûrs entre elles (API JSON) ;
 //  - clic : fiche de l'entité, rendue par Rails dans le turbo-frame « entity_sheet » ;
-//  - « Développer » ou double-clic : ajoute les voisins contenus dans la fiche (data-neighbours).
+//  - « Développer » ou double-clic : ajoute les voisins contenus dans la fiche (data-neighbours) ;
+//  - types, nombre d'entités et chapitres (book_strip_controller.js) : le graphe est rechargé ;
+//  - nombre de relations et confiance : filtrés ici, sans appel au serveur.
 const SVG = "http://www.w3.org/2000/svg"
 const DOUBLE_CLICK_MS = 350
 const DRAG_THRESHOLD = 4 // px : en dessous, un appui est un clic
+const RELOAD_MS = 350     // attente après le dernier réglage avant de recharger
+const MAX_EDGES = 400     // relations demandées au serveur, filtrées ensuite ici
+const MIN_ZOOM = 0.15
 const DENSE = 80         // au-delà, seuls les noms des grandes entités sont affichés
 
 const radius = (node) => 6 + Math.sqrt(node.mentions || 1) * 1.1
@@ -21,14 +26,16 @@ function svg(name, attributes = {}, parent = null) {
 }
 
 export default class extends Controller {
-  static targets = ["svg", "world", "edges", "nodes", "status", "sheet", "hint", "entity"]
+  static targets = ["svg", "world", "edges", "nodes", "status", "sheet", "hint", "entity", "focus",
+                    "type", "typeCount", "range"]
   static values = {
     dataUrl: String, entityUrl: String,
     types: { type: String, default: "character,location" },
     nodeCount: { type: Number, default: 20 },
     edgeCount: { type: Number, default: 40 },
     minConfidence: { type: Number, default: 60 },
-    expandLimit: { type: Number, default: 6 }
+    expandLimit: { type: Number, default: 6 },
+    focus: Object // entités et relations d'une réponse du chat, mises en évidence
   }
 
   // Avant connect : Stimulus peut signaler une fiche déjà présente (page restaurée par Turbo)
@@ -37,12 +44,15 @@ export default class extends Controller {
     this.links = new Map()
     this.pairs = []
     this.selected = null
+    this.chapters = null // chapitres choisis : { from, to }, ou null pour le livre entier
   }
 
   async connect() {
     this.view = { x: 0, y: 0, k: 1 }
+    this.chapters = null
+    this.showFilters()
     this.clear()
-    this.resizeObserver = new ResizeObserver(() => this.applyView())
+    this.resizeObserver = new ResizeObserver(() => this.resize())
     this.resizeObserver.observe(this.svgTarget)
     this.d3 = await import("d3-force") // chargé seulement sur cette page
     if (this.element.isConnected) this.load()
@@ -51,6 +61,8 @@ export default class extends Controller {
   disconnect() {
     this.simulation?.stop()
     this.request?.abort()
+    clearTimeout(this.reloadTimer)
+    clearTimeout(this.sheetTimer)
     this.resizeObserver?.disconnect()
   }
 
@@ -59,7 +71,7 @@ export default class extends Controller {
   clear() {
     this.simulation?.stop()
     this.nodes = new Map() // id -> { id, name, type, mentions, x, y, element }
-    this.links = new Map() // id de relation -> { id, source, target, label, confidence }
+    this.links = new Map() // id de relation -> { id, source, target, label, confidence, pinned }
     this.pairs = []        // un trait par paire d'entités reliées
     this.selected = null
     this.autoFit = true    // cadrage automatique tant que le lecteur n'a pas bougé la vue
@@ -71,55 +83,92 @@ export default class extends Controller {
     this.request?.abort()
     this.request = new AbortController()
     const query = new URLSearchParams({ types: this.typesValue, nodes: this.nodeCountValue,
-                                        edges: this.edgeCountValue, min_confidence: this.minConfidenceValue })
+                                        edges: MAX_EDGES, min_confidence: 0, ...this.chapterParams })
     try {
       const response = await fetch(`${this.dataUrlValue}?${query}`,
                                    { headers: { Accept: "application/json" }, signal: this.request.signal })
       if (response.status === 401) return window.location.reload() // session expirée : page de connexion
       if (!response.ok) throw new Error(`HTTP ${response.status}`)
-      this.merge(await response.json())
-      this.showCounts()
+      this.replace(await response.json())
     } catch (error) {
       if (error.name !== "AbortError") this.statusTarget.textContent = "Le graphe n'a pas pu être chargé. Rechargez la page."
     }
   }
 
-  // Ajoute entités et liens ; ce qui est déjà affiché garde sa position. Retourne le nombre d'ajouts.
+  get chapterParams() {
+    return this.chapters ? { chapter_from: this.chapters.from, chapter_to: this.chapters.to } : {}
+  }
+
+  // Nouvelle vue envoyée par le serveur ; une entité déjà affichée garde sa place.
+  replace(data) {
+    const previous = this.nodes
+    this.nodes = new Map()
+    this.links = new Map(data.edges.map((edge) => [edge.id, edge]))
+    this.nodesTarget.replaceChildren()
+    const focus = this.hasFocusValue ? this.focusValue : { nodes: [], edges: [] }
+    const nodes = new Map([...focus.nodes, ...data.nodes].map((node) => [node.id, node]))
+    nodes.forEach((node, id) => {
+      const { x = this.jitter(), y = this.jitter(), fx, fy } = previous.get(id) || {}
+      this.nodes.set(id, { ...node, x, y, fx, fy })
+    })
+    focus.edges.forEach((edge) => this.links.set(edge.id, edge))
+    this.typeCountTargets.forEach((count) => { count.textContent = data.types[count.dataset.type] || 0 })
+    this.autoFit = true
+    this.draw()
+    this.showCounts()
+    if (this.selected !== null) this.nodes.has(this.selected) ? this.select(this.selected) : this.close()
+  }
+
+  jitter() {
+    return (Math.random() - 0.5) * 60
+  }
+
+  // Relations affichées : assez sûres, dans la limite choisie. Celles ajoutées par « Développer » (pinned) ne
+  // comptent pas dans la limite ; celles de la réponse mise en évidence sont toujours là.
+  visibleLinks() {
+    const shown = [...this.links.values()].filter((link) => this.nodes.has(link.source) && this.nodes.has(link.target))
+    const sure = shown.filter((link) => link.confidence >= this.minConfidenceValue)
+    const best = sure.filter((link) => !link.pinned).sort((a, b) => b.confidence - a.confidence).slice(0, this.edgeCountValue)
+    return new Set([...best, ...sure.filter((link) => link.pinned), ...shown.filter((link) => this.isFocusLink(link.id))])
+  }
+
+  // Ajoute entités et relations ; ce qui est déjà affiché garde sa position. Retourne le nombre d'ajouts visibles.
   merge({ nodes, edges }, aroundId = null) {
+    const before = this.visibleLinks().size
     const anchor = this.nodes.get(aroundId) || { x: 0, y: 0 }
     const added = nodes.filter((node) => !this.nodes.has(node.id))
     added.forEach((node) => {
-      const jitter = () => (Math.random() - 0.5) * 60
-      this.nodes.set(node.id, { ...node, x: anchor.x + jitter(), y: anchor.y + jitter() })
+      this.nodes.set(node.id, { ...node, x: anchor.x + this.jitter(), y: anchor.y + this.jitter() })
     })
-    const linked = edges.filter((edge) => !this.links.has(edge.id))
-    linked.forEach((edge) => this.links.set(edge.id, edge))
-    if (added.length || linked.length) this.draw()
-    return { nodes: added.length, links: linked.length }
+    edges.forEach((edge) => this.links.set(edge.id, { ...edge, pinned: true }))
+    const linked = Math.max(0, this.visibleLinks().size - before)
+    if (added.length || linked) this.draw()
+    return { nodes: added.length, links: linked }
   }
 
   // ---------- Dessin ----------
 
   // Crée les éléments SVG manquants, retire les autres, puis relance la disposition.
-  draw() {
+  draw({ alpha = 0.9 } = {}) {
     this.nodes.forEach((node) => { node.element ||= this.buildNode(node) })
     this.svgTarget.classList.toggle("is-dense", this.nodes.size > DENSE)
 
     const pairs = new Map()
-    this.links.forEach((link) => {
+    this.visibleLinks().forEach((link) => {
       const source = this.nodes.get(link.source)
       const target = this.nodes.get(link.target)
-      if (!source || !target || source === target) return
+      if (source === target) return
       const key = [source.id, target.id].sort((a, b) => a - b).join("-")
-      if (!pairs.has(key)) pairs.set(key, { source, target, labels: new Set(), count: 0 })
+      if (!pairs.has(key)) pairs.set(key, { source, target, labels: new Set(), count: 0, focus: false })
       pairs.get(key).labels.add(link.label)
       pairs.get(key).count += 1
+      pairs.get(key).focus ||= this.isFocusLink(link.id)
     })
     this.pairs = [...pairs.values()]
     this.edgesTarget.replaceChildren()
     this.pairs.forEach((pair) => this.buildEdge(pair))
     this.highlight()
-    this.simulate()
+    this.simulate(alpha)
   }
 
   buildNode(node) {
@@ -142,7 +191,7 @@ export default class extends Controller {
     pair.text.textContent = [...pair.labels].join(" · ")
   }
 
-  simulate() {
+  simulate(alpha) {
     const { forceSimulation, forceLink, forceManyBody, forceCollide, forceX, forceY } = this.d3
     this.simulation?.stop()
     const links = this.pairs.map(({ source, target }) => ({ source, target }))
@@ -153,7 +202,7 @@ export default class extends Controller {
       .force("x", forceX(0).strength(0.07))
       .force("y", forceY(0).strength(0.07))
       .force("collide", forceCollide((node) => radius(node) + 22))
-      .alpha(0.9)
+      .alpha(alpha)
       .alphaDecay(0.045)
       .on("tick", () => this.tick())
 
@@ -181,8 +230,13 @@ export default class extends Controller {
 
   // Entité choisie : ses liens ressortent, les autres s'estompent.
   highlight() {
-    this.nodes.forEach((node) => node.element.classList.toggle("is-selected", node.id === this.selected))
-    this.pairs.forEach(({ source, target, element }) => {
+    const focused = new Set(this.hasFocusValue ? this.focusValue.nodes.map((node) => node.id) : [])
+    this.nodes.forEach((node) => {
+      node.element.classList.toggle("is-selected", node.id === this.selected)
+      node.element.classList.toggle("is-focus", focused.has(node.id))
+    })
+    this.pairs.forEach(({ source, target, element, focus }) => {
+      element.classList.toggle("is-focus", focus)
       const near = source.id === this.selected || target.id === this.selected
       element.classList.toggle("is-near", near)
       element.classList.toggle("is-dim", this.selected !== null && !near)
@@ -190,9 +244,76 @@ export default class extends Controller {
   }
 
   showCounts(prefix = "") {
-    this.statusTarget.textContent = this.nodes.size === 0
-      ? "Aucune entité à afficher."
-      : `${prefix}${plural(this.nodes.size, "entité")} · ${plural(this.pairs.length, "lien")}`
+    const counts = `${prefix}${plural(this.nodes.size, "entité")} · ${plural(this.pairs.length, "lien")}`
+    this.statusTarget.textContent = this.nodes.size === 0 ? "Aucune entité à afficher avec ces filtres."
+      : this.pairs.length === 0 ? `${counts} : cochez « Personnages » ou baissez la confiance minimale`
+      : counts
+  }
+
+  // ---------- Filtres ----------
+
+  // Cases et curseurs à l'image des réglages (la page peut avoir été restaurée par Turbo)
+  showFilters() {
+    const types = this.typesValue.split(",")
+    this.typeTargets.forEach((box) => { box.checked = types.includes(box.value) })
+    this.rangeTargets.forEach((range) => {
+      range.value = this[`${range.name}Value`]
+      this.showRange(range)
+    })
+  }
+
+  showRange(range) {
+    range.closest("label").querySelector("output").textContent = range.value
+  }
+
+  filterTypes(event) {
+    const types = this.typeTargets.filter((box) => box.checked).map((box) => box.value)
+    if (types.length === 0) { // au moins un type
+      event.target.checked = true
+      return
+    }
+    this.typesValue = types.join(",")
+    this.reloadSoon()
+  }
+
+  filterRange({ target: range }) {
+    this[`${range.name}Value`] = Number(range.value)
+    this.showRange(range)
+    if (range.name === "nodeCount") return this.reloadSoon()
+    if (range.name !== "expandLimit" && this.d3) {
+      this.draw({ alpha: 0.3 })
+      this.showCounts()
+    }
+    if (range.name !== "edgeCount") this.refreshSheetSoon()
+  }
+
+  changeChapters({ detail }) {
+    this.chapters = detail
+    this.reloadSoon()
+  }
+
+  reloadSoon() {
+    clearTimeout(this.reloadTimer)
+    this.reloadTimer = setTimeout(() => { if (this.d3) this.load() }, RELOAD_MS)
+  }
+
+  // Les liens de la fiche dépendent de la confiance et du nombre de voisins
+  refreshSheetSoon() {
+    clearTimeout(this.sheetTimer)
+    this.sheetTimer = setTimeout(() => { if (this.selected !== null) this.select(this.selected) }, RELOAD_MS)
+  }
+
+  // ---------- Réponse du chat mise en évidence ----------
+
+  isFocusLink(id) {
+    return this.hasFocusValue && this.focusValue.edges.some((edge) => edge.id === id)
+  }
+
+  clearFocus() {
+    this.element.removeAttribute("data-graph-focus-value")
+    this.focusTarget.remove()
+    window.history.replaceState(window.history.state, "", window.location.pathname)
+    this.load()
   }
 
   // ---------- Fiche de l'entité ----------
@@ -202,7 +323,7 @@ export default class extends Controller {
     this.expandWhenLoaded = expand
     this.highlight()
     const query = new URLSearchParams({ types: this.typesValue, min_confidence: this.minConfidenceValue,
-                                        limit: this.expandLimitValue })
+                                        limit: this.expandLimitValue, ...this.chapterParams })
     this.sheetTarget.src = `${this.entityUrlValue.replace("ENTITY_ID", id)}?${query}`
   }
 
@@ -324,7 +445,7 @@ export default class extends Controller {
 
   // Zoom autour d'un point (coordonnées écran, depuis le centre du graphe) : ce point reste immobile.
   zoomBy(factor, x = 0, y = 0) {
-    const k = clamp(this.view.k * factor, 0.3, 3)
+    const k = clamp(this.view.k * factor, MIN_ZOOM, 3)
     const ratio = k / this.view.k
     this.autoFit = false
     this.view = { k, x: x - (x - this.view.x) * ratio, y: y - (y - this.view.y) * ratio }
@@ -336,6 +457,11 @@ export default class extends Controller {
     this.frameAll()
   }
 
+  // Fenêtre redimensionnée ou filtres ouverts
+  resize() {
+    this.autoFit && this.nodes.size > 0 ? this.frameAll() : this.applyView()
+  }
+
   frameAll() {
     const nodes = [...this.nodes.values()]
     if (nodes.length === 0) return
@@ -343,7 +469,7 @@ export default class extends Controller {
     const ys = nodes.map((node) => node.y)
     const [left, right, top, bottom] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)]
     const k = clamp(Math.min(this.svgTarget.clientWidth / (right - left + 160),
-                             this.svgTarget.clientHeight / (bottom - top + 120)), 0.3, 1.6)
+                             this.svgTarget.clientHeight / (bottom - top + 120)), MIN_ZOOM, 1.6)
     this.view = { k, x: -((left + right) / 2) * k, y: -((top + bottom) / 2) * k }
     this.applyView()
   }
@@ -358,7 +484,7 @@ export default class extends Controller {
     const { x, y, k } = this.view
     this.worldTarget.setAttribute("transform", `translate(${this.svgTarget.clientWidth / 2 + x},${this.svgTarget.clientHeight / 2 + y}) scale(${k})`)
     // Les noms gardent une taille lisible quel que soit le zoom
-    this.svgTarget.style.setProperty("--graph-label", `${Math.min(18, 12 / k)}px`)
+    this.svgTarget.style.setProperty("--graph-label", `${Math.min(22, 12 / k)}px`)
     this.svgTarget.classList.toggle("is-zoomed", k > 1.4)
   }
 }

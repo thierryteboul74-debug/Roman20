@@ -1,0 +1,25 @@
+<%# Filtres du graphe. Valeurs par défaut et effets : graph_controller.js %>
+<details class="graph-filters">
+  <summary>Filtres</summary>
+  <div class="graph-filters__body">
+    <fieldset>
+      <legend>Entités affichées</legend>
+      <% GraphsHelper::ENTITY_TYPES.each do |type, label| %>
+        <label class="graph-filters__type">
+          <input type="checkbox" value="<%= type %>" data-graph-target="type" data-action="graph#filterTypes">
+          <i class="entity-dot entity-dot--<%= type %>"></i> <%= label %>
+          <span class="text-muted" data-graph-target="typeCount" data-type="<%= type %>"></span>
+        </label>
+      <% end %>
+    </fieldset>
+    <% [["nodeCount", "Nombre d'entités", 5, 150, 5], ["edgeCount", "Nombre de relations", 5, 400, 5],
+        ["minConfidence", "Confiance minimale", 0, 95, 5],
+        ["expandLimit", "Relations ajoutées par « Développer »", 1, 20, 1]].each do |name, label, min, max, step| %>
+      <label class="graph-filters__range">
+        <span><%= label %> : <output></output></span>
+        <input type="range" name="<%= name %>" min="<%= min %>" max="<%= max %>" step="<%= step %>"
+               data-graph-target="range" data-action="input->graph#filterRange">
+      </label>
+    <% end %>
+  </div>
+</details>
