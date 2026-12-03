@@ -5,14 +5,14 @@
     <i class="fa-solid fa-arrow-left"></i> Bibliothèque
   <% end %>
 
-<section class="book-hero">
+  <section class="book-hero">
     <% if @book.image.present? %>
       <%= image_tag @book.image, alt: "Couverture de #{@book.title}", class: "book-hero__cover" %>
     <% else %>
       <div class="book-hero__cover book-hero__cover--empty" aria-hidden="true"><i class="fa-solid fa-book"></i></div>
     <% end %>
 
-<div class="book-hero__content">
+    <div class="book-hero__content">
       <% if @book.genres.any? %>
         <div class="chips">
           <% @book.genres.each do |genre| %>
@@ -66,7 +66,7 @@
   <% end %>
 
 
-<div class="book-danger">
+  <div class="book-danger">
     <%# button_to crée un petit formulaire qui envoie DELETE /books/:id %>
     <%= button_to book_path(@book),
           method: :delete,

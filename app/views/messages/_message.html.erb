@@ -3,14 +3,14 @@
     <%= message.content %>
   </div>
 <% else %>
-  <div id="<%= dom_id(message) %>" class="message message--assistant">
+  <div id="<%= dom_id(message) %>" class="align-self-start bg-light rounded-3 px-3 py-2 message message--assistant message-content" style="max-width: 80%;">
     <% if message.content.blank? %>
       <span class="message__thinking">
         <span class="spinner-grow spinner-grow-sm" role="status"></span>
         L'assistant réfléchit...
       </span>
     <% else %>
-      <%= simple_format(message.content) %>
+      <%= format_message(message.content) %>
     <% end %>
   </div>
 <% end %>

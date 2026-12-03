@@ -1,13 +1,17 @@
+<%# busy = true pendant que l'assistant écrit : le champ et le bouton sont désactivés %>
+<% busy = local_assigns.fetch(:busy, false) %>
 <div id="message_form" class="chat-form">
   <%= simple_form_for [chat, message], html: { class: "chat-form__form" } do |f| %>
-    <%= f.input :content, label: false, placeholder: "Tout commence par une question…",
+    <%= f.input :content, label: false,
           wrapper_html: { class: "chat-form__field" },
+          placeholder: (busy ? "L'assistant écrit…" : (chat.alternative? ? "Une nouvelle histoire ? Décris ce que tu veux changer" : "Tout commence par une question…")),
           input_html: {
             rows: 2,
             autofocus: true,
+            disabled: busy,
             data: { controller: "submit-on-enter", action: "keydown->submit-on-enter#submit" }
           } %>
-     <%= f.button :submit, "Envoyer", class: "btn btn-primary chat-form__send",
+    <%= f.button :submit, (busy ? "…" : "Envoyer"), class: "btn btn-primary chat-form__send", disabled: busy,
           data: { turbo_submits_with: "Envoi..." } %>
   <% end %>
 </div>

@@ -1,22 +1,47 @@
-<div class="page page--narrow">
+<div class="container my-5" style="max-width: 760px;">
+  <h1 class="h4 mb-3"><%= @book.title %></h1>
   <%= link_to book_path(@book), class: "back-link" do %>
     <i class="fa-solid fa-arrow-left"></i> <%= @book.title %>
   <% end %>
 
-  <div class="page-head">
-    <h1 class="section-title">Mes conversations</h1>
-    <%= button_to "Nouvelle conversation", book_chats_path(@book), method: :post, class: "btn btn-primary btn-sm" %>
+  <%# Deux onglets : conversations classiques / histoires alternatives %>
+  <ul class="nav nav-tabs mb-3">
+    <li class="nav-item">
+      <%= link_to "Conversations", book_chats_path(@book),
+            class: "nav-link #{'active' if @mode == 'discussion'}" %>
+    </li>
+    <li class="nav-item">
+      <%= link_to "Histoires alternatives", book_chats_path(@book, mode: "alternative"),
+            class: "nav-link #{'active' if @mode == 'alternative'}" %>
+    </li>
+  </ul>
+
+  <div class="d-flex justify-content-end mb-3">
+    <% if @mode == "alternative" %>
+      <%= link_to "Changer l'histoire", new_book_chat_path(@book), class: "btn btn-primary btn-sm" %>
+    <% else %>
+      <%= button_to "Nouvelle conversation", book_chats_path(@book), method: :post, class: "btn btn-primary btn-sm" %>
+    <% end %>
   </div>
 
   <% if @chats.empty? %>
-    <p class="empty-state">Aucune conversation pour ce livre.</p>
+    <p class="text-muted">
+      <%= @mode == "alternative" ? "Aucune histoire alternative pour ce livre." : "Aucune conversation pour ce livre." %>
+    </p>
   <% else %>
     <ul class="conversation-list">
       <% @chats.each do |chat| %>
          <li>
           <%= link_to book_chat_path(@book, chat), class: "conversation-list__item" do %>
             <span><%= chat.title %></span>
-            <span class="conversation-list__count"><%= pluralize(chat.messages.count, "message") %></span>
+            <% if chat.alternative? %><small class="text-muted">· <%= chat.alteration_label %></small><% end %>
+            <div>
+              <span class="conversation-list__count"><%= pluralize(chat.messages.count, "message") %></span>
+              <%= button_to "Supprimer", chat_path(chat), method: :delete,
+                  class: "btn btn-outline-danger btn-sm rounded-pill py-0 px-2",
+                  style: "font-size: 0.75rem;",
+                  form: { data: { turbo_confirm: "Supprimer cette conversation ?" } } %>
+            </div>
           <% end %>
         </li>
       <% end %>
