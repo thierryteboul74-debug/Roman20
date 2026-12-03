@@ -1,0 +1,49 @@
+<%# Graphe d'un livre : GET /books/:book_id/graph. Dessin et navigation : graph_controller.js %>
+<% content_for :title, "#{@book.title} : graphe" %>
+<div class="page page--wide">
+  <%= link_to book_path(@book), class: "back-link" do %>
+    <i class="fa-solid fa-arrow-left"></i> <%= @book.title %>
+  <% end %>
+
+  <div class="graph" data-controller="graph"
+       data-graph-data-url-value="<%= api_v1_work_graph_path(@book) %>"
+       data-graph-entity-url-value="<%= book_entity_path(@book, "ENTITY_ID") %>">
+    <aside class="graph__sheet">
+      <%= turbo_frame_tag "entity_sheet", data: { graph_target: "sheet",
+                                                  action: "turbo:frame-missing->graph#leave" } %>
+      <div class="graph__hint" data-graph-target="hint">
+        <h1 class="section-title">Explorer le graphe</h1>
+        <p>Les personnages et les lieux les plus présents du roman, et les liens les plus sûrs entre eux.</p>
+        <ul>
+          <li><strong>Clic</strong> sur une entité : ouvrir sa fiche</li>
+          <li><strong>Double-clic</strong> : ajouter ses voisins au graphe</li>
+          <li><strong>Glisser une entité</strong> : la fixer à un endroit</li>
+          <li><strong>Glisser le fond</strong>, <strong>molette</strong> : se déplacer, zoomer</li>
+        </ul>
+      </div>
+    </aside>
+
+    <section class="graph__pane" aria-label="Graphe">
+      <header class="graph__bar">
+        <span class="graph__status" data-graph-target="status" role="status">Chargement…</span>
+        <div class="graph__tools">
+          <button type="button" data-action="graph#zoomOut" aria-label="Zoom arrière">−</button>
+          <button type="button" data-action="graph#zoomIn" aria-label="Zoom avant">+</button>
+          <button type="button" data-action="graph#fit">Recentrer</button>
+          <button type="button" data-action="graph#reset">Réinitialiser</button>
+        </div>
+      </header>
+      <svg class="graph__svg" data-graph-target="svg"
+           data-action="wheel->graph#wheel:!passive pointerdown->graph#grab pointermove->graph#drag pointerup->graph#release pointercancel->graph#release keydown->graph#key">
+        <g data-graph-target="world"><g data-graph-target="edges"></g><g data-graph-target="nodes"></g></g>
+      </svg>
+      <footer class="graph__legend">
+        <% GraphsHelper::ENTITY_TYPES.slice("character", "location").each do |type, label| %>
+          <span><i class="entity-dot entity-dot--<%= type %>"></i> <%= label %></span>
+        <% end %>
+        <span class="text-muted">Taille : nombre de mentions</span>
+      </footer>
+    </section>
+  </div>
+</div>
+<%= render "shared/source_drawer" %>

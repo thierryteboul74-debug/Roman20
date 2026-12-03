@@ -7,3 +7,8 @@ pin "@hotwired/stimulus-loading", to: "stimulus-loading.js"
 pin_all_from "app/javascript/controllers", under: "controllers"
 pin "bootstrap", to: "bootstrap.min.js", preload: true
 pin "@popperjs/core", to: "popper.js", preload: true
+# Graphe des personnages : chargé seulement par graph_controller.js (preload: false)
+pin "d3-force", preload: false # @3.0.0
+pin "d3-dispatch", preload: false # @3.0.2
+pin "d3-quadtree", preload: false # @3.0.2
+pin "d3-timer", preload: false # @3.0.2

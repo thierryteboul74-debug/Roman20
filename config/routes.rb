@@ -50,6 +50,10 @@ Rails.application.routes.draw do
     resources :summaries, only: [:show]  # résumé détaillé (tiroir des sources)
     resources :facts, only: [:show]      # fait du graphe et ses citations (tiroir des sources)
 
+    # Roman 2.0 : graphe des personnages et des lieux (données JSON : api/v1/works/:id/graph)
+    resource :graph, only: [:show]
+    resources :entities, only: [:show]   # fiche d'une entité (turbo-frame à côté du graphe)
+
     # Roman 2.0 : chat RAG (réponses avec sources), séparé des conversations classiques (chats)
     resources :rag_chats, only: [:index, :show, :create] do
       member do

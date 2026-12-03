@@ -1,0 +1,205 @@
+// Graphe d'un livre : fiche à gauche, graphe à droite (app/views/graphs, app/views/entities, graph_controller.js)
+$entity-colors: (
+  "character": $prune,
+  "location": #EADCC6,
+  "organization": #A0562B,
+  "object": #C9A27A,
+  "other": #B8AAA2
+);
+.graph {
+  display: grid;
+  grid-template-columns: minmax(280px, 380px) minmax(0, 1fr);
+  gap: 1rem;
+  height: calc(100vh - 210px);
+  min-height: 520px;
+  &__sheet {
+    @include surface-card;
+    padding: 1.25rem;
+    overflow-y: auto;
+  }
+  &__hint {
+    font-size: 0.9375rem;
+    p {
+      margin: 0.75rem 0;
+    }
+    ul {
+      padding-left: 1.1rem;
+    }
+  }
+  &__pane {
+    @include surface-card;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    overflow: hidden;
+  }
+  &__bar,
+  &__legend {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem 1rem;
+    padding: 0.6rem 1rem;
+    font-size: 0.875rem;
+  }
+  &__bar {
+    justify-content: space-between;
+    border-bottom: 1px solid $line;
+  }
+  &__legend {
+    border-top: 1px solid $line;
+  }
+  &__tools {
+    display: flex;
+    gap: 0.4rem;
+    button {
+      @include focus-ring;
+      min-width: 36px;
+      min-height: 36px;
+      padding: 0 0.8rem;
+      border: 1px solid $line;
+      border-radius: 18px;
+      background: $surface;
+      color: $ink;
+      &:hover {
+        background: $sand;
+      }
+    }
+  }
+  &__svg {
+    flex: 1;
+    width: 100%;
+    min-height: 0;
+    cursor: grab;
+    touch-action: none;
+    user-select: none;
+    &:active {
+      cursor: grabbing;
+    }
+    text {
+      fill: $ink;
+      font-size: var(--graph-label, 12px);
+      paint-order: stroke;
+      stroke: $surface;
+      stroke-width: 3px;
+      pointer-events: none;
+    }
+  }
+  @media (max-width: 991.98px) {
+    grid-template-columns: minmax(0, 1fr);
+    height: auto;
+    &__pane {
+      order: -1;
+      height: 70vh;
+    }
+  }
+}
+.graph-node {
+  cursor: pointer;
+  outline: none;
+  circle {
+    stroke: #C9B49B;
+    stroke-width: 1.5px;
+    vector-effect: non-scaling-stroke;
+  }
+  text {
+    font-weight: 600;
+  }
+  &:hover circle,
+  &:focus-visible circle,
+  &.is-selected circle {
+    stroke: #A0562B;
+    stroke-width: 4px;
+  }
+  @each $type, $color in $entity-colors {
+    &--#{$type} circle {
+      fill: $color;
+    }
+  }
+}
+// Beaucoup d'entités : noms des plus grandes seulement, sauf survol, sélection ou zoom
+.graph__svg.is-dense:not(.is-zoomed) .graph-node:not(.is-large):not(.is-selected):not(:hover):not(:focus-visible) text {
+  display: none;
+}
+.graph-edge {
+  line {
+    stroke: #8C7B76;
+    stroke-opacity: 0.6;
+    vector-effect: non-scaling-stroke;
+  }
+  text {
+    display: none;
+  }
+  &.is-near line {
+    stroke: $prune;
+    stroke-opacity: 0.95;
+  }
+  &.is-dim line {
+    stroke-opacity: 0.15;
+  }
+  &:hover line {
+    stroke: $ink;
+    stroke-opacity: 0.9;
+  }
+  &:hover text {
+    display: block;
+  }
+  line.graph-edge__hit {
+    stroke: transparent;
+    stroke-width: 12px;
+  }
+}
+.entity-dot {
+  display: inline-block;
+  width: 0.75rem;
+  height: 0.75rem;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1px rgba($ink, 0.2);
+  @each $type, $color in $entity-colors {
+    &--#{$type} {
+      background: $color;
+    }
+  }
+}
+.entity-sheet {
+  font-size: 0.9375rem;
+  &__head {
+    display: flex;
+    justify-content: space-between;
+    gap: 1rem;
+  }
+  &__actions {
+    display: flex;
+    gap: 0.5rem;
+    margin-bottom: 1rem;
+  }
+  h3 {
+    margin: 1.25rem 0 0.5rem;
+    font-size: 1rem;
+    font-weight: 700;
+  }
+  &__links {
+    display: grid;
+    gap: 0.6rem;
+    padding: 0;
+    list-style: none;
+    a {
+      display: block;
+      color: $muted;
+      font-size: 0.875rem;
+    }
+  }
+}
+// Une barre par chapitre, hauteur = nombre de mentions
+.presence {
+  display: flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 32px;
+  margin-bottom: 0.4rem;
+  span {
+    flex: 1;
+    border-radius: 2px 2px 0 0;
+    background: $prune;
+  }
+}
