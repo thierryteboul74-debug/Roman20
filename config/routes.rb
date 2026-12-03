@@ -48,6 +48,22 @@ Rails.application.routes.draw do
     resources :chapters, only: [:index]  # synopsis, résumés des chapitres et de leurs épisodes
     resources :passages, only: [:show]   # texte intégral d'un passage (tiroir des sources)
     resources :summaries, only: [:show]  # résumé détaillé (tiroir des sources)
+    resources :facts, only: [:show]      # fait du graphe et ses citations (tiroir des sources)
+
+    # Roman 2.0 : chat RAG (réponses avec sources), séparé des conversations classiques (chats)
+    resources :rag_chats, only: [:index, :show, :create] do
+      member do
+        post :ask      # question de suivi dans la même conversation
+        get :pending   # attente de la réponse (turbo-frame rafraîchi)
+      end
+    end
+    resources :rag_answers, only: [] do # :id = message de l'assistant
+      member do
+        get :timeline    # chronologie [T] (tiroir des sources)
+        get :itinerary   # itinéraire [I] (tiroir des sources)
+        patch :feedback  # avis 👍 / 👎
+      end
+    end
 
     resources :chats, only: [:index, :show, :new, :create] do
       # index   GET    /books/:book_id/chats

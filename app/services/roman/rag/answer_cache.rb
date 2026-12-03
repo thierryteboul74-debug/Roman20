@@ -6,7 +6,7 @@
 #       citant les mêmes entités du graphe                                           embedding déjà payé
 #   N3  contrôle d'équivalence par le modèle (« Fix soupçonne Fogg » ≠ « Fogg soupçonne Fix ») ≈ 0,0001 $
 #
-# Seules les questions AUTONOMES sont partagées : conversation en mode `discussion`, sans altération,
+# Seules les questions AUTONOMES sont partagées : conversation en mode `discussion` ou `rag`, sans altération,
 # première question de la conversation (les questions de suivi dépendent de l'échange : hors cache).
 module Roman
   module Rag
@@ -42,7 +42,7 @@ module Roman
 
       # Question autonome : peut être servie depuis le cache et partagée avec d'autres lecteurs.
       def shareable?
-        @chat.mode == "discussion" && @chat.alteration_type.blank? &&
+        !@chat.alternative? && @chat.alteration_type.blank? &&
           !@chat.messages.where.not(content: [nil, ""]).exists?
       end
 

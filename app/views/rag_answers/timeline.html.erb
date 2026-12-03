@@ -1,0 +1,10 @@
+<div class="page page--narrow">
+  <%= turbo_frame_tag "source_drawer" do %>
+    <h2 class="source-title"><span class="citation citation--T">T</span> Chronologie de la relation</h2>
+    <ol class="summary-body__list">
+      <% @items.each do |item| %>
+        <li><strong>ch. <%= item["chapter"] %></strong> : <%= item["label"] %> <em>« <%= item["text"] %> »</em></li>
+      <% end %>
+    </ol>
+  <% end %>
+</div>

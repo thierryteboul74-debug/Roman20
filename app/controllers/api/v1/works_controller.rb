@@ -24,10 +24,7 @@ module Api
       # GET /api/v1/works/:id/suggestions : questions de la campagne d'évaluation, par famille.
       # Les questions de la campagne ne valent que pour SON livre (clé `book` du fichier) : aucune pour les autres.
       def suggestions
-        campaign = YAML.load_file(Rails.root.join("evaluation/questions_tour_du_monde_v1.yml"))
-        return render json: { families: {}, questions: [] } unless same_title?(campaign["book"], @book.title)
-
-        render json: { families: campaign["families"], questions: campaign["questions"] }
+        render json: Roman::EvaluationCampaign.for(@book) || { families: {}, questions: [] }
       end
 
       # GET /api/v1/works/:id/chapters : chapitres avec résumé structuré et résumés d'épisodes (macro).
@@ -66,7 +63,7 @@ module Api
         started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
         answerer = Roman::Rag::Answerer.new(chat)
         answer = answerer.call(question, fresh: ActiveModel::Type::Boolean.new.cast(params[:fresh]) == true)
-        record_question(question, chat, answer, answerer)
+        Roman::Rag::QuestionJournal.record(question, answer, answerer)
         render json: answer_json(question, chat, answer, answerer, started, spent_before)
       end
 
@@ -112,11 +109,6 @@ module Api
 
       def pages(chunk) = [chunk.page_start, chunk.page_end].compact.uniq.join("–")
 
-      def same_title?(left, right)
-        normalize = ->(title) { I18n.transliterate(title.to_s).downcase.gsub(/[^a-z0-9]+/, " ").strip }
-        normalize.call(left) == normalize.call(right)
-      end
-
       def work_json(book)
         graph = book.active_graph_version
         corpus = graph&.corpus_version
@@ -147,21 +139,6 @@ module Api
                           reuse_count: record.reuse_count + 1, saved_usd: record.cost_usd.to_f.round(6),
                           computed_at: record.created_at },
           answer_record_id: record&.id }.merge(answerer.last_payload.symbolize_keys)
-      end
-
-      # Journal d'exploration : la question et les entités / relations mobilisées par la réponse.
-      def record_question(question, chat, answer, answerer)
-        payload = answerer.last_payload || {}
-        facts = Array(payload["facts"])
-        entity_ids = (Array(payload["entities"]).pluck("entity_id") + facts.pluck("subject_id") +
-                      facts.pluck("object_id")).compact.uniq
-        ExplorationEvent.create!(user: current_user, book: @book, graph_version: @book.active_graph_version, chat: chat,
-                                 message: answer, kind: "question_asked",
-                                 payload: { question: question,
-                                            entity_ids: entity_ids, relation_ids: facts.pluck("relation_id").compact,
-                                            cached: answerer.last_hit.present? })
-      rescue StandardError => e
-        Rails.logger.warn("[exploration] question non journalisée : #{e.class} #{e.message}")
       end
     end
   end

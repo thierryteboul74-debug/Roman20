@@ -52,6 +52,7 @@
         <%= link_to "Mes conversations", book_chats_path(@book), class: "btn btn-outline-primary" %>
         <%# Roman 2.0 : seulement si le livre a été traité par le pipeline %>
         <% if @book.active_graph_version %>
+          <%= link_to "Interroger le livre", book_rag_chats_path(@book), class: "btn btn-outline-primary" %>
           <%= link_to "Chapitres et résumés", book_chapters_path(@book), class: "btn btn-outline-primary" %>
         <% end %>
       </div>
