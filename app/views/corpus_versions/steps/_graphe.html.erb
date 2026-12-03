@@ -1,0 +1,54 @@
+<h2>7. Knowledge Graph</h2>
+<% if @graph.nil? %>
+  <p class="text-muted">Aucun graphe pour cette version de corpus.</p>
+<% else %>
+  <div class="rds-pills mb-3">
+    <% @report.graphs.each do |g| %>
+      <%= link_to book_corpus_version_path(@book, @corpus, step: "graphe", graph_id: g.id),
+                  class: "rds-pill #{'on' if g.id == @graph.id}" do %>
+        Graphe #<%= g.id %> · <%= g.status %> / <%= g.activation_state %>
+      <% end %>
+    <% end %>
+  </div>
+  <% extractions = @report.extraction_counts(@graph) %>
+  <div class="row g-3 mb-3">
+    <div class="col-md-3"><div class="rds-stat"><div class="rds-stat-value"><%= @report.number(@graph.entities.count) %></div><div class="small text-muted">entités</div></div></div>
+    <div class="col-md-3"><div class="rds-stat"><div class="rds-stat-value"><%= @report.number(@graph.relations.count) %></div><div class="small text-muted">relations</div></div></div>
+    <div class="col-md-6"><div class="rds-stat">
+      <div class="small mb-1"><strong>Extractions</strong> (1 appel <%= @graph.extraction_model %> par micro-chunk) :</div>
+      <% extractions.each do |status, n| %><span class="me-2"><%= roman_raw_badge(status) %> <%= n %></span><% end %>
+      <div class="small text-muted mt-1">Prompt <%= @graph.prompt_version %> · consolidation <%= @graph.consolidation_model %> (sans IA)</div>
+    </div></div>
+  </div>
+  <div class="row g-3 mb-3">
+    <div class="col-md-4">
+      <h3 class="h6">Types d'entités</h3>
+      <table class="table table-sm small"><% @entity_types.sort_by { |_, n| -n }.each do |type, n| %><tr><td><%= roman_entity_type(type) %></td><td class="text-end"><%= n %></td></tr><% end %></table>
+      <h3 class="h6">Confiance des relations</h3>
+      <table class="table table-sm small">
+        <% @confidence.each do |bucket, n| %>
+          <tr><td><%= bucket.to_i > 5 ? "100" : "#{(bucket.to_i - 1) * 20}–#{bucket.to_i * 20}" %></td><td class="text-end"><%= n %></td></tr>
+        <% end %>
+      </table>
+    </div>
+    <div class="col-md-4">
+      <h3 class="h6">Entités les plus citées</h3>
+      <table class="table table-sm small"><% @top_entities.each do |name, type, n| %><tr><td><%= name %></td><td class="text-muted"><%= roman_entity_type(type).delete_suffix("s") %></td><td class="text-end"><%= n %></td></tr><% end %></table>
+    </div>
+    <div class="col-md-4">
+      <h3 class="h6">Prédicats</h3>
+      <table class="table table-sm small"><% @predicates.first(15).each do |label, n| %><tr><td><%= label %></td><td class="text-end"><%= n %></td></tr><% end %></table>
+    </div>
+  </div>
+  <h3 class="h6">Relations les plus sûres, avec leur preuve littérale</h3>
+  <% @sample_relations.each do |relation| %>
+    <div class="border rounded p-2 mb-2 small">
+      <span class="rds-status rds-status--done"><%= relation.confidence_score.to_f.round %></span>
+      <strong><%= relation.subject_entity.name %></strong> — <%= relation.predicate.label %> → <strong><%= relation.object_entity.name %></strong>
+      <% if (evidence = relation.relation_evidences.min_by(&:id)) %>
+        <div class="rds-quote mt-1">« <%= evidence.quote.truncate(300) %> »</div>
+      <% end %>
+    </div>
+  <% end %>
+  <p class="mt-3"><%= link_to "Explorer ce graphe dans la Sandpit →", "/sandpit", class: "btn btn-sm btn-outline-primary" %> <span class="small text-muted">graphe actif uniquement</span></p>
+<% end %>

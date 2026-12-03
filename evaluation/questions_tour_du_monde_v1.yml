@@ -1,0 +1,28 @@
+# Campagne d'évaluation Roman 2.0 — « Le Tour du monde en quatre-vingts jours » (v1, 2026-12-02).
+# Chaque question teste UNE capacité précise. Exécution : bin/rails roman:eval BOOK_ID=1 [IDS=F1,G1]
+# Chaque question est posée dans une conversation NEUVE (aucune influence des réponses précédentes).
+# Grille de notation humaine (0-2 par critère) : exactitude, ancrage dans les sources, complétude,
+# distinction fait / interprétation.
+book: "Le Tour du monde en quatre-vingts jours"
+families:
+  A: "Compréhension factuelle et précision narrative"
+  B: "Géographie, chronologie et transversalité"
+  C: "Compréhension des personnages et des relations"
+  D: "Interprétation et analyse littéraire"
+  E: "Distinguer les faits des interprétations"
+questions:
+  - { id: F1, family: A, question: "Pourquoi l'inspecteur Fix soupçonne-t-il Phileas Fogg ?", tests: "Compréhension d'une motivation et exactitude causale" }
+  - { id: F2, family: A, question: "Comment Passepartout permet-il à Fogg de poursuivre son voyage en Inde ?", tests: "Relations entre personnages et événements" }
+  - { id: F3, family: A, question: "Pourquoi Fogg et ses compagnons doivent-ils utiliser un éléphant en Inde ?", tests: "Enchaînement des événements et compréhension contextuelle" }
+  - { id: F4, family: A, question: "Comment Fogg apprend-il qu'il a gagné son pari ?", tests: "Chronologie, dénouement et précision factuelle" }
+  - { id: G1, family: B, question: "Raconte-moi le voyage de Phileas Fogg dans l'ordre chronologique, de Londres à Londres.", tests: "Reconstruction complète de l'itinéraire", check: "Ne pas confondre escales maritimes, villes traversées et lieux où se déroulent réellement des événements" }
+  - { id: G2, family: B, question: "Quelles sont les principales étapes du voyage en Inde, et dans quel ordre se déroulent-elles ?", tests: "Granularité géographique et chronologie" }
+  - { id: G3, family: B, question: "Quels moyens de transport Fogg utilise-t-il successivement pendant son tour du monde ?", tests: "Extraction transversale et classement chronologique" }
+  - { id: P1, family: C, question: "Comment la relation entre Fogg et Passepartout évolue-t-elle au cours du voyage ?", tests: "Évolution d'une relation" }
+  - { id: P2, family: C, question: "En quoi Aouda influence-t-elle le comportement et les décisions de Fogg ?", tests: "Analyse psychologique et causalité" }
+  - { id: P3, family: C, question: "Fix est-il simplement un obstacle au voyage de Fogg ? Explique.", tests: "Nuance, interprétation et distinction entre intention et conséquence" }
+  - { id: L1, family: D, question: "Phileas Fogg est-il réellement un homme froid et insensible ?", tests: "Interprétation fondée sur plusieurs événements" }
+  - { id: L2, family: D, question: "Le progrès technique est-il présenté comme une solution à tous les problèmes dans ce roman ?", tests: "Analyse thématique et capacité à nuancer" }
+  - { id: L3, family: D, question: "Le dénouement du roman change-t-il notre perception du voyage de Fogg ?", tests: "Synthèse globale et compréhension du dénouement" }
+  - { id: E1, family: E, question: "Le roman nous donne-t-il suffisamment d'éléments pour affirmer que Phileas Fogg est amoureux d'Aouda dès leur première rencontre ?", tests: "Ne pas transformer une interprétation possible en fait établi" }
+  - { id: E2, family: E, question: "Pourquoi peut-on considérer que Phileas Fogg a changé au cours du voyage, alors qu'il semble rester aussi calme et méthodique ?", tests: "Rapprocher des événements éloignés et construire une interprétation cohérente" }

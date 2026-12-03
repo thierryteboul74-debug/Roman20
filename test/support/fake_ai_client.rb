@@ -1,0 +1,126 @@
+# Faux client IA déterministe et GRATUIT pour les tests (aucun appel réseau).
+#  - embed : sac de mots haché en 1536 dimensions (des textes proches ont des vecteurs proches) ;
+#  - complete_json : extraction KG à partir d'un petit dictionnaire de noms, scores de rerank, résumés,
+#    ou contrôle d'équivalence de questions (cache des réponses).
+# Il compte les appels et peut simuler des erreurs (fail_on) pour tester la reprise.
+class FakeAiClient
+  Result = Roman::Ai::RubyLlmClient::Result
+  NAMES = { "Phileas Fogg" => "character", "Passepartout" => "character", "Fix" => "character",
+            "Londres" => "location", "Suez" => "location", "Reform-Club" => "organization" }.freeze
+  ALIASES = { "Phileas Fogg" => ["Fogg", "Mr. Fogg"] }.freeze
+
+  attr_reader :calls
+
+  def initialize(fail_on: ->(_prompt) { false })
+    @calls = Hash.new(0)
+    @fail_on = fail_on
+    @mutex = Mutex.new
+  end
+
+  def embed(texts, model:, dimensions:)
+    count(:embed)
+    { vectors: texts.map { |t| vector(t, dimensions) }, input_tokens: texts.sum { |t| t.length / 4 } }
+  end
+
+  def complete_json(model:, system:, prompt:, schema:, max_tokens:)
+    raise Faraday::TimeoutError, "simulated timeout" if @fail_on.call(prompt)
+
+    kind = if schema.dig(:properties, :equivalent) then :equivalence
+           elsif schema.dig(:properties, :scores) then :rerank
+           elsif schema.dig(:properties, :events) then :chapter_summary
+           elsif schema.dig(:properties, :itinerary) then :book_summary
+           else :extraction
+           end
+    payload = send(kind, prompt)
+    count(kind)
+    Result.new(parsed: payload, text: payload.to_json, input_tokens: (system.length + prompt.length) / 4,
+               output_tokens: payload.to_json.length / 4, cache_read_tokens: 0, finish_reason: "stop")
+  end
+
+  def self.vector(text, dimensions = 1536)
+    v = Array.new(dimensions, 0.0)
+    Roman::TextNormalizer.normalize(text).split.each { |w| v[Zlib.crc32(w) % dimensions] += 1.0 }
+    v[0] += 0.01 # jamais de vecteur nul
+    norm = Math.sqrt(v.sum { |x| x * x })
+    v.map { |x| x / norm }
+  end
+
+  private
+
+  def vector(text, dimensions) = self.class.vector(text, dimensions)
+
+  def count(kind) = @mutex.synchronize { @calls[kind] += 1 }
+
+  def extraction(prompt)
+    passage = prompt[/"""\n(.*)\n"""/m, 1].to_s
+    present = NAMES.keys.select { |name| passage.include?(name) || ALIASES.fetch(name, []).any? { |a| passage.include?(a) } }
+    entities = present.map do |name|
+      { "name" => name, "type" => NAMES[name], "aliases" => ALIASES.fetch(name, []),
+        "mentions" => [name, *ALIASES.fetch(name, [])].select { |m| passage.include?(m) }, "description" => "#{name} apparaît." }
+    end
+    { "entities" => entities, "relations" => relations(passage, present) }
+  end
+
+  def relations(passage, present)
+    sentence = ->(a, b) { passage.split(/(?<=[.!?])\s+/).find { |s| s.include?(a) && s.include?(b) } }
+    pairs = [["Passepartout", "accompagne", "Phileas Fogg"], ["Phileas Fogg", "se_rend_a", "Suez"],
+             ["Phileas Fogg", "se_rend_a", "Londres"], ["Fix", "poursuit", "Phileas Fogg"], ["Phileas Fogg", "inconnu", "Fix"]]
+    pairs.filter_map do |subject, predicate, object|
+      next unless present.include?(subject) && present.include?(object)
+
+      quote = sentence.call(subject == "Phileas Fogg" ? "Fogg" : subject, object == "Phileas Fogg" ? "Fogg" : object)
+      next unless quote
+
+      { "subject" => subject, "predicate" => predicate, "object" => object, "quote" => quote,
+        "assertion_type" => "explicit", "quality_score" => 80, "confidence" => 70 }
+    end
+  end
+
+  def present(text, type)
+    NAMES.select { |name, t| t == type && text.include?(name) }.keys.sort_by { |name| text.index(name) }
+  end
+
+  def chapter_summary(prompt)
+    text = prompt[/"""\n(.*)\n"""/m, 1].to_s
+    places = present(text, "location")
+    { "summary" => "Résumé : #{text.squish.truncate(160)}",
+      "events" => places.map { |p| { "description" => "Étape à #{p}", "place" => p, "characters" => present(text, "character"), "transport" => "" } },
+      "places_in_order" => places, "transports" => [], "time_markers" => [], "characters" => present(text, "character") }
+  end
+
+  def book_summary(prompt)
+    places = prompt.scan(/Lieux : (.*)$/).flatten.flat_map { |l| l.split(" → ") }.uniq
+    { "synopsis" => "Synopsis : Phileas Fogg et Passepartout voyagent de Londres à Suez.",
+      "itinerary" => places.map { |p| { "place" => p, "chapters" => [1], "transport_to_next" => "" } },
+      "characters" => [{ "name" => "Phileas Fogg", "role" => "héros", "evolution" => "s'ouvre aux autres" }],
+      "themes" => ["Le voyage"], "ending" => "Fogg revient à Londres." }
+  end
+
+  # Contrôle d'équivalence du cache : équivalentes si elles citent les mêmes noms propres dans le même
+  # ordre (premier mot de la question ignoré) ; « Fix soupçonne Fogg » ≠ « Fogg soupçonne Fix ».
+  def equivalence(prompt)
+    names = lambda do |question|
+      question.to_s.split(/\s+/).drop(1).join(" ").scan(/\b[[:upper:]][[:alpha:]-]+/)
+    end
+    a = names.call(prompt[/Question A : (.*)$/, 1])
+    b = names.call(prompt[/Question B : (.*)$/, 1])
+    { "equivalent" => a == b, "reason" => a == b ? "mêmes noms, même ordre" : "noms ou rôles différents" }
+  end
+
+  def rerank(prompt)
+    question = prompt[/Question : (.*)$/, 1].to_s
+    words = Roman::TextNormalizer.normalize(question).split.select { |w| w.length > 3 }
+    scores = prompt.scan(/^\[(\d+)\] (.*)$/).map do |id, text|
+      { "id" => id.to_i, "score" => words.any? { |w| Roman::TextNormalizer.normalize(text).include?(w) } ? 0.9 : 0.1 }
+    end
+    { "scores" => scores }
+  end
+end
+
+# Réponse du chatbot sans appel réseau : enregistre question et réponse comme le ferait RubyLLM.
+FAKE_CHAT_RESPONDER = lambda do |chat, instructions, question|
+  chat.messages.create!(role: "user", content: question)
+  first_source = instructions[/\[S1\][^\n]*\n(.{0,80})/m, 1]
+  answer = chat.messages.create!(role: "assistant", content: "D'après [S1] : #{first_source}…")
+  [answer, { input: (instructions.length + question.length) / 4, output: 40 }]
+end

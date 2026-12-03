@@ -2,6 +2,16 @@
 # 0. CLEANING DATABASE
 # ==========================================
 
+# Roman 2.0 : vocabulaire du Knowledge Graph (idempotent, jamais supprimé)
+load Rails.root.join("db/seeds/predicates.rb")
+
+# Roman 2.0 : les corpus et graphes sont immuables (triggers PostgreSQL). Un livre qui a un corpus
+# ne peut pas être supprimé : le nettoyage ci-dessous échouerait. On s'arrête avec un message clair.
+if CorpusVersion.exists?
+  abort "Seeds interrompus : au moins un livre a un corpus Roman 2.0 (données immuables). " \
+        "Pour repartir de zéro : bin/rails db:reset (le PDF devra être retraité, appels IA payants)."
+end
+
 puts "Cleaning database..."
 
 UsersBook.destroy_all

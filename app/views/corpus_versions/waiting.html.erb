@@ -1,0 +1,31 @@
+<% content_for :title, "#{@book.title} : préparation du traitement" %>
+<% roman_design_assets %>
+<% unless @timed_out %>
+  <% content_for :head do %><meta http-equiv="refresh" content="3"><% end %>
+<% end %>
+<div class="rds">
+  <div class="rds-frame narrow">
+    <%= link_to "← #{@book.title}", book_corpus_versions_path(@book), class: "rds-back" %>
+    <div class="rds-head">
+      <div>
+        <h1 class="rds-title">Préparation du PDF</h1>
+        <p class="rds-lead">Le traitement démarre : extraction du texte, nettoyage et découpage (gratuit, quelques secondes).
+          Le suivi détaillé s'ouvre tout seul dès que la version du corpus est créée.</p>
+      </div>
+    </div>
+    <% if @timed_out %>
+      <div class="rds-callout">Aucune version de corpus n'a été créée depuis <%= roman_duration((Time.current - @since).to_i) %>.
+        Le traitement n'a probablement pas démarré (serveur redémarré, PDF illisible) : consulte le journal du serveur,
+        puis relance depuis « Importer un PDF ». Rien n'a été facturé tant qu'aucune version n'existe.</div>
+    <% else %>
+      <div class="rds-phases">
+        <div class="rds-phase rds-phase--current"><div class="rds-phase-label">Extraction du texte et découpage</div>
+          <div class="progress mt-1" style="height: 6px"><div class="progress-bar progress-bar-striped progress-bar-animated" style="width: 35%"></div></div></div>
+        <% ["Embeddings", "Résumés des chapitres, des épisodes et synopsis", "Extraction du Knowledge Graph", "Consolidation et activation du graphe"].each do |label| %>
+          <div class="rds-phase rds-phase--pending"><div class="rds-phase-label"><%= label %></div></div>
+        <% end %>
+      </div>
+      <p class="small text-muted mt-3">Lancé <%= roman_ago(@since) %> · vérification toutes les 3 s.</p>
+    <% end %>
+  </div>
+</div>

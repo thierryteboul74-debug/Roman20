@@ -1,0 +1,25 @@
+<h2>Vue d'ensemble du traitement</h2>
+<p class="text-muted small">Chaque étape alimente la suivante. Les étapes 1 à 5 sont figées au scellement du corpus ; les résumés et le
+  graphe sont produits ensuite (plusieurs graphes peuvent exister, un seul est actif).</p>
+<div class="row row-cols-1 row-cols-md-2 g-3">
+  <% descriptions = {
+       "pdf" => "Le fichier déposé, identifié par son empreinte SHA-256 (un même PDF n'est traité qu'une fois).",
+       "nettoyage" => "Texte extrait page par page, puis nettoyé : en-têtes, numéros de page, césures, espaces.",
+       "structure" => "Découpage en sections (chapitres) ; la section avant le chapitre I est le préambule.",
+       "chunks" => "Trois niveaux emboîtés : macro (≈ 5 500 car.), méso (≈ 2 200), micro (≈ 950).",
+       "embeddings" => "Un vecteur par micro-chunk : la recherche par le sens (RAG).",
+       "resumes" => "Résumé de chaque chapitre, de chaque épisode (chunk macro) et synopsis du livre.",
+       "graphe" => "Entités et relations extraites de chaque micro-chunk, avec citations vérifiées, puis fusionnées.",
+       "tracabilite" => "Runs, appels IA (rejoués depuis le cache ou payés), tokens et coûts." } %>
+  <% @report.steps.each do |step| %>
+    <div class="col">
+      <%= link_to book_corpus_version_path(@book, @corpus, step: step.key), class: "rds-card-link" do %>
+        <div class="card h-100"><div class="card-body">
+          <div class="d-flex justify-content-between"><h3 class="h6 mt-0"><%= step.label %></h3><%= roman_status_badge(step.status) %></div>
+          <p class="mb-1"><%= step.summary %></p>
+          <p class="small text-muted mb-0"><%= descriptions[step.key] %></p>
+        </div></div>
+      <% end %>
+    </div>
+  <% end %>
+</div>

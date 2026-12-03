@@ -1,0 +1,6 @@
+<%# Panneau de suivi en direct : turbo-frame rechargé toutes les 5 s par le contrôleur Stimulus frame-refresh. %>
+<turbo-frame id="corpus_progress" data-controller="frame-refresh"
+             data-frame-refresh-url-value="<%= progress_book_corpus_version_path(progress.corpus.book_id, progress.corpus) %>"
+             data-frame-refresh-interval-value="5000">
+  <%= render "corpus_versions/progress", progress: progress %>
+</turbo-frame>

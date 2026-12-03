@@ -1,0 +1,147 @@
+# Étape 4.5 : résumés d'une version de corpus SCELLÉE (aucune modification des chunks) :
+#   1. un résumé structuré par chapitre (appels parallèles) ;
+#   2. leurs embeddings (un appel par lot) ;
+#   3. un synopsis du livre construit à partir des résumés de chapitres.
+# Idempotent : les résumés déjà produits avec ce prompt sont réutilisés ; après une interruption,
+# les réponses déjà payées sont rejouées depuis le cache de la passerelle (coût nul).
+# MacroSummarizer (même mécanique) résume les chunks macro.
+module Roman
+  module Summaries
+    class Summarizer
+      MAX_CHAPTER_CHARS = 60_000
+
+      def self.call(corpus, gateway: Roman::Ai::Gateway.new, log: ->(_msg) {})
+        new(corpus, gateway, log).call
+      end
+
+      def initialize(corpus, gateway, log)
+        @corpus = corpus
+        @gateway = gateway
+        @log = log
+        @settings = RomanAi.config.summarization
+        @sha = Prompt.sha256
+        @prompt_version = @settings.prompt_version
+      end
+
+      # Retourne { chapters:, book: } (nombre de résumés disponibles pour ce prompt).
+      def call
+        existing = @corpus.corpus_summaries.for_prompt(@sha)
+        missing = @corpus.chapters.where.not(id: existing.where(level: "chapter").select(:chapter_id)).to_a
+        unless missing.empty? && existing.book.exists?
+          run = open_run
+          create_chapter_summaries(run, missing) if missing.any?
+          create_book_summary(run) unless existing.book.exists?
+          run.succeed!
+        end
+        { chapters: existing.where(level: "chapter").count, book: existing.book.count }
+      end
+
+      private
+
+      def expected_items = @corpus.chapters.count
+
+      def item_key(item) = item.position
+
+      def open_run
+        open = @corpus.pipeline_runs.where(kind: "summarization", status: %w[running paused]).first
+        return open if open&.prompt_sha256 == @sha
+
+        open&.cancel!("remplacé : autre prompt de résumé")
+        PipelineRun.create!(book: @corpus.book, corpus_version: @corpus, kind: "summarization",
+                            generation_model: @settings.model, prompt_version: @prompt_version,
+                            prompt_sha256: @sha, chunks_expected: expected_items,
+                            ai_config: RomanAi.snapshot, started_at: Time.current)
+      end
+
+      NO_CONTENT = "(aucun contenu narratif : page de titre, table ou mentions de l'éditeur)".freeze
+
+      # Vecteurs des résumés non vides ; un résumé vide (pages hors récit) n'a pas de vecteur (nil) et
+      # n'est donc jamais trouvé par la recherche vectorielle.
+      def embed(run, texts, label)
+        present = texts.each_index.select { |i| texts[i].present? }
+        return Array.new(texts.size) if present.empty?
+
+        vectors = @gateway.embed_for_pipeline(present.map { |i| texts[i] }, run: run,
+                                              idempotency_key: "pipeline:#{label}_embedding:run#{run.id}:#{SecureRandom.hex(4)}")
+        Array.new(texts.size).tap { |all| present.each_with_index { |i, j| all[i] = vectors[j] } }
+      end
+
+      def create_chapter_summaries(run, chapters)
+        results = summarize_in_parallel(run, chapters)
+        vectors = embed(run, results.map { |r| r[:text] }, "summary")
+        CorpusSummary.transaction do
+          results.zip(vectors).each do |r, vector|
+            insert(run, level: "chapter", chapter: r[:item], position: r[:item].position, parsed: r[:parsed],
+                        content: r[:parsed]["summary"], call: r[:call], embedding: vector)
+          end
+        end
+        @log.call("Résumés de chapitres : #{results.size} créés")
+      end
+
+      # Appels parallèles (concurrency) ; la première erreur arrête les autres workers puis remonte.
+      def summarize_in_parallel(run, items)
+        queue = Queue.new
+        items.each { |item| queue << item }
+        results = []
+        errors = []
+        mutex = Mutex.new
+        workers = Array.new([@settings.concurrency, items.size].min) do
+          Thread.new do
+            ActiveRecord::Base.connection_pool.with_connection do
+              while errors.empty? && (item = next_item(queue))
+                result = summarize_item(run, item)
+                mutex.synchronize { results << result }
+              end
+            rescue StandardError => e
+              mutex.synchronize { errors << e }
+            end
+          end
+        end
+        workers.each(&:join)
+        raise errors.first if errors.any?
+
+        results.sort_by { |r| item_key(r[:item]) }
+      end
+
+      def next_item(queue)
+        queue.pop(true)
+      rescue ThreadError
+        nil
+      end
+
+      def summarize_item(run, chapter)
+        text = @corpus.content[chapter.start_char...chapter.end_char].to_s.truncate(MAX_CHAPTER_CHARS)
+        parsed, call = @gateway.complete_json_for_pipeline(
+          run: run, purpose: "summary", model: @settings.model, system: Prompt::CHAPTER_SYSTEM,
+          prompt: Prompt.chapter_user(chapter, text), schema: Prompt.chapter_schema,
+          max_tokens: @settings.chapter_max_output_tokens,
+          idempotency_key: "pipeline:summary:cv#{@corpus.id}:ch#{chapter.id}:#{@sha[0, 12]}:#{SecureRandom.hex(4)}"
+        )
+        { item: chapter, parsed: parsed, call: call, text: parsed["summary"].to_s }
+      end
+
+      def create_book_summary(run)
+        chapters = @corpus.corpus_summaries.for_prompt(@sha).chapters.includes(:chapter).to_a
+        parsed, call = @gateway.complete_json_for_pipeline(
+          run: run, purpose: "summary", model: @settings.model, system: Prompt::BOOK_SYSTEM,
+          prompt: Prompt.book_user(chapters), schema: Prompt.book_schema, max_tokens: @settings.book_max_output_tokens,
+          idempotency_key: "pipeline:summary:cv#{@corpus.id}:book:#{@sha[0, 12]}:#{SecureRandom.hex(4)}"
+        )
+        content = [parsed["synopsis"],
+                   ("Dénouement : #{parsed['ending']}" if parsed["ending"].present?)].compact.join("\n\n")
+        vector = embed(run, [content], "summary").first
+        insert(run, level: "book", position: 0, parsed: parsed, content: content, call: call, embedding: vector)
+        @log.call("Synopsis du livre créé")
+      end
+
+      def insert(run, level:, position:, parsed:, content:, call:, embedding:, chapter: nil, chunk: nil)
+        CorpusSummary.create!(corpus_version: @corpus, pipeline_run: run, level: level, chapter: chapter,
+                              chunk: chunk, chunk_level: chunk&.level, position: position,
+                              content: content.presence || NO_CONTENT,
+                              structured: parsed.except("summary", "synopsis"), embedding: embedding,
+                              model: @settings.model, prompt_version: @prompt_version,
+                              prompt_sha256: @sha, llm_call: call)
+      end
+    end
+  end
+end
