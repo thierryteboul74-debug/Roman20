@@ -168,4 +168,11 @@ class Roman::RagChatsTest < ActionDispatch::IntegrationTest
     assert_select ".conversation-list__item", 1
     assert_select ".conversation-list__item[href=?]", book_rag_chat_path(@book, chat)
   end
+
+  test "exemples : les 15 questions de la campagne d'évaluation pour SON livre, aucune pour un autre" do
+    @book.update!(title: "Le Tour du monde en quatre-vingts jours")
+    assert_equal 15, Roman::EvaluationCampaign.for(@book)["questions"].size
+    @book.update!(title: "Alice au pays des merveilles")
+    assert_nil Roman::EvaluationCampaign.for(@book)
+  end
 end

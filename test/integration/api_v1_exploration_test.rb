@@ -1,6 +1,6 @@
 require "test_helper"
 
-# Étape 5.3 : API du cache des réponses (cached, avis) et de la carte du lecteur (journal d'exploration).
+# Journal d'exploration : gestes enregistrés par l'API, et carte du lecteur qui en résulte (Roman::ExplorationMap).
 class Roman::ApiV1ExplorationTest < ActionDispatch::IntegrationTest
   include Devise::Test::IntegrationHelpers
 
@@ -14,10 +14,9 @@ class Roman::ApiV1ExplorationTest < ActionDispatch::IntegrationTest
     sign_in @user
   end
 
-  def ask(question, **extra)
-    post "/api/v1/works/#{@book.id}/ask", params: { question: question, **extra }, as: :json
-    assert_response :success
-    response.parsed_body
+  def ask(question)
+    answerer = Roman::Rag::Answerer.new(@user.chats.create!(book: @book, title: "Test", mode: "rag"))
+    Roman::Rag::QuestionJournal.record(question, answerer.call(question), answerer)
   end
 
   def explore(*events)
@@ -26,41 +25,8 @@ class Roman::ApiV1ExplorationTest < ActionDispatch::IntegrationTest
     response.parsed_body
   end
 
-  def map
-    get "/api/v1/works/#{@book.id}/exploration"
-    assert_response :success
-    response.parsed_body
-  end
-
-  test "ask : la 2e fois, réponse conservée (cached), gratuite, avec le même contexte ; Régénérer recalcule" do
-    first = ask("Qui est Passepartout ?")
-    assert_equal false, first["cached"]
-    assert first["answer_record_id"]
-
-    sign_in User.create!(email: "autre-#{SecureRandom.hex(3)}@example.com", password: "password123")
-    second = ask("qui est passepartout")
-    assert_equal true, second["cached"]
-    assert_equal "exact", second["cache"]["level"]
-    assert_equal 0.0, second["cost_usd"]
-    assert_equal first["answer"], second["answer"]
-    assert_equal first["passages"].pluck("chunk_id"), second["passages"].pluck("chunk_id")
-    assert_equal first["analysis"], second["analysis"]
-    assert_not_includes second.to_json, @user.email, "jamais l'auteur d'origine"
-
-    fresh = ask("qui est passepartout", fresh: true)
-    assert_equal false, fresh["cached"]
-  end
-
-  test "avis 👎 : la réponse est retirée du partage ; l'avis d'un autre lecteur sur ce message est refusé" do
-    body = ask("Qui est Passepartout ?")
-    post "/api/v1/works/#{@book.id}/feedback", params: { message_id: body["message_id"], value: "down" }, as: :json
-    assert_response :success
-    assert_equal true, response.parsed_body["revoked"]
-    assert AnswerRecord.find(body["answer_record_id"]).revoked?
-
-    sign_in User.create!(email: "intrus-#{SecureRandom.hex(3)}@example.com", password: "password123")
-    post "/api/v1/works/#{@book.id}/feedback", params: { message_id: body["message_id"], value: "up" }, as: :json
-    assert_response :not_found
+  def map(user: @user, book: @book)
+    Roman::ExplorationMap.new(user, book, book.active_graph_version).call.as_json
   end
 
   test "carte du lecteur : visites, lien suivi, frontière, fil d'Ariane, chapitres et questions" do
@@ -95,8 +61,7 @@ class Roman::ApiV1ExplorationTest < ActionDispatch::IntegrationTest
 
   test "exploration strictement personnelle : un autre lecteur ne voit rien" do
     explore({ kind: "entity_opened", entity_id: @fogg.id })
-    sign_in User.create!(email: "voisin-#{SecureRandom.hex(3)}@example.com", password: "password123")
-    data = map
+    data = map(user: User.create!(email: "voisin-#{SecureRandom.hex(3)}@example.com", password: "password123"))
     assert_empty data["visited"]
     assert_equal 0, data["events"]
   end
@@ -114,32 +79,23 @@ class Roman::ApiV1ExplorationTest < ActionDispatch::IntegrationTest
     Roman::Pipeline.process!(book: book, pdf_path: tiny_pdf_path, activate: :always, reprocess: true)
     new_graph = book.reload.active_graph_version
     assert_not_equal old_graph.id, new_graph.id
-    get "/api/v1/works/#{book.id}/exploration"
-    data = response.parsed_body
+    data = map(book: book)
     assert_equal new_graph.id, data["graph_id"]
     assert_equal [new_graph.entities.find_by!(name: "Phileas Fogg").id], data["visited"].pluck("id")
   end
 
-  test "rouvrir une réponse conservée : même réponse et même contexte, sans appel IA ; celle d'un autre est introuvable" do
-    body = ask("Qui est Passepartout ?")
-    assert_no_difference -> { AiSpendEntry.count } do
-      get "/api/v1/works/#{@book.id}/answers/#{body["message_id"]}"
+  test "sans session : 401 en JSON, rien n'est enregistré" do
+    sign_out @user
+    assert_no_difference -> { ExplorationEvent.count } do
+      post "/api/v1/works/#{@book.id}/exploration", params: { events: [{ kind: "entity_opened", entity_id: @fogg.id }] }, as: :json
     end
-    assert_response :success
-    reopened = response.parsed_body
-    assert_equal [body["answer"], "Qui est Passepartout ?", true], reopened.values_at("answer", "question", "reopened")
-    assert_equal body["passages"].pluck("chunk_id"), reopened["passages"].pluck("chunk_id")
-    sign_in User.create!(email: "curieux-#{SecureRandom.hex(3)}@example.com", password: "password123")
-    get "/api/v1/works/#{@book.id}/answers/#{body["message_id"]}"
-    assert_response :not_found
+    assert_response :unauthorized
   end
 
-  test "fiche d'une entité : ses questions déjà résolues" do
-    ask("Qui est Passepartout ?")
-    get "/api/v1/works/#{@book.id}/graph/entities/#{@passepartout.id}"
-    assert_response :success
-    questions = response.parsed_body["questions"]
-    assert_equal ["Qui est Passepartout ?"], questions.pluck("question")
-    assert questions.first["mine"]
+  test "une écriture sans corps JSON est refusée (protection CSRF de remplacement)" do
+    assert_no_difference -> { ExplorationEvent.count } do
+      post "/api/v1/works/#{@book.id}/exploration", params: { events: [{ kind: "entity_opened", entity_id: @fogg.id }] }
+    end
+    assert_response :unsupported_media_type
   end
 end

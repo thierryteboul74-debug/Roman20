@@ -89,27 +89,14 @@ Rails.application.routes.draw do
     # create  POST   /chats/:chat_id/artefacts
   end
 
-  # Roman 2.0 : page SANDPIT provisoire (banc de test RAG + GraphRAG), à retirer quand l'application
-  # sera finalisée, avec l'API JSON qu'elle utilise. Réservées aux utilisateurs connectés.
-  get "sandpit", to: "sandpit#show"
   # Roman 2.0 : tableau de bord du pipeline (livres de l'utilisateur et état de leur traitement)
   get "pipeline", to: "pipelines#index"
+  # Roman 2.0 : données JSON de la page du graphe (utilisateurs connectés)
   namespace :api, defaults: { format: :json } do
     namespace :v1 do
-      resources :works, only: [:index, :show] do
-        member do
-          get :suggestions
-          get :chapters
-          get "chunks/:chunk_id", action: :chunk, as: :chunk
-          post :ask
-          get "answers/:message_id", action: :answer, as: :answer # réponse conservée rouverte (aucun appel IA)
-          post :feedback # avis 👍 / 👎 sur une réponse (retrait du partage si mauvaise)
-        end
-        resource :exploration, only: %i[show create] # carte du lecteur (GET) et lot de gestes (POST)
-        resource :graph, only: :show do
-          get :timeline
-          get "entities/:id", action: :entity, as: :entity
-        end
+      resources :works, only: [] do
+        resource :graph, only: [:show]         # entités et liens à dessiner
+        resource :exploration, only: [:create] # lot de gestes du lecteur
       end
     end
   end

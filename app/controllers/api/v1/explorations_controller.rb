@@ -1,19 +1,12 @@
-# API JSON de la page SANDPIT : journal d'EXPLORATION du lecteur dans le graphe (étape 5.3), strictement
-# personnel (utilisateur connecté). Aucun appel IA.
+# Journal d'exploration du lecteur dans le graphe, strictement personnel (utilisateur connecté). Aucun appel IA.
 #  POST /api/v1/works/:work_id/exploration { events: [{ kind, entity_id?, relation_id?, chunk_id?,
 #                                                       chapter_from?, chapter_to?, payload? }, …] }
-#      -> enregistre un lot de gestes (envoyé par paquets depuis l'interface).
-#  GET  /api/v1/works/:work_id/exploration
-#      -> carte du lecteur sur le graphe ACTIF : entités visitées, liens parcourus, frontière (voisins à
-#         découvrir), fil d'Ariane, couverture par chapitre, questions posées, progression.
-# Les gestes faits sur un ancien graphe sont reportés sur le graphe actif par la clé stable des entités
-# (« character:phileas fogg ») : un retraitement ne fait pas perdre la carte.
+#      -> enregistre un lot de gestes, envoyé par exploration_controller.js.
+# La carte qui en résulte (Roman::ExplorationMap) est affichée par ::ExplorationsController.
 module Api
   module V1
     class ExplorationsController < BaseController
       MAX_BATCH = 100
-
-      before_action :set_graph
 
       def create
         events = Array(params.require(:events)).first(MAX_BATCH).filter_map { |raw| build_event(raw) }
@@ -21,16 +14,7 @@ module Api
         render json: { recorded: events.size }, status: :created
       end
 
-      def show
-        render json: Roman::ExplorationMap.new(current_user, @book, @graph).call
-      end
-
       private
-
-      def set_graph
-        @book = Book.find(params[:work_id])
-        @graph = @book.active_graph_version or raise ActiveRecord::RecordNotFound, "aucun graphe actif"
-      end
 
       # Gestes envoyés par l'interface : références vérifiées sur le graphe ACTIF (et son corpus).
       def build_event(raw)

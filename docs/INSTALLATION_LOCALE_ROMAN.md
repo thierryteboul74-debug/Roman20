@@ -2,7 +2,7 @@
 
 Ce guide vous permet d'avoir, sur votre machine, la même application et les mêmes livres que Thierry :
 le pipeline (import de PDF, découpage, embeddings, résumés, Knowledge Graph), le chatbot RAG + GraphRAG,
-la page Sandpit (graphe et chat) et l'écran Pipeline.
+les pages de lecture (chat, graphe, chapitres et résumés) et l'écran Pipeline.
 
 **Aucun appel IA payant n'est nécessaire pour l'installation.** Les livres déjà traités se copient
 (fichier d'export ou image de base), au lieu d'être retraités.
@@ -19,7 +19,6 @@ Temps estimé : 20 à 30 minutes, dont l'essentiel pour PostgreSQL et pgvector.
 | PostgreSQL | 15 (15.19 testé) | 15 ou plus |
 | **pgvector** | 0.8.0 | extension PostgreSQL pour les vecteurs (embeddings) ; **obligatoire** |
 | unaccent | fourni avec PostgreSQL | recherche plein texte sans accents |
-| Node.js | 20 | **seulement** pour modifier l'interface Sandpit (`frontend/`) |
 | Clé OpenAI | — | **seulement** pour poser des questions ou traiter un nouveau PDF |
 
 ---
@@ -183,10 +182,10 @@ bin/rails server
 Connectez-vous avec `lucas@example.com` / `password123` (seeds), puis ouvrez :
 
 - http://localhost:3000/pipeline : livres, état de chaque étape, import d'un PDF ;
-- http://localhost:3000/sandpit : chat, graphe avec carte d'exploration, chapitres et résumés.
+- la page d'un livre déjà traité : « Interroger le livre » (chat avec sources), « Explorer le graphe » (avec la
+  carte d'exploration), chapitres et résumés.
 
-L'interface Sandpit est déjà compilée dans `public/sandpit_assets/`. Node n'est utile que si vous
-modifiez `frontend/` : `cd frontend && npm install && npm run build`.
+Toute l'interface est en Rails (Hotwire, importmap) : Node n'est pas nécessaire.
 
 ---
 

@@ -18,11 +18,6 @@
         <%= link_to "Pipeline", pipeline_path,
               class: class_names("app-navbar__tab", "is-active": controller_name.in?(%w[pipelines corpus_versions])) %>
       </li>
-      <li>
-        <%# Roman 2.0 : page provisoire de test du RAG + GraphRAG (à retirer avec la page sandpit) %>
-        <%= link_to "Sandpit", sandpit_path,
-              class: class_names("app-navbar__tab", "is-active": controller_name == "sandpit") %>
-      </li>
     </ul>
 
      <div class="dropdown app-navbar__account">

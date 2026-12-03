@@ -44,7 +44,7 @@ class Roman::ExplorationsTest < ActionDispatch::IntegrationTest
     assert_response :success
   end
 
-  test "mes questions : rouvrir la conversation du chat RAG, ou reposer celle du Sandpit" do
+  test "mes questions : rouvrir la conversation du chat RAG, ou reposer celle d'un autre chat" do
     chat = ask("Qui est Passepartout ?", mode: "rag")
     ask("Qui est Fix ?", mode: "discussion")
     map
