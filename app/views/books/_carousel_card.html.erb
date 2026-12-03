@@ -1,0 +1,11 @@
+<% genres = book.genres.map(&:name).join(", ") %>
+<% meta = ["#{book.author.first_name} #{book.author.last_name}", genres.presence].compact.join(" · ") %>
+<%= link_to book_path(book), class: "bookshelf__item",
+      data: { bookshelf_target: "item", action: "click->bookshelf#pick", title: book.title, meta: meta } do %>
+  <% if book.image.present? %>
+    <%= image_tag book.image, alt: "Couverture de #{book.title}", class: "bookshelf__cover" %>
+  <% else %>
+    <div class="bookshelf__cover bookshelf__cover--empty"><i class="fa-solid fa-book"></i></div>
+    <span class="visually-hidden"><%= book.title %></span>
+  <% end %>
+<% end %>
