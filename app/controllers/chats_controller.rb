@@ -15,6 +15,9 @@ class ChatsController < ApplicationController
     @messages = @chat.messages.order(:created_at)
     @message = Message.new
     @questions = @chat.current_suggestions
+    # Colonne de gauche : les conversations du même livre et du même type (avec au moins un message)
+    @sidebar_chats = current_user.chats.where(book: @book, mode: @chat.mode)
+                                 .where.associated(:messages).distinct.order(updated_at: :desc)
   end
 
   # GET /books/:book_id/chats/new : choisir le type d'histoire alternative (« Et si… »)
@@ -78,11 +81,25 @@ class ChatsController < ApplicationController
     ]
   end
 
+  # DELETE /chats/:id
+  # - une autre conversation que celle ouverte : on reste sur la page, la ligne disparaît (Turbo Stream) ;
+  # - la conversation ouverte (current_chat_id) : on passe à la plus récente qui reste, sinon à la liste.
   def destroy
     book = @chat.book
     mode = @chat.alternative? ? "alternative" : nil
+    deleting_open_chat = params[:current_chat_id].to_i == @chat.id
     @chat.destroy
-    redirect_to book_chats_path(book, mode: mode), notice: "Conversation supprimée.", status: :see_other
+
+    if deleting_open_chat
+      next_chat = current_user.chats.where(book: book, mode: @chat.mode)
+                              .where.associated(:messages).distinct.order(updated_at: :desc).first
+      redirect_to (next_chat ? book_chat_path(book, next_chat) : book_chats_path(book, mode: mode)), status: :see_other
+    else
+      respond_to do |format|
+        format.turbo_stream { render turbo_stream: turbo_stream.remove(helpers.dom_id(@chat, :item)) }
+        format.html { redirect_to book_chats_path(book, mode: mode), notice: "Conversation supprimée.", status: :see_other }
+      end
+    end
   end
 
   private
