@@ -1,0 +1,13 @@
+<%# Texte d'un passage : s'affiche dans le tiroir des sources, ou en page entière si on ouvre le lien directement %>
+<div class="page page--narrow">
+  <%= link_to "← Chapitres et résumés", book_chapters_path(@book), class: "back-link" %>
+  <%= turbo_frame_tag "source_drawer" do %>
+    <h2 class="source-title"><%= chapter_heading(@passage.chapter) %></h2>
+    <p class="text-muted"><%= passage_pages(@passage) %></p>
+    <% if @passage.parent %>
+      <p><%= link_to_source "Voir le passage élargi", book_passage_path(@book, @passage.parent) %></p>
+    <% end %>
+    <%# Sur une seule ligne : les retours à la ligne du texte sont conservés (white-space: pre-wrap) %>
+    <div class="source-text"><%= highlight_quote(@passage.content, @quote) %></div>
+  <% end %>
+</div>

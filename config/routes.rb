@@ -44,6 +44,11 @@ Rails.application.routes.draw do
     # create  POST   /books
     # destroy DELETE /books/:id
 
+    # Roman 2.0 : lecture du corpus (livres qui ont un graphe actif)
+    resources :chapters, only: [:index]  # synopsis, résumés des chapitres et de leurs épisodes
+    resources :passages, only: [:show]   # texte intégral d'un passage (tiroir des sources)
+    resources :summaries, only: [:show]  # résumé détaillé (tiroir des sources)
+
     resources :chats, only: [:index, :show, :new, :create] do
       # index   GET    /books/:book_id/chats
       # show    GET    /user/user_id/books/:book_id/chats/:id

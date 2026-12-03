@@ -1,0 +1,10 @@
+<%# Tiroir des sources : tout lien créé avec link_to_source (CorpusHelper) s'affiche ici. %>
+<%# À placer une seule fois par page. Ouverture et fermeture : source_drawer_controller.js %>
+<dialog class="source-drawer" aria-label="Source"
+        data-controller="source-drawer"
+        data-action="turbo:frame-load->source-drawer#open turbo:frame-missing->source-drawer#leave click->source-drawer#closeOnBackdrop turbo:before-cache@document->source-drawer#close">
+  <div class="source-drawer__panel">
+    <button type="button" class="btn btn-outline-primary btn-sm source-drawer__close" data-action="source-drawer#close">Fermer</button>
+    <%= turbo_frame_tag "source_drawer" %>
+  </div>
+</dialog>

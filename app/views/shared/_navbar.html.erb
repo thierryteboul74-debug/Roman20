@@ -6,7 +6,7 @@
       <li>
         <%# is-active : l'onglet est souligné quand on est dans la bibliothèque, un livre ou une conversation %>
         <%= link_to "Bibliothèque", books_path,
-              class: class_names("app-navbar__tab", "is-active": controller_name.in?(%w[books chats pages])) %>
+              class: class_names("app-navbar__tab", "is-active": controller_name.in?(%w[books chats pages chapters passages summaries])) %>
       </li>
       <li>
         <%# À brancher sur artefacts_path quand le contrôleur des fiches de lecture existera %>
