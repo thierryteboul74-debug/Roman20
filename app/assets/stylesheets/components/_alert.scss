@@ -1,6 +1,20 @@
+// Messages flash (notice / alert) : petite carte en bas à droite
 .alert {
   position: fixed;
   bottom: 16px;
   right: 16px;
   z-index: 1000;
+  max-width: 420px;
+  border: 1px solid $line;
+  border-radius: 12px;
+  box-shadow: 0 8px 24px rgba($ink, 0.15);
+  &.alert-info {
+    background: $sand;
+    color: $ink;
+  }
+  &.alert-warning {
+    background: #FBE9E2;
+    border-color: $danger-line;
+    color: $danger-ink;
+  }
 }

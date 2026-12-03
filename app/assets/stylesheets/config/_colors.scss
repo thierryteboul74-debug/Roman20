@@ -1,6 +1,17 @@
-// Define variables for your color scheme
-
+// Palette Roman 2.0 (charte claire)
+$ink: #2E1A24;          // texte
+$prune: #4C2535;        // couleur principale (boutons, liens, titres)
+$prune-dark: #3A1B28;   // survol de la couleur principale
+$muted: #6F5A63;        // texte secondaire
+$cream: #FFF8EE;        // fond de page
+$surface: #FFFBF5;      // fond des cartes
+$line: #E3D5C2;         // bordures
+$sand: #F3E6D2;         // fonds doux (bulle de l'assistant, survol)
+$peach: #F3DDBF;        // pastilles de genre
+$danger-ink: #8A2D1F;   // texte d'une action de suppression
+$danger-line: #C9A89F;  // bordure d'une action de suppression
 // For example:
+// Couleurs Bootstrap (gardées de l'ancien fichier)
 $red: #FD1015;
 $blue: #0D6EFD;
 $yellow: #FFC65A;

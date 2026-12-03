@@ -1,0 +1,121 @@
+// Conversation : liste, en-tête, bulles et zone de saisie.
+// Le HTML est dans app/views/chats/ et app/views/messages/
+// Liste des conversations d'un livre
+.conversation-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  &__item {
+    @include surface-card;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 0.9rem 1.1rem;
+    color: $ink;
+    font-weight: 600;
+    text-decoration: none;
+    transition: background-color 0.15s;
+    &:hover {
+      background: $sand;
+      color: $ink;
+    }
+  }
+  &__count {
+    color: $muted;
+    font-size: 0.85rem;
+    font-weight: 400;
+  }
+}
+// Page d'une conversation
+.chat {
+  &__title {
+    margin: 0 0 0.15rem;
+    font-family: $headers-font;
+    font-size: 1.5rem;
+    a {
+      color: inherit;
+      text-decoration: none;
+    }
+  }
+  &__subtitle {
+    margin: 0 0 1.5rem;
+    color: $muted;
+  }
+  &__messages {
+    @include surface-card;
+    display: flex;
+    flex-direction: column;
+    gap: 0.9rem;
+    height: 60vh;
+    margin-bottom: 1.25rem;
+    padding: 1.25rem;
+    overflow-y: auto;
+  }
+  &__empty {
+    margin: auto;
+    color: $muted;
+    text-align: center;
+  }
+}
+// Bulles de messages
+.message {
+  max-width: 78%;
+  padding: 0.75rem 1.1rem;
+  line-height: 1.55;
+  &--user {
+    align-self: flex-end;
+    border-radius: 18px 18px 4px 18px;
+    background: $prune;
+    color: $surface;
+  }
+  &--assistant {
+    align-self: flex-start;
+    border-radius: 18px 18px 18px 4px;
+    background: $sand;
+    color: $ink;
+    p:last-child {
+      margin-bottom: 0;
+    }
+  }
+  &--error {
+    align-self: flex-start;
+    border: 1px solid $danger-line;
+    border-radius: 12px;
+    background: #FBE9E2;
+    color: $danger-ink;
+  }
+  &__thinking {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.6rem;
+    color: $muted;
+    .spinner-grow {
+      color: $prune;
+    }
+  }
+}
+// Zone de saisie : champ + bouton Envoyer sur la même ligne
+.chat-form {
+  &__form {
+    display: flex;
+    align-items: flex-end;
+    gap: 0.75rem;
+  }
+  // !important : la classe mb-3 de simple_form l'est aussi
+  &__field {
+    flex: 1;
+    margin-bottom: 0 !important;
+    textarea {
+      min-height: 64px;
+      border-radius: 16px;
+      resize: none;
+    }
+  }
+  &__send {
+    height: 64px;
+  }
+}

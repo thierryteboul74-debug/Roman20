@@ -1,1 +1,25 @@
 // Specific CSS for your home-page
+.home-hero {
+  padding: 4rem 1rem 2.5rem;
+  text-align: center;
+  &__title {
+    color: $prune;
+    font-family: $headers-font;
+    font-size: 3rem;
+    font-weight: 700;
+  }
+  &__lead {
+    max-width: 34rem;
+    margin: 0.75rem auto 0;
+    color: $muted;
+    font-size: 1.15rem;
+  }
+  &__cta {
+    margin-top: 1.5rem;
+  }
+}
+.home-books {
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: 0 1.5rem 4rem;
+}

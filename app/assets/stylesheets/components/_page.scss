@@ -1,0 +1,45 @@
+// Structure commune des pages : conteneur, titres, lien retour.
+.page {
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: 2.5rem 1.5rem 4rem;
+  &--narrow {
+    max-width: 760px;
+  }
+}
+.page-title {
+  margin-bottom: 1.5rem;
+  font-family: $headers-font;
+  font-size: 2.25rem;
+  font-weight: 700;
+}
+.page-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 1.25rem;
+}
+.section-title {
+  margin: 0;
+  font-family: $headers-font;
+  font-size: 1.35rem;
+  font-weight: 700;
+}
+.back-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 1.5rem;
+  color: $prune;
+  font-weight: 600;
+  text-decoration: none;
+  &:hover {
+    text-decoration: underline;
+  }
+}
+.empty-state {
+  padding: 3rem 1rem;
+  color: $muted;
+  text-align: center;
+}
