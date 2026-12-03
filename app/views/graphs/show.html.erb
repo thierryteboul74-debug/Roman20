@@ -5,8 +5,13 @@
     <i class="fa-solid fa-arrow-left"></i> <%= @book.title %>
   <% end %>
 
-  <div class="graph" data-controller="graph book-strip"
-       data-action="book-strip:change->graph#changeChapters"
+  <div class="graph" data-controller="graph book-strip exploration"
+       data-action="book-strip:change->graph#changeChapters book-strip:change->exploration#chapters
+                    graph:opened->exploration#opened graph:expanded->exploration#expanded graph:linked->exploration#linked
+                    pageshow@window->exploration#restored graph:ready->exploration#share book-strip:ready->exploration#share
+                    exploration:map->graph#showMap exploration:map->book-strip#showCoverage"
+       data-exploration-url-value="<%= api_v1_work_exploration_path(@book) %>"
+       data-graph-fact-url-value="<%= book_fact_path(@book, "RELATION_ID") %>"
        data-graph-data-url-value="<%= api_v1_work_graph_path(@book) %>"
        data-graph-entity-url-value="<%= book_entity_path(@book, "ENTITY_ID") %>"
        <% if @focus %>data-graph-focus-value="<%= @focus.to_json %>"<% end %>>
@@ -19,9 +24,12 @@
         <ul>
           <li><strong>Clic</strong> sur une entité : ouvrir sa fiche</li>
           <li><strong>Double-clic</strong> : ajouter ses voisins au graphe</li>
+          <li><strong>Clic sur un lien</strong> : voir la citation qui le prouve</li>
           <li><strong>Glisser une entité</strong> : la fixer à un endroit</li>
           <li><strong>Glisser le fond</strong>, <strong>molette</strong> : se déplacer, zoomer</li>
         </ul>
+        <%= turbo_frame_tag "exploration", src: book_exploration_path(@book), target: "_top",
+                                           data: { exploration_target: "frame" } %>
       </div>
     </aside>
 
@@ -49,7 +57,7 @@
       <%= render "graphs/filters" %>
       <svg class="graph__svg" data-graph-target="svg"
            data-action="wheel->graph#wheel:!passive pointerdown->graph#grab pointermove->graph#drag pointerup->graph#release pointercancel->graph#release keydown->graph#key">
-        <g data-graph-target="world"><g data-graph-target="edges"></g><g data-graph-target="nodes"></g></g>
+        <g data-graph-target="world"><g data-graph-target="edges"></g><polyline class="graph-trail" data-graph-target="trail"></polyline><g data-graph-target="nodes"></g></g>
       </svg>
       <footer class="graph__legend">
         <% GraphsHelper::ENTITY_TYPES.each do |type, label| %>

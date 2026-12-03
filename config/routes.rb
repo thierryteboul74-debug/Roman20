@@ -52,6 +52,7 @@ Rails.application.routes.draw do
 
     # Roman 2.0 : graphe des personnages et des lieux (données JSON : api/v1/works/:id/graph)
     resource :graph, only: [:show]
+    resource :exploration, only: [:show] # carte du lecteur (turbo-frame à côté du graphe)
     resources :entities, only: [:show]   # fiche d'une entité (turbo-frame à côté du graphe)
 
     # Roman 2.0 : chat RAG (réponses avec sources), séparé des conversations classiques (chats)

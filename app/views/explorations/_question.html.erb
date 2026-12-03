@@ -1,0 +1,11 @@
+<%# Question déjà résolue : rouvre sa conversation (chat_id), ou la repose (réponse conservée, donc gratuite) %>
+<% if chat_id %>
+  <%= link_to book_rag_chat_path(book, chat_id), class: "rag-examples__question", data: { turbo_frame: "_top" } do %>
+    <%= question %> <span class="text-muted">· rouvrir</span>
+  <% end %>
+<% else %>
+  <%= button_to book_rag_chats_path(book), params: { question: question }, class: "rag-examples__question",
+                form: { data: { turbo_frame: "_top" } } do %>
+    <%= question %> <span class="text-muted">· déjà résolue</span>
+  <% end %>
+<% end %>

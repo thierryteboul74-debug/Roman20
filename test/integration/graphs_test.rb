@@ -55,8 +55,9 @@ class Roman::GraphsTest < ActionDispatch::IntegrationTest
     answerer = Roman::Rag::Answerer.new(chat)
     Roman::Rag::QuestionJournal.record("Que veut Phileas Fogg ?", answerer.call("Que veut Phileas Fogg ?"), answerer)
     get book_entity_path(@book, @fogg)
-    questions = css_select(".entity-sheet .rag-examples__question").map { |button| button.text.squish }
-    assert_equal "Que veut Phileas Fogg ? · déjà résolue", questions.first
+    questions = css_select(".entity-sheet .rag-examples__question").map { |item| item.text.squish }
+    assert_select "a.rag-examples__question[href=?]", book_rag_chat_path(@book, chat)
+    assert_equal "Que veut Phileas Fogg ? · rouvrir", questions.first
     assert_includes questions, "Qui est Phileas Fogg et quel est son rôle dans le roman ?"
 
     get book_entity_path(@book, @graph.entities.find_by!(name: "Suez"))

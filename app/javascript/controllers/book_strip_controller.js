@@ -11,6 +11,7 @@ export default class extends Controller {
     this.chapters = null
     this.bookmarkTarget.checked = false
     this.render()
+    this.dispatch("ready")
   }
 
   // Barre de la frise, ou barre de présence d'une fiche d'entité
@@ -45,6 +46,17 @@ export default class extends Controller {
     this.chapters = scope
     this.render()
     if (!same) this.dispatch("change", { detail: scope })
+  }
+
+  // Carte du lecteur : un trait sous chaque chapitre, d'autant plus marqué qu'il a été exploré
+  showCoverage({ detail: { map } }) {
+    const coverage = new Map((map?.chapters || []).map((chapter) => [chapter.position, chapter.coverage]))
+    this.barTargets.forEach((bar) => {
+      const part = coverage.get(Number(bar.dataset.position)) || 0
+      bar.style.setProperty("--coverage", part === 0 ? 0 : Math.min(1, 0.2 + part * 2))
+      bar.dataset.label ||= bar.title
+      bar.title = map ? `${bar.dataset.label} · exploré à ${Math.round(100 * part)} %` : bar.dataset.label
+    })
   }
 
   // Premier vrai chapitre : le préambule (table des matières) dévoile toute l'intrigue

@@ -156,12 +156,12 @@ module Roman
       mine = ExplorationEvent.where(user: @user, book_id: @graph.book_id, graph_version: @graph,
                                     kind: "question_asked")
                              .where("payload->'entity_ids' @> ?", [entity.id].to_json)
-                             .order(id: :desc).limit(RESOLVED_LIMIT).filter_map { |e| e.payload["question"] }
+                             .order(id: :desc).limit(RESOLVED_LIMIT).select { |e| e.payload["question"] }
       shared = AnswerRecord.servable(@graph, Roman::Rag::Answerer.prompt_sha256)
                            .where("payload->'entity_order' @> ?", [entity.id].to_json).where(reuse_count: 1..)
                            .order(reuse_count: :desc).limit(RESOLVED_LIMIT).pluck(:question, :reuse_count)
       seen = Set.new
-      list = mine.map { |q| { question: q, mine: true, reuses: nil } } +
+      list = mine.map { |e| { question: e.payload["question"], mine: true, reuses: nil, chat_id: e.chat_id } } +
              shared.map { |q, n| { question: q, mine: false, reuses: n } }
       list.select { |item| seen.add?(Roman::TextNormalizer.normalize(item[:question])) }.first(RESOLVED_LIMIT)
     end

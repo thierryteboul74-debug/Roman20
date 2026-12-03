@@ -113,34 +113,80 @@ $entity-colors: (
   cursor: pointer;
   outline: none;
   circle {
-    stroke: #C9B49B;
-    stroke-width: 1.5px;
     vector-effect: non-scaling-stroke;
   }
   text {
     font-weight: 600;
   }
-  &:hover circle,
-  &:focus-visible circle,
-  &.is-selected circle {
+  &__dot {
+    stroke: #C9B49B;
+    stroke-width: 1.5px;
+  }
+  // Carte du lecteur : visité, à découvrir (anneau), pas encore exploré (atténué), étapes, questions posées
+  &__ring,
+  &__pin {
+    display: none;
+  }
+  &__ring {
+    fill: none;
+    stroke: #A0562B;
+    stroke-dasharray: 3 3;
+  }
+  .graph-node__step {
+    fill: #A0562B;
+  }
+  &__pin circle {
+    fill: #A0562B;
+    stroke: $surface;
+  }
+  .graph-node__pin text {
+    fill: #FFF;
+    font-size: 11px;
+    stroke: none;
+  }
+  &.is-frontier .graph-node__ring,
+  &.is-asked .graph-node__pin {
+    display: inline;
+  }
+  &.is-unseen .graph-node__dot {
+    opacity: 0.6;
+  }
+  &.is-visited .graph-node__dot {
+    stroke: $prune-dark;
+    stroke-width: 2.5px;
+  }
+  &.is-focus .graph-node__dot {
+    stroke: #E0A100;
+    stroke-width: 4px;
+    opacity: 1;
+  }
+  &:hover .graph-node__dot,
+  &:focus-visible .graph-node__dot,
+  &.is-selected .graph-node__dot {
     stroke: #A0562B;
     stroke-width: 4px;
   }
-  &.is-focus circle {
-    stroke: #E0A100;
-    stroke-width: 4px;
-  }
   @each $type, $color in $entity-colors {
-    &--#{$type} circle {
+    &--#{$type} .graph-node__dot {
       fill: $color;
     }
   }
 }
+.graph-trail {
+  fill: none;
+  stroke: #A0562B;
+  stroke-dasharray: 2 5;
+  stroke-linecap: round;
+  stroke-width: 1.5px;
+  vector-effect: non-scaling-stroke;
+  pointer-events: none;
+}
 // Beaucoup d'entités : noms des plus grandes seulement, sauf survol, sélection ou zoom
-.graph__svg.is-dense:not(.is-zoomed) .graph-node:not(.is-large):not(.is-selected):not(:hover):not(:focus-visible) text {
+.graph__svg.is-dense:not(.is-zoomed) .graph-node:not(.is-large):not(.is-selected):not(.is-focus):not(:hover):not(:focus-visible) > text {
   display: none;
 }
 .graph-edge {
+  cursor: pointer;
   line {
     stroke: #8C7B76;
     stroke-opacity: 0.6;
@@ -148,6 +194,13 @@ $entity-colors: (
   }
   text {
     display: none;
+  }
+  &.is-unseen line {
+    stroke-opacity: 0.3;
+  }
+  &.is-trod line {
+    stroke: $prune-dark;
+    stroke-opacity: 0.9;
   }
   &.is-near line {
     stroke: $prune;
@@ -174,6 +227,80 @@ $entity-colors: (
   line.graph-edge__hit {
     stroke: transparent;
     stroke-width: 12px;
+  }
+}
+// « Mon exploration » : progression et légende de la carte
+.exploration {
+  margin-top: 1.5rem;
+  padding-top: 1.25rem;
+  border-top: 1px solid $line;
+  input,
+  progress {
+    accent-color: $prune;
+  }
+  h3 {
+    margin: 1.25rem 0 0.5rem;
+    font-size: 1rem;
+    font-weight: 700;
+  }
+  &__stats {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 0.25rem 1rem;
+    margin: 0.75rem 0;
+    dt {
+      font-weight: 400;
+    }
+    dd {
+      display: grid;
+      grid-template-columns: 4.5rem 1fr;
+      align-items: center;
+      margin: 0;
+    }
+    progress {
+      width: 100%;
+      height: 8px;
+    }
+  }
+  .exploration__legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem 1rem;
+    padding: 0;
+    color: $muted;
+    font-size: 0.8125rem;
+    list-style: none;
+  }
+}
+.map-mark {
+  display: inline-block;
+  width: 0.8rem;
+  height: 0.8rem;
+  border-radius: 50%;
+  font-style: normal;
+  vertical-align: -1px;
+  &--visited {
+    background: $prune;
+  }
+  &--frontier {
+    border: 2px dashed #A0562B;
+  }
+  &--unseen {
+    background: rgba($prune, 0.6);
+  }
+  &--trod {
+    height: 3px;
+    border-radius: 2px;
+    background: $prune-dark;
+    vertical-align: middle;
+  }
+  &--asked {
+    background: #A0562B;
+    color: #FFF;
+    font-size: 0.65rem;
+    font-weight: 700;
+    line-height: 0.8rem;
+    text-align: center;
   }
 }
 .entity-dot {
@@ -288,7 +415,7 @@ $entity-colors: (
   &__bars {
     display: flex;
     gap: 2px;
-    height: 46px;
+    height: 51px;
   }
   &__bar {
     @include focus-ring;
@@ -296,9 +423,21 @@ $entity-colors: (
     flex: 1;
     align-items: flex-end;
     min-width: 0;
-    padding: 0;
+    padding: 0 0 5px;
     border: 0;
     background: none;
+    position: relative;
+    // Part du chapitre déjà explorée par le lecteur (book_strip_controller.js)
+    &::after {
+      content: "";
+      position: absolute;
+      right: 0;
+      bottom: 0;
+      left: 0;
+      height: 3px;
+      background: #A0562B;
+      opacity: var(--coverage, 0);
+    }
     span {
       width: 100%;
       border-radius: 3px 3px 0 0;

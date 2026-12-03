@@ -49,7 +49,9 @@
               <%= @names[edge[:source]] || @entity[:name] %> — <strong><%= edge[:label] %></strong> → <%= @names[edge[:target]] || @entity[:name] %>
               <% if (quote = edge[:quotes].first) %>
                 <%= link_to_source "« #{quote[:text].squish.truncate(110, separator: ' ', omission: '…')} »",
-                                   book_passage_path(@book, quote[:chunk_id], evidence: quote[:evidence_id]) %>
+                                   book_passage_path(@book, quote[:chunk_id], evidence: quote[:evidence_id]),
+                                   "data-action": "exploration#quote", "data-relation-id": edge[:id],
+                                   "data-chunk-id": quote[:chunk_id] %>
               <% end %>
             </li>
           <% end %>
@@ -59,11 +61,13 @@
       <h3>Interroger le livre</h3>
       <%# Questions déjà résolues d'abord : leur réponse est conservée, donc gratuite %>
       <% resolved = @details[:questions].pluck(:question) %>
-      <% (resolved + (entity_questions(@entity, partner) - resolved)).each do |question| %>
-        <%= button_to book_rag_chats_path(@book), params: { question: question }, class: "rag-examples__question",
-                      form: { data: { turbo_frame: "_top" } } do %>
-          <%= question %><% if question.in?(resolved) %> <span class="text-muted">· déjà résolue</span><% end %>
-        <% end %>
+      <% @details[:questions].each do |question| %>
+        <%= render "explorations/question", book: @book, question: question[:question],
+                   chat_id: (question[:chat_id] if question[:chat_id].in?(@rag_chat_ids)) %>
+      <% end %>
+      <% (entity_questions(@entity, partner) - resolved).each do |question| %>
+        <%= button_to question, book_rag_chats_path(@book), params: { question: question },
+                      class: "rag-examples__question", form: { data: { turbo_frame: "_top" } } %>
       <% end %>
     </article>
   <% end %>

@@ -1,0 +1,44 @@
+<%# Carte du lecteur : dans le turbo-frame à côté du graphe, ou en page entière si on ouvre le lien directement %>
+<% stats = @map[:stats] %>
+<div class="page page--narrow">
+  <%= link_to "← Graphe", book_graph_path(@book), class: "back-link" %>
+  <%= turbo_frame_tag "exploration", target: "_top" do %>
+    <section class="exploration" data-exploration-target="map"
+             data-map="<%= @map.slice(:visited, :frontier, :traversed, :trail, :chapters).to_json %>">
+      <h2 class="source-title">Mon exploration</h2>
+      <% if @map[:visited].empty? %>
+        <p class="text-muted">Ouvrez des fiches ou interrogez le livre : votre parcours s'affichera ici et sur le graphe.</p>
+      <% else %>
+        <label>
+          <input type="checkbox" checked data-exploration-target="toggle" data-action="exploration#toggle">
+          Afficher mon parcours sur le graphe
+        </label>
+        <dl class="exploration__stats">
+          <% [["Personnages", stats[:characters_visited], stats[:characters_total]],
+              ["Entités", stats[:entities_visited], stats[:entities_total]],
+              ["Relations", stats[:relations_traversed], stats[:relations_total]],
+              ["Chapitres", stats[:chapters_touched], stats[:chapters_total]]].each do |label, done, total| %>
+            <dt><%= label %></dt>
+            <dd><%= done %>/<%= total %> <progress value="<%= done %>" max="<%= [total, 1].max %>" aria-label="<%= label %>"></progress></dd>
+          <% end %>
+        </dl>
+        <ul class="exploration__legend">
+          <li><i class="map-mark map-mark--visited"></i> visité</li>
+          <li><i class="map-mark map-mark--frontier"></i> à découvrir</li>
+          <li><i class="map-mark map-mark--unseen"></i> pas encore exploré</li>
+          <li><i class="map-mark map-mark--trod"></i> lien parcouru</li>
+          <li><i class="map-mark map-mark--asked">?</i> question posée</li>
+        </ul>
+        <button type="button" class="btn btn-outline-primary btn-sm" data-action="graph#revealMap">Ajouter mon parcours au graphe</button>
+      <% end %>
+
+      <% if @questions.any? %>
+        <h3>Mes questions</h3>
+        <% @questions.each do |question| %>
+          <%= render "explorations/question", book: @book, question: question[:question],
+                     chat_id: (question[:chat_id] if question[:chat_id].in?(@rag_chat_ids)) %>
+        <% end %>
+      <% end %>
+    </section>
+  <% end %>
+</div>

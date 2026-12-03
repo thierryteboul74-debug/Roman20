@@ -5,12 +5,15 @@ import { Controller } from "@hotwired/stimulus"
 //  - clic : fiche de l'entité, rendue par Rails dans le turbo-frame « entity_sheet » ;
 //  - « Développer » ou double-clic : ajoute les voisins contenus dans la fiche (data-neighbours) ;
 //  - types, nombre d'entités et chapitres (book_strip_controller.js) : le graphe est rechargé ;
+//  - carte du lecteur (exploration_controller.js) : entités visitées, à découvrir, liens parcourus, fil d'Ariane ;
 //  - nombre de relations et confiance : filtrés ici, sans appel au serveur.
 const SVG = "http://www.w3.org/2000/svg"
 const DOUBLE_CLICK_MS = 350
 const DRAG_THRESHOLD = 4 // px : en dessous, un appui est un clic
 const RELOAD_MS = 350     // attente après le dernier réglage avant de recharger
 const MAX_EDGES = 400     // relations demandées au serveur, filtrées ensuite ici
+const TRAIL_LENGTH = 12   // dernières fiches ouvertes reliées sur la carte
+const FRONTIER_ADDED = 15 // entités « à découvrir » ajoutées avec le parcours
 const MIN_ZOOM = 0.15
 const DENSE = 80         // au-delà, seuls les noms des grandes entités sont affichés
 
@@ -26,10 +29,10 @@ function svg(name, attributes = {}, parent = null) {
 }
 
 export default class extends Controller {
-  static targets = ["svg", "world", "edges", "nodes", "status", "sheet", "hint", "entity", "focus",
+  static targets = ["svg", "world", "edges", "nodes", "status", "sheet", "hint", "entity", "focus", "trail",
                     "type", "typeCount", "range"]
   static values = {
-    dataUrl: String, entityUrl: String,
+    dataUrl: String, entityUrl: String, factUrl: String,
     types: { type: String, default: "character,location" },
     nodeCount: { type: Number, default: 20 },
     edgeCount: { type: Number, default: 40 },
@@ -45,6 +48,8 @@ export default class extends Controller {
     this.pairs = []
     this.selected = null
     this.chapters = null // chapitres choisis : { from, to }, ou null pour le livre entier
+    this.map = null      // carte du lecteur, ou null si elle est masquée ou vide
+    this.trail = []
   }
 
   async connect() {
@@ -54,6 +59,7 @@ export default class extends Controller {
     this.clear()
     this.resizeObserver = new ResizeObserver(() => this.resize())
     this.resizeObserver.observe(this.svgTarget)
+    this.dispatch("ready")
     this.d3 = await import("d3-force") // chargé seulement sur cette page
     if (this.element.isConnected) this.load()
   }
@@ -159,9 +165,10 @@ export default class extends Controller {
       const target = this.nodes.get(link.target)
       if (source === target) return
       const key = [source.id, target.id].sort((a, b) => a - b).join("-")
-      if (!pairs.has(key)) pairs.set(key, { source, target, labels: new Set(), count: 0, focus: false })
+      if (!pairs.has(key)) pairs.set(key, { source, target, labels: new Set(), ids: [], best: link, focus: false })
       pairs.get(key).labels.add(link.label)
-      pairs.get(key).count += 1
+      pairs.get(key).ids.push(link.id)
+      if (link.confidence > pairs.get(key).best.confidence) pairs.get(key).best = link
       pairs.get(key).focus ||= this.isFocusLink(link.id)
     })
     this.pairs = [...pairs.values()]
@@ -176,16 +183,21 @@ export default class extends Controller {
     const group = svg("g", { class: `graph-node graph-node--${node.type}`, tabindex: 0, role: "button",
                              "aria-label": node.name, "data-id": node.id }, this.nodesTarget)
     group.classList.toggle("is-large", size > 14)
-    svg("circle", { r: size }, group)
+    svg("circle", { class: "graph-node__ring", r: size + 5 }, group)
+    svg("circle", { class: "graph-node__dot", r: size }, group)
     svg("text", { y: size + 13, "text-anchor": "middle" }, group).textContent = node.name
+    svg("text", { class: "graph-node__step", x: -size - 3, y: -size + 2, "text-anchor": "end" }, group)
+    const pin = svg("g", { class: "graph-node__pin", transform: `translate(${size * 0.8},${-size * 0.8})` }, group)
+    svg("circle", { r: 8 }, pin)
+    svg("text", { y: 4, "text-anchor": "middle" }, pin).textContent = "?"
     return group
   }
 
-  // Trait fin, un peu plus épais s'il y a plusieurs relations ; le trait invisible facilite le survol.
+  // Le trait invisible facilite le survol.
   buildEdge(pair) {
-    const group = svg("g", { class: "graph-edge" }, this.edgesTarget)
+    const group = svg("g", { class: "graph-edge", "data-relation-id": pair.best.id }, this.edgesTarget)
     pair.element = group
-    pair.lines = [svg("line", { "stroke-width": Math.min(2.2, 0.8 + 0.35 * (pair.count - 1)) }, group),
+    pair.lines = [svg("line", {}, group),
                   svg("line", { class: "graph-edge__hit" }, group)]
     pair.text = svg("text", { "text-anchor": "middle" }, group)
     pair.text.textContent = [...pair.labels].join(" · ")
@@ -225,6 +237,7 @@ export default class extends Controller {
       text.setAttribute("x", (source.x + target.x) / 2)
       text.setAttribute("y", (source.y + target.y) / 2)
     })
+    this.trailTarget.setAttribute("points", this.trail.map((node) => `${node.x},${node.y}`).join(" "))
     if (this.autoFit && this.simulation.alpha() < 0.25) this.frameAll()
   }
 
@@ -241,6 +254,52 @@ export default class extends Controller {
       element.classList.toggle("is-near", near)
       element.classList.toggle("is-dim", this.selected !== null && !near)
     })
+    this.paintMap()
+  }
+
+  // ---------- Carte du lecteur ----------
+
+  showMap({ detail: { map } }) {
+    this.map = map && map.visited.length > 0 ? map : null // rien à montrer tant que rien n'est exploré
+    this.paintMap()
+  }
+
+  paintMap() {
+    const visited = new Map((this.map?.visited || []).map((entity) => [entity.id, entity]))
+    const frontier = new Set((this.map?.frontier || []).map((entity) => entity.id))
+    const passes = new Map((this.map?.traversed || []).map((link) => [link.id, link.count]))
+    const steps = (this.map?.trail || []).slice(-TRAIL_LENGTH).filter((step) => this.nodes.has(step.id))
+
+    this.nodes.forEach(({ id, element }) => {
+      if (!element) return
+      element.classList.toggle("is-visited", visited.has(id))
+      element.classList.toggle("is-frontier", frontier.has(id))
+      element.classList.toggle("is-unseen", this.map !== null && !visited.has(id))
+      element.classList.toggle("is-asked", visited.get(id)?.questions > 0)
+      element.querySelector(".graph-node__step").textContent =
+        steps.filter((step) => step.id === id).map((step) => step.step).slice(-2).join(", ")
+    })
+    // Trait fin, un peu plus épais s'il y a plusieurs relations, ou à chaque passage du lecteur
+    this.pairs.forEach(({ ids, element, lines }) => {
+      const count = Math.max(0, ...ids.map((id) => passes.get(id) || 0))
+      element.classList.toggle("is-trod", count > 0)
+      element.classList.toggle("is-unseen", this.map !== null && count === 0)
+      lines[0].setAttribute("stroke-width", count > 0 ? Math.min(4, 1.8 + 0.6 * count) : Math.min(2.2, 0.45 + 0.35 * ids.length))
+    })
+    this.trail = steps.length > 1 ? steps.map((step) => this.nodes.get(step.id)) : []
+    this.trailTarget.setAttribute("points", this.trail.map((node) => `${node.x},${node.y}`).join(" "))
+  }
+
+  // Ajoute au graphe les entités visitées et les plus proches à découvrir (types cochés seulement)
+  revealMap() {
+    if (!this.map || !this.d3) return
+    const types = this.typesValue.split(",")
+    const nodes = [...this.map.visited, ...this.map.frontier.slice(0, FRONTIER_ADDED)].filter((node) => types.includes(node.type))
+    this.autoFit = true
+    const added = this.merge({ nodes, edges: this.map.traversed })
+    this.showCounts(added.nodes || added.links
+      ? `+${plural(added.nodes, "entité")}, +${plural(added.links, "relation")} — `
+      : "Votre parcours est déjà affiché — ")
   }
 
   showCounts(prefix = "") {
@@ -318,6 +377,12 @@ export default class extends Controller {
 
   // ---------- Fiche de l'entité ----------
 
+  // Geste du lecteur : enregistré dans son parcours (un double-clic l'est par expand)
+  open(id, { expand = false } = {}) {
+    if (!expand) this.dispatch("opened", { detail: { id } })
+    this.select(id, { expand })
+  }
+
   select(id, { expand = false } = {}) {
     this.selected = id
     this.expandWhenLoaded = expand
@@ -339,6 +404,7 @@ export default class extends Controller {
 
   expand() {
     const id = Number(this.entityTarget.dataset.entityId)
+    this.dispatch("expanded", { detail: { id } })
     const added = this.merge(JSON.parse(this.entityTarget.dataset.neighbours), id)
     this.showCounts(added.nodes || added.links
       ? `+${plural(added.nodes, "entité")}, +${plural(added.links, "relation")} — `
@@ -356,6 +422,12 @@ export default class extends Controller {
     this.close()
     this.draw()
     this.showCounts()
+  }
+
+  // Citation qui prouve un lien, dans le tiroir des sources
+  openLink(id) {
+    this.dispatch("linked", { detail: { id } })
+    document.getElementById("source_drawer").src = this.factUrlValue.replace("RELATION_ID", id)
   }
 
   close() {
@@ -389,7 +461,7 @@ export default class extends Controller {
   grab(event) {
     if (event.button !== 0) return
     this.svgTarget.setPointerCapture(event.pointerId)
-    this.pointer = { node: this.nodeAt(event), startX: event.clientX, startY: event.clientY,
+    this.pointer = { node: this.nodeAt(event), relationId: event.target.closest(".graph-edge")?.dataset.relationId, startX: event.clientX, startY: event.clientY,
                      viewX: this.view.x, viewY: this.view.y, moved: false }
   }
 
@@ -419,10 +491,14 @@ export default class extends Controller {
     if (!pointer) return
     if (pointer.moved) {
       this.simulation?.alphaTarget(0)
-    } else if (pointer.node && event.type === "pointerup") {
+    } else if (event.type !== "pointerup") {
+      return // geste interrompu par le navigateur
+    } else if (pointer.relationId) {
+      this.openLink(Number(pointer.relationId))
+    } else if (pointer.node) {
       const again = this.lastClick?.id === pointer.node.id && event.timeStamp - this.lastClick.at < DOUBLE_CLICK_MS
       this.lastClick = again ? null : { id: pointer.node.id, at: event.timeStamp }
-      this.select(pointer.node.id, { expand: again })
+      this.open(pointer.node.id, { expand: again })
     }
   }
 
@@ -430,7 +506,7 @@ export default class extends Controller {
     const node = this.nodeAt(event)
     if (!node || !["Enter", " "].includes(event.key)) return
     event.preventDefault()
-    this.select(node.id)
+    this.open(node.id)
   }
 
   wheel(event) {
