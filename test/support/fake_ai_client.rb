@@ -1,6 +1,7 @@
 # Faux client IA déterministe et GRATUIT pour les tests (aucun appel réseau).
 #  - embed : sac de mots haché en 1536 dimensions (des textes proches ont des vecteurs proches) ;
-#  - complete_json : extraction KG à partir d'un petit dictionnaire de noms, ou scores de rerank.
+#  - complete_json : extraction KG à partir d'un petit dictionnaire de noms, scores de rerank, résumés,
+#    ou contrôle d'équivalence de questions (cache des réponses).
 # Il compte les appels et peut simuler des erreurs (fail_on) pour tester la reprise.
 class FakeAiClient
   Result = Roman::Ai::RubyLlmClient::Result
@@ -24,7 +25,8 @@ class FakeAiClient
   def complete_json(model:, system:, prompt:, schema:, max_tokens:)
     raise Faraday::TimeoutError, "simulated timeout" if @fail_on.call(prompt)
 
-    kind = if schema.dig(:properties, :scores) then :rerank
+    kind = if schema.dig(:properties, :equivalent) then :equivalence
+           elsif schema.dig(:properties, :scores) then :rerank
            elsif schema.dig(:properties, :events) then :chapter_summary
            elsif schema.dig(:properties, :itinerary) then :book_summary
            else :extraction
@@ -92,6 +94,17 @@ class FakeAiClient
       "itinerary" => places.map { |p| { "place" => p, "chapters" => [1], "transport_to_next" => "" } },
       "characters" => [{ "name" => "Phileas Fogg", "role" => "héros", "evolution" => "s'ouvre aux autres" }],
       "themes" => ["Le voyage"], "ending" => "Fogg revient à Londres." }
+  end
+
+  # Contrôle d'équivalence du cache : équivalentes si elles citent les mêmes noms propres dans le même
+  # ordre (premier mot de la question ignoré) ; « Fix soupçonne Fogg » ≠ « Fogg soupçonne Fix ».
+  def equivalence(prompt)
+    names = lambda do |question|
+      question.to_s.split(/\s+/).drop(1).join(" ").scan(/\b[[:upper:]][[:alpha:]-]+/)
+    end
+    a = names.call(prompt[/Question A : (.*)$/, 1])
+    b = names.call(prompt[/Question B : (.*)$/, 1])
+    { "equivalent" => a == b, "reason" => a == b ? "mêmes noms, même ordre" : "noms ou rôles différents" }
   end
 
   def rerank(prompt)

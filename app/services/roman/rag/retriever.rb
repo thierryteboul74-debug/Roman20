@@ -25,9 +25,10 @@ module Roman
         @navigator = GraphNavigator.new(graph_version)
       end
 
-      def call(question, preferred_entity_ids: [])
-        analysis = QueryAnalyzer.call(question)
-        query_vectors = @gateway.embed_for_conversation([analysis.original, analysis.enriched], chat: @chat)
+      # analysis et query_vectors peuvent être fournis par l'appelant (Answerer : déjà calculés pour le cache).
+      def call(question, preferred_entity_ids: [], analysis: nil, query_vectors: nil)
+        analysis ||= QueryAnalyzer.call(question)
+        query_vectors ||= self.class.embed(analysis, chat: @chat, gateway: @gateway)
         matches = Roman::AliasResolver.new(@graph, preferred_entity_ids: preferred_entity_ids).resolve(question)
         entity_ids = matches.map(&:entity_id).uniq
         channels = {
@@ -47,6 +48,11 @@ module Roman
                       analysis: analysis, entity_ids: entity_ids, navigator: @navigator,
                       chapter_ids: rank_chapters(units, query_vectors[0], entity_ids),
                       macro_ids: rank_macros(units, query_vectors[0]))
+      end
+
+      # Vecteurs de la question d'origine et de la question enrichie (un seul appel d'embeddings).
+      def self.embed(analysis, chat:, gateway:)
+        gateway.embed_for_conversation([analysis.original, analysis.enriched], chat: chat)
       end
 
       # Résumés de chapitres et synopsis de la version de corpus (prompt courant), s'ils existent.

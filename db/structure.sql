@@ -115,6 +115,30 @@ END $$;
 
 
 --
+-- Name: roman_guard_answer_record(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.roman_guard_answer_record() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  IF TG_OP = 'DELETE' THEN RETURN OLD; END IF;
+  IF TG_OP = 'UPDATE' AND
+     (to_jsonb(NEW) - ARRAY['reuse_count', 'feedback_up', 'feedback_down', 'revoked_at', 'updated_at', 'origin_message_id'])
+       IS DISTINCT FROM (to_jsonb(OLD) - ARRAY['reuse_count', 'feedback_up', 'feedback_down', 'revoked_at', 'updated_at', 'origin_message_id']) THEN
+    RAISE EXCEPTION USING ERRCODE = '23000',
+      MESSAGE = format('roman: answer_record %s figé (seuls compteurs, avis et retrait du partage sont modifiables)', OLD.id);
+  END IF;
+  IF TG_OP = 'UPDATE' AND NEW.origin_message_id IS DISTINCT FROM OLD.origin_message_id
+     AND NEW.origin_message_id IS NOT NULL THEN
+    RAISE EXCEPTION USING ERRCODE = '23000',
+      MESSAGE = format('roman: answer_record %s : le message d''origine ne peut qu''être mis à vide', OLD.id);
+  END IF;
+  RETURN NEW;
+END $$;
+
+
+--
 -- Name: roman_guard_corpus_child(); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -216,6 +240,23 @@ BEGIN
     END IF;
     NEW.sealed_at := COALESCE(NEW.sealed_at, now());
   END IF;
+  RETURN NEW;
+END $$;
+
+
+--
+-- Name: roman_guard_exploration_event(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.roman_guard_exploration_event() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  IF TG_OP = 'UPDATE' THEN
+    RAISE EXCEPTION USING ERRCODE = '23000',
+      MESSAGE = 'roman: exploration_events est en insertion seule (UPDATE interdit)';
+  END IF;
+  IF TG_OP = 'DELETE' THEN RETURN OLD; END IF;
   RETURN NEW;
 END $$;
 
@@ -661,9 +702,9 @@ CREATE TABLE public.ai_spend_entries (
     CONSTRAINT ase_adjustment_shape CHECK ((((entry_kind)::text <> 'adjustment'::text) OR ((adjusts_entry_id IS NOT NULL) AND (adjustment_reason IS NOT NULL) AND ((status)::text = 'settled'::text) AND (reserved_usd = (0)::numeric)))),
     CONSTRAINT ase_charge_amounts CHECK ((((entry_kind)::text <> 'charge'::text) OR ((reserved_usd >= (0)::numeric) AND ((actual_usd IS NULL) OR (actual_usd >= (0)::numeric))))),
     CONSTRAINT ase_kind_values CHECK (((entry_kind)::text = ANY ((ARRAY['charge'::character varying, 'adjustment'::character varying])::text[]))),
-    CONSTRAINT ase_purpose_values CHECK (((purpose)::text = ANY ((ARRAY['embedding'::character varying, 'kg_extraction'::character varying, 'kg_consolidation'::character varying, 'evaluation_judge'::character varying, 'summary'::character varying, 'rerank'::character varying, 'chat_answer'::character varying, 'query_embedding'::character varying])::text[]))),
+    CONSTRAINT ase_purpose_values CHECK (((purpose)::text = ANY ((ARRAY['embedding'::character varying, 'kg_extraction'::character varying, 'kg_consolidation'::character varying, 'evaluation_judge'::character varying, 'summary'::character varying, 'rerank'::character varying, 'chat_answer'::character varying, 'query_embedding'::character varying, 'cache_check'::character varying])::text[]))),
     CONSTRAINT ase_reserved_no_actual CHECK ((((status)::text <> 'reserved'::text) OR (actual_usd IS NULL))),
-    CONSTRAINT ase_scope_purpose CHECK (((((scope)::text = 'pipeline'::text) AND ((purpose)::text = ANY ((ARRAY['embedding'::character varying, 'kg_extraction'::character varying, 'kg_consolidation'::character varying, 'evaluation_judge'::character varying, 'summary'::character varying])::text[])) AND (pipeline_run_id IS NOT NULL)) OR (((scope)::text = 'conversation'::text) AND ((purpose)::text = ANY ((ARRAY['rerank'::character varying, 'chat_answer'::character varying, 'query_embedding'::character varying])::text[])) AND (chat_id IS NOT NULL)))),
+    CONSTRAINT ase_scope_purpose CHECK (((((scope)::text = 'pipeline'::text) AND ((purpose)::text = ANY ((ARRAY['embedding'::character varying, 'kg_extraction'::character varying, 'kg_consolidation'::character varying, 'evaluation_judge'::character varying, 'summary'::character varying])::text[])) AND (pipeline_run_id IS NOT NULL)) OR (((scope)::text = 'conversation'::text) AND ((purpose)::text = ANY ((ARRAY['rerank'::character varying, 'chat_answer'::character varying, 'query_embedding'::character varying, 'cache_check'::character varying])::text[])) AND (chat_id IS NOT NULL)))),
     CONSTRAINT ase_scope_values CHECK (((scope)::text = ANY ((ARRAY['pipeline'::character varying, 'conversation'::character varying])::text[]))),
     CONSTRAINT ase_settled_has_actual CHECK ((((status)::text <> 'settled'::text) OR ((actual_usd IS NOT NULL) AND (settled_at IS NOT NULL)))),
     CONSTRAINT ase_status_values CHECK (((status)::text = ANY ((ARRAY['reserved'::character varying, 'settled'::character varying, 'released'::character varying, 'unknown'::character varying])::text[]))),
@@ -688,6 +729,109 @@ CREATE SEQUENCE public.ai_spend_entries_id_seq
 --
 
 ALTER SEQUENCE public.ai_spend_entries_id_seq OWNED BY public.ai_spend_entries.id;
+
+
+--
+-- Name: answer_record_uses; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.answer_record_uses (
+    id bigint NOT NULL,
+    answer_record_id bigint NOT NULL,
+    chat_id bigint NOT NULL,
+    message_id bigint NOT NULL,
+    kind character varying NOT NULL,
+    match_level character varying,
+    similarity double precision,
+    verified_by_llm boolean DEFAULT false NOT NULL,
+    feedback integer,
+    created_at timestamp(6) without time zone NOT NULL,
+    updated_at timestamp(6) without time zone NOT NULL,
+    CONSTRAINT answer_record_uses_feedback_values CHECK (((feedback IS NULL) OR (feedback = ANY (ARRAY['-1'::integer, 1])))),
+    CONSTRAINT answer_record_uses_kind_values CHECK (((kind)::text = ANY ((ARRAY['computed'::character varying, 'reused'::character varying])::text[]))),
+    CONSTRAINT answer_record_uses_level_iff_reused CHECK ((((kind)::text = 'reused'::text) = (match_level IS NOT NULL))),
+    CONSTRAINT answer_record_uses_level_values CHECK (((match_level IS NULL) OR ((match_level)::text = ANY ((ARRAY['exact'::character varying, 'similar'::character varying])::text[]))))
+);
+
+
+--
+-- Name: answer_record_uses_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.answer_record_uses_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: answer_record_uses_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.answer_record_uses_id_seq OWNED BY public.answer_record_uses.id;
+
+
+--
+-- Name: answer_records; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.answer_records (
+    id bigint NOT NULL,
+    book_id bigint NOT NULL,
+    graph_version_id bigint NOT NULL,
+    corpus_version_id bigint NOT NULL,
+    question text NOT NULL,
+    question_normalized text NOT NULL,
+    question_sha256 character varying NOT NULL,
+    question_embedding public.vector(1536),
+    intent character varying,
+    scope character varying,
+    keywords character varying[] DEFAULT '{}'::character varying[] NOT NULL,
+    reading_limit_chapter integer,
+    answer_prompt_sha256 character varying NOT NULL,
+    model character varying NOT NULL,
+    profile character varying,
+    payload jsonb DEFAULT '{}'::jsonb NOT NULL,
+    sources jsonb DEFAULT '[]'::jsonb NOT NULL,
+    answer text NOT NULL,
+    input_tokens integer,
+    output_tokens integer,
+    duration_ms integer,
+    cost_usd numeric(12,6) DEFAULT 0.0 NOT NULL,
+    shareable boolean DEFAULT false NOT NULL,
+    origin_message_id bigint,
+    reuse_count integer DEFAULT 0 NOT NULL,
+    feedback_up integer DEFAULT 0 NOT NULL,
+    feedback_down integer DEFAULT 0 NOT NULL,
+    revoked_at timestamp(6) without time zone,
+    created_at timestamp(6) without time zone NOT NULL,
+    updated_at timestamp(6) without time zone NOT NULL,
+    CONSTRAINT answer_records_answer_present CHECK ((length(answer) > 0)),
+    CONSTRAINT answer_records_counters_positive CHECK (((reuse_count >= 0) AND (feedback_up >= 0) AND (feedback_down >= 0))),
+    CONSTRAINT answer_records_prompt_sha256_format CHECK (((answer_prompt_sha256)::text ~ '^[0-9a-f]{64}$'::text)),
+    CONSTRAINT answer_records_question_sha256_format CHECK (((question_sha256)::text ~ '^[0-9a-f]{64}$'::text))
+);
+
+
+--
+-- Name: answer_records_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.answer_records_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: answer_records_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.answer_records_id_seq OWNED BY public.answer_records.id;
 
 
 --
@@ -1232,6 +1376,50 @@ ALTER SEQUENCE public.entity_mentions_id_seq OWNED BY public.entity_mentions.id;
 
 
 --
+-- Name: exploration_events; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.exploration_events (
+    id bigint NOT NULL,
+    user_id bigint NOT NULL,
+    book_id bigint NOT NULL,
+    graph_version_id bigint NOT NULL,
+    chat_id bigint,
+    message_id bigint,
+    kind character varying NOT NULL,
+    entity_id bigint,
+    relation_id bigint,
+    chunk_id bigint,
+    chapter_from integer,
+    chapter_to integer,
+    stable_key character varying,
+    payload jsonb DEFAULT '{}'::jsonb NOT NULL,
+    created_at timestamp(6) without time zone NOT NULL,
+    CONSTRAINT exploration_events_chapter_range CHECK (((chapter_from IS NULL) OR (chapter_to IS NULL) OR (chapter_from <= chapter_to))),
+    CONSTRAINT exploration_events_kind_values CHECK (((kind)::text = ANY ((ARRAY['entity_opened'::character varying, 'entity_expanded'::character varying, 'relation_opened'::character varying, 'passage_opened'::character varying, 'chapters_viewed'::character varying, 'question_asked'::character varying])::text[])))
+);
+
+
+--
+-- Name: exploration_events_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.exploration_events_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: exploration_events_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.exploration_events_id_seq OWNED BY public.exploration_events.id;
+
+
+--
 -- Name: genres; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -1747,6 +1935,20 @@ ALTER TABLE ONLY public.ai_spend_entries ALTER COLUMN id SET DEFAULT nextval('pu
 
 
 --
+-- Name: answer_record_uses id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.answer_record_uses ALTER COLUMN id SET DEFAULT nextval('public.answer_record_uses_id_seq'::regclass);
+
+
+--
+-- Name: answer_records id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.answer_records ALTER COLUMN id SET DEFAULT nextval('public.answer_records_id_seq'::regclass);
+
+
+--
 -- Name: artefacts id; Type: DEFAULT; Schema: public; Owner: -
 --
 
@@ -1835,6 +2037,13 @@ ALTER TABLE ONLY public.entity_aliases ALTER COLUMN id SET DEFAULT nextval('publ
 --
 
 ALTER TABLE ONLY public.entity_mentions ALTER COLUMN id SET DEFAULT nextval('public.entity_mentions_id_seq'::regclass);
+
+
+--
+-- Name: exploration_events id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.exploration_events ALTER COLUMN id SET DEFAULT nextval('public.exploration_events_id_seq'::regclass);
 
 
 --
@@ -1955,6 +2164,22 @@ ALTER TABLE ONLY public.ai_spend_entries
 
 
 --
+-- Name: answer_record_uses answer_record_uses_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.answer_record_uses
+    ADD CONSTRAINT answer_record_uses_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: answer_records answer_records_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.answer_records
+    ADD CONSTRAINT answer_records_pkey PRIMARY KEY (id);
+
+
+--
 -- Name: ar_internal_metadata ar_internal_metadata_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -2064,6 +2289,14 @@ ALTER TABLE ONLY public.entity_aliases
 
 ALTER TABLE ONLY public.entity_mentions
     ADD CONSTRAINT entity_mentions_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: exploration_events exploration_events_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.exploration_events
+    ADD CONSTRAINT exploration_events_pkey PRIMARY KEY (id);
 
 
 --
@@ -2251,6 +2484,55 @@ CREATE UNIQUE INDEX index_ai_spend_entries_provider_request ON public.ai_spend_e
 --
 
 CREATE INDEX index_ai_spend_entries_reserved_age ON public.ai_spend_entries USING btree (reserved_at) WHERE ((status)::text = 'reserved'::text);
+
+
+--
+-- Name: index_answer_record_uses_on_answer_record_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_answer_record_uses_on_answer_record_id ON public.answer_record_uses USING btree (answer_record_id);
+
+
+--
+-- Name: index_answer_record_uses_on_chat_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_answer_record_uses_on_chat_id ON public.answer_record_uses USING btree (chat_id);
+
+
+--
+-- Name: index_answer_record_uses_on_message_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX index_answer_record_uses_on_message_id ON public.answer_record_uses USING btree (message_id);
+
+
+--
+-- Name: index_answer_records_exact; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_answer_records_exact ON public.answer_records USING btree (graph_version_id, answer_prompt_sha256, question_sha256);
+
+
+--
+-- Name: index_answer_records_on_book_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_answer_records_on_book_id ON public.answer_records USING btree (book_id);
+
+
+--
+-- Name: index_answer_records_on_origin_message_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_answer_records_on_origin_message_id ON public.answer_records USING btree (origin_message_id);
+
+
+--
+-- Name: index_answer_records_on_question_embedding; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_answer_records_on_question_embedding ON public.answer_records USING hnsw (question_embedding public.vector_cosine_ops);
 
 
 --
@@ -2482,6 +2764,48 @@ CREATE INDEX index_entity_mentions_on_chunk_id ON public.entity_mentions USING b
 --
 
 CREATE UNIQUE INDEX index_entity_mentions_uniqueness ON public.entity_mentions USING btree (entity_id, chunk_id, start_char, end_char);
+
+
+--
+-- Name: index_exploration_events_on_chat_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_exploration_events_on_chat_id ON public.exploration_events USING btree (chat_id);
+
+
+--
+-- Name: index_exploration_events_on_entity_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_exploration_events_on_entity_id ON public.exploration_events USING btree (entity_id);
+
+
+--
+-- Name: index_exploration_events_on_graph_version_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_exploration_events_on_graph_version_id ON public.exploration_events USING btree (graph_version_id);
+
+
+--
+-- Name: index_exploration_events_on_message_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_exploration_events_on_message_id ON public.exploration_events USING btree (message_id);
+
+
+--
+-- Name: index_exploration_events_on_relation_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_exploration_events_on_relation_id ON public.exploration_events USING btree (relation_id);
+
+
+--
+-- Name: index_exploration_events_on_user_id_and_book_id_and_created_at; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_exploration_events_on_user_id_and_book_id_and_created_at ON public.exploration_events USING btree (user_id, book_id, created_at);
 
 
 --
@@ -2759,6 +3083,24 @@ ALTER TABLE public.ai_spend_entries ENABLE ALWAYS TRIGGER ai_spend_entries_no_tr
 
 
 --
+-- Name: answer_records answer_records_guard; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER answer_records_guard BEFORE INSERT OR DELETE OR UPDATE ON public.answer_records FOR EACH ROW EXECUTE FUNCTION public.roman_guard_answer_record();
+
+ALTER TABLE public.answer_records ENABLE ALWAYS TRIGGER answer_records_guard;
+
+
+--
+-- Name: answer_records answer_records_no_truncate; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER answer_records_no_truncate BEFORE TRUNCATE ON public.answer_records FOR EACH STATEMENT EXECUTE FUNCTION public.roman_forbid_truncate();
+
+ALTER TABLE public.answer_records ENABLE ALWAYS TRIGGER answer_records_no_truncate;
+
+
+--
 -- Name: chapters chapters_guard; Type: TRIGGER; Schema: public; Owner: -
 --
 
@@ -2903,6 +3245,24 @@ ALTER TABLE public.entity_mentions ENABLE ALWAYS TRIGGER entity_mentions_no_trun
 
 
 --
+-- Name: exploration_events exploration_events_guard; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER exploration_events_guard BEFORE INSERT OR DELETE OR UPDATE ON public.exploration_events FOR EACH ROW EXECUTE FUNCTION public.roman_guard_exploration_event();
+
+ALTER TABLE public.exploration_events ENABLE ALWAYS TRIGGER exploration_events_guard;
+
+
+--
+-- Name: exploration_events exploration_events_no_truncate; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER exploration_events_no_truncate BEFORE TRUNCATE ON public.exploration_events FOR EACH STATEMENT EXECUTE FUNCTION public.roman_forbid_truncate();
+
+ALTER TABLE public.exploration_events ENABLE ALWAYS TRIGGER exploration_events_no_truncate;
+
+
+--
 -- Name: graph_versions graph_versions_guard; Type: TRIGGER; Schema: public; Owner: -
 --
 
@@ -3014,6 +3374,22 @@ ALTER TABLE ONLY public.ai_spend_entries
 
 ALTER TABLE ONLY public.ai_spend_entries
     ADD CONSTRAINT fk_ai_spend_entries_pipeline_run FOREIGN KEY (pipeline_run_id) REFERENCES public.pipeline_runs(id);
+
+
+--
+-- Name: answer_record_uses fk_answer_record_uses_message; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.answer_record_uses
+    ADD CONSTRAINT fk_answer_record_uses_message FOREIGN KEY (chat_id, message_id) REFERENCES public.messages(chat_id, id) ON DELETE CASCADE;
+
+
+--
+-- Name: answer_records fk_answer_records_graph_version; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.answer_records
+    ADD CONSTRAINT fk_answer_records_graph_version FOREIGN KEY (book_id, graph_version_id, corpus_version_id) REFERENCES public.graph_versions(book_id, id, corpus_version_id);
 
 
 --
@@ -3217,6 +3593,14 @@ ALTER TABLE ONLY public.pipeline_runs
 
 
 --
+-- Name: exploration_events fk_rails_02ff026b01; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.exploration_events
+    ADD CONSTRAINT fk_rails_02ff026b01 FOREIGN KEY (entity_id) REFERENCES public.entities(id);
+
+
+--
 -- Name: chapters fk_rails_0baf86d10d; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -3230,6 +3614,22 @@ ALTER TABLE ONLY public.chapters
 
 ALTER TABLE ONLY public.messages
     ADD CONSTRAINT fk_rails_0f670de7ba FOREIGN KEY (chat_id) REFERENCES public.chats(id);
+
+
+--
+-- Name: answer_records fk_rails_1630492a2c; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.answer_records
+    ADD CONSTRAINT fk_rails_1630492a2c FOREIGN KEY (book_id) REFERENCES public.books(id);
+
+
+--
+-- Name: exploration_events fk_rails_1d987dbd43; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.exploration_events
+    ADD CONSTRAINT fk_rails_1d987dbd43 FOREIGN KEY (message_id) REFERENCES public.messages(id) ON DELETE CASCADE;
 
 
 --
@@ -3273,6 +3673,54 @@ ALTER TABLE ONLY public.books
 
 
 --
+-- Name: exploration_events fk_rails_5dd4628128; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.exploration_events
+    ADD CONSTRAINT fk_rails_5dd4628128 FOREIGN KEY (user_id) REFERENCES public.users(id) ON DELETE CASCADE;
+
+
+--
+-- Name: answer_records fk_rails_5fe30fd54c; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.answer_records
+    ADD CONSTRAINT fk_rails_5fe30fd54c FOREIGN KEY (origin_message_id) REFERENCES public.messages(id) ON DELETE SET NULL;
+
+
+--
+-- Name: exploration_events fk_rails_630d47a120; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.exploration_events
+    ADD CONSTRAINT fk_rails_630d47a120 FOREIGN KEY (graph_version_id) REFERENCES public.graph_versions(id);
+
+
+--
+-- Name: exploration_events fk_rails_86e2d45f37; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.exploration_events
+    ADD CONSTRAINT fk_rails_86e2d45f37 FOREIGN KEY (chat_id) REFERENCES public.chats(id) ON DELETE CASCADE;
+
+
+--
+-- Name: answer_record_uses fk_rails_950d68249d; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.answer_record_uses
+    ADD CONSTRAINT fk_rails_950d68249d FOREIGN KEY (answer_record_id) REFERENCES public.answer_records(id) ON DELETE CASCADE;
+
+
+--
+-- Name: exploration_events fk_rails_97b0b8c89d; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.exploration_events
+    ADD CONSTRAINT fk_rails_97b0b8c89d FOREIGN KEY (book_id) REFERENCES public.books(id);
+
+
+--
 -- Name: active_storage_variant_records fk_rails_993965df05; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -3294,6 +3742,14 @@ ALTER TABLE ONLY public.relations
 
 ALTER TABLE ONLY public.chats
     ADD CONSTRAINT fk_rails_a08c2be551 FOREIGN KEY (book_id) REFERENCES public.books(id);
+
+
+--
+-- Name: exploration_events fk_rails_a746f86154; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.exploration_events
+    ADD CONSTRAINT fk_rails_a746f86154 FOREIGN KEY (relation_id) REFERENCES public.relations(id);
 
 
 --
@@ -3334,6 +3790,14 @@ ALTER TABLE ONLY public.users_books
 
 ALTER TABLE ONLY public.chats
     ADD CONSTRAINT fk_rails_e555f43151 FOREIGN KEY (user_id) REFERENCES public.users(id);
+
+
+--
+-- Name: exploration_events fk_rails_e8aa00cb92; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.exploration_events
+    ADD CONSTRAINT fk_rails_e8aa00cb92 FOREIGN KEY (chunk_id) REFERENCES public.chunks(id);
 
 
 --
@@ -3383,6 +3847,8 @@ ALTER TABLE ONLY public.relations
 SET search_path TO "$user", public;
 
 INSERT INTO "schema_migrations" (version) VALUES
+('20261202200030'),
+('20261202200029'),
 ('20261202200028'),
 ('20261202200027'),
 ('20261202200026'),

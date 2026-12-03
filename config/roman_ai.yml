@@ -51,6 +51,16 @@ default: &default
       causal:       { passages: 5, macro_top: 1, chapter_summaries: 3, macro_summaries: 3, synopsis: false, max_output_tokens: 850 }
       interpretive: { passages: 6, macro_top: 0, chapter_summaries: 8, macro_summaries: 6, synopsis: true,  max_output_tokens: 1100 }
       global:       { passages: 4, macro_top: 0, chapter_summaries: 0, macro_summaries: 6, synopsis: true,  max_output_tokens: 1500 }
+  answer_cache:                 # étape 5.3 : réponses conservées et partagées entre lecteurs (même graphe)
+    enabled: true
+    candidate_similarity: 0.85  # N2 : similarité cosinus minimale d'une question candidate (avec contrôle IA)
+    strict_similarity: 0.95     # N2 sans contrôle IA : seuil exigé
+    candidates: 3               # questions voisines soumises au contrôle d'équivalence
+    verify_with_llm: true       # N3 : contrôle d'équivalence par le modèle ci-dessous (≈ 0,0001 $)
+    provider: openai
+    model: gpt-4o-mini
+    max_output_tokens: 120
+    revoke_after_down: 1        # avis 👎 qui retirent une réponse du partage (si plus de 👎 que de 👍)
   finalization:
     lock_timeout: 30s
   budget:

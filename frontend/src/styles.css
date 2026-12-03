@@ -179,3 +179,45 @@ button.small:hover:not(.primary) { border-color: var(--accent); color: var(--acc
 .chapter-card { border-color: var(--copper); font-size: 14px; }
 .chapter-card + #entity-slot:not(:empty) { margin-top: 0; }
 .book-bar.preamble span, .chapter-bars span.preamble { background: repeating-linear-gradient(45deg, var(--muted) 0 2px, transparent 2px 5px) !important; opacity: .6; }
+
+/* --- Étape 5.3 : réponses conservées et carte du lecteur ----------------------------------------- */
+.badge.cached { border-color: var(--C); color: var(--C); background: #4d77440f; }
+.feedback { display: flex; align-items: center; gap: 8px; margin: 6px 0 2px; }
+.feedback .fb { background: var(--panel); border: 1px solid var(--border); border-radius: 999px; padding: 0 8px; line-height: 1.6; filter: grayscale(1); opacity: .7; }
+.feedback .fb:hover, .feedback .fb.on { filter: none; opacity: 1; border-color: var(--accent); }
+.feedback .link { margin-left: auto; }
+.explo-toggle { display: flex; gap: 6px; align-items: center; margin-bottom: 6px; }
+.explo-stats { display: grid; gap: 4px; margin: 4px 0 8px; }
+.explo-row { display: grid; grid-template-columns: 82px 64px 1fr; align-items: center; gap: 6px; }
+.explo-row b { font-variant-numeric: tabular-nums; text-align: right; }
+.explo-row i { height: 6px; background: var(--sand); border-radius: 999px; overflow: hidden; }
+.explo-row em { display: block; height: 100%; background: var(--copper); border-radius: 999px; }
+.explo-legend { display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 4px 0 8px; color: var(--muted); }
+.explo-legend span { display: inline-flex; align-items: center; gap: 5px; }
+.lg { display: inline-block; width: 12px; height: 12px; border-radius: 50%; font-style: normal; }
+.lg.visited { background: var(--accent); }
+.lg.frontier { border: 2px dashed var(--copper); }
+.lg.fog { background: var(--accent); opacity: .35; filter: saturate(.3); }
+.lg.trod { width: 18px; height: 3px; border-radius: 2px; background: var(--accent-dark); }
+.lg.pin { width: 14px; height: 14px; background: var(--copper); color: #fff; font-size: 10px; font-weight: 700; text-align: center; line-height: 14px; }
+.explo-questions summary { cursor: pointer; color: var(--accent); font-weight: 600; margin: 8px 0 4px; }
+.explo-questions summary .link { margin-left: 8px; }
+.explo-mini { margin-left: auto; }
+/* brouillard : non visité atténué et désaturé, libellé toujours lisible */
+.node.unseen circle:not(.ring) { opacity: .45; filter: saturate(.35); }
+.node.unseen text { opacity: .8; }
+.node.visited circle:not(.ring) { stroke: var(--accent-dark); stroke-width: 2px; }
+.node.frontier circle:not(.ring) { opacity: .7; }
+.node .ring { fill: none; stroke: var(--copper); stroke-width: 1.6px; stroke-dasharray: 3 3; }
+.node text.step { font-size: calc(var(--label, 11px) - 2px); fill: var(--copper); font-weight: 700; }
+.node .pin { cursor: pointer; }
+.node .pin circle { fill: var(--copper); stroke: var(--panel); stroke-width: 1.5px; }
+.node .pin text { fill: #fff; font-size: 10px; font-weight: 700; stroke: none; pointer-events: none; }
+.edge.unseen line:not(.hit) { stroke-opacity: .22; }
+.edge.trod line:not(.hit) { stroke: var(--accent-dark); stroke-opacity: .9; }
+.edge { cursor: pointer; }
+.trail polyline { fill: none; stroke: var(--copper); stroke-width: 1.5px; stroke-dasharray: 2 5; stroke-linecap: round; opacity: .85; pointer-events: none; }
+.book-bar { position: relative; }
+.book-bar .heat { position: absolute; left: 1px; right: 1px; bottom: -5px; height: 3px; border-radius: 2px; background: var(--copper); }
+.book-bar .heat.viewed { box-shadow: 0 1px 0 var(--accent-dark); }
+.resolved { margin: 8px 0; }

@@ -56,15 +56,44 @@ module Api
                        parent_level: chunk.parent&.level }
       end
 
-      # POST /api/v1/works/:id/ask { question, chat_id? } : réponse RAG + GraphRAG et TOUT le contexte utilisé.
+      # POST /api/v1/works/:id/ask { question, chat_id?, fresh? } : réponse RAG + GraphRAG et TOUT le contexte utilisé.
+      # Une question autonome déjà résolue sur ce graphe est resservie (cached: true, sans appel au modèle de
+      # réponse) ; fresh: true (« Régénérer ») force un nouveau calcul.
       def ask
         question = params.require(:question).to_s.strip
         chat = conversation
         spent_before = AiBudget.current.reload.spent_usd
         started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
         answerer = Roman::Rag::Answerer.new(chat)
-        answer = answerer.call(question)
+        answer = answerer.call(question, fresh: ActiveModel::Type::Boolean.new.cast(params[:fresh]) == true)
+        record_question(question, chat, answer, answerer)
         render json: answer_json(question, chat, answer, answerer, started, spent_before)
+      end
+
+      # GET /api/v1/works/:id/answers/:message_id : rouvre une réponse CONSERVÉE du lecteur (épingle de question
+      # sur la carte), avec le contexte qui l'a produite. Aucun appel IA.
+      def answer
+        message = Message.joins(:chat).merge(current_user.chats.where(book: @book)).find(params[:message_id])
+        record = AnswerRecordUse.find_by!(message_id: message.id).answer_record
+        question = message.chat.messages.where(role: "user").where(id: ...message.id).order(:id).last&.content
+        render json: { question: question || record.question, answer: message.content, chat_id: message.chat_id,
+                       message_id: message.id, seconds: 0, cost_usd: 0.0, budget: budget_json, cached: true,
+                       reopened: true, answer_record_id: record.id,
+                       cache: { level: "reopened", reuse_count: record.reuse_count, saved_usd: record.cost_usd.to_f.round(6),
+                                computed_at: record.created_at } }
+          .merge(record.payload.except("entity_order").symbolize_keys)
+      end
+
+      # POST /api/v1/works/:id/feedback { message_id, value: up | down | none } : avis du lecteur sur une réponse.
+      # Une réponse jugée mauvaise est retirée du partage (answer_records.revoked_at), jamais supprimée.
+      def feedback
+        message = Message.joins(:chat).merge(current_user.chats.where(book: @book)).find(params.require(:message_id))
+        use = AnswerRecordUse.find_by!(message_id: message.id)
+        value = { "up" => 1, "down" => -1 }[params[:value].to_s]
+        use.give_feedback!(value)
+        record = use.answer_record.reload
+        render json: { message_id: message.id, feedback: params[:value].to_s, revoked: record.revoked?,
+                       feedback_up: record.feedback_up, feedback_down: record.feedback_down }
       end
 
       private
@@ -105,39 +134,34 @@ module Api
         { spent_usd: budget.spent_usd.to_f.round(4), cap_usd: budget.cap_usd.to_f }
       end
 
-      def summary_json(summary, label)
-        chunk = summary.chunk
-        { label: label, id: summary.id, level: summary.level, content: summary.content, structured: summary.structured,
-          chapter: summary.chapter&.title || chunk&.chapter&.title, pages: chunk && pages(chunk), chunk_id: chunk&.id }
-      end
+      def summary_json(summary, label) = Roman::Rag::AnswerPayload.summary(summary, label)
 
       def answer_json(question, chat, answer, answerer, started, spent_before)
-        context = answerer.last_context
-        retrieval = answerer.last_retrieval
-        analysis = retrieval.analysis
+        hit = answerer.last_hit
+        record = answerer.last_record
         { question: question, answer: answer.content, chat_id: chat.id, message_id: answer.id,
           seconds: (Process.clock_gettime(Process::CLOCK_MONOTONIC) - started).round(1),
           cost_usd: (AiBudget.current.reload.spent_usd - spent_before).to_f.round(6), budget: budget_json,
-          analysis: { intent: analysis.intent, scope: analysis.scope, keywords: analysis.keywords, profile: context.profile },
-          channels: retrieval.active_channels,
-          entities: retrieval.entity_matches.map { |m| { alias: m.normalized_alias, entity_id: m.entity_id } },
-          passages: context.passages.each_with_index.map do |(chunk, unit), i|
-            { label: "S#{i + 1}", chunk_id: chunk.id, level: chunk.level, chapter: chunk.chapter&.title,
-              pages: pages(chunk), text: chunk.content, rrf: unit.rrf_score, rerank: unit.rerank_score,
-              final: unit.final_score, ranks: unit.channels }
-          end,
-          summaries: [context.synopsis && summary_json(context.synopsis, "R"),
-                      *context.summaries.map { |s| summary_json(s, "C#{s.position}") },
-                      *context.macro_summaries.map { |s| summary_json(s, "M#{s.chunk.position}") }].compact,
-          facts: context.facts.each_with_index.map do |r, i|
-            evidence = r.relation_evidences.first
-            { label: "F#{i + 1}", relation_id: r.id, subject_id: r.subject_entity_id, object_id: r.object_entity_id,
-              subject: r.subject_entity.name, predicate: r.predicate.label,
-              object: r.object_entity.name, confidence: r.confidence_score.to_f.round(1),
-              assertion: r.assertion_type, quote: evidence&.quote, chunk_id: evidence&.chunk_id }
-          end,
-          timeline: context.timeline.map { |s| { label: s.label, chapter: s.chapter, text: s.text } },
-          itinerary: context.itinerary.map { |s| { place: s.label, chapter: s.chapter } } }
+          cached: hit.present?,
+          cache: hit && { level: hit.level, similarity: hit.similarity, verified: hit.verified,
+                          reuse_count: record.reuse_count + 1, saved_usd: record.cost_usd.to_f.round(6),
+                          computed_at: record.created_at },
+          answer_record_id: record&.id }.merge(answerer.last_payload.symbolize_keys)
+      end
+
+      # Journal d'exploration : la question et les entités / relations mobilisées par la réponse.
+      def record_question(question, chat, answer, answerer)
+        payload = answerer.last_payload || {}
+        facts = Array(payload["facts"])
+        entity_ids = (Array(payload["entities"]).pluck("entity_id") + facts.pluck("subject_id") +
+                      facts.pluck("object_id")).compact.uniq
+        ExplorationEvent.create!(user: current_user, book: @book, graph_version: @book.active_graph_version, chat: chat,
+                                 message: answer, kind: "question_asked",
+                                 payload: { question: question,
+                                            entity_ids: entity_ids, relation_ids: facts.pluck("relation_id").compact,
+                                            cached: answerer.last_hit.present? })
+      rescue StandardError => e
+        Rails.logger.warn("[exploration] question non journalisée : #{e.class} #{e.message}")
       end
     end
   end

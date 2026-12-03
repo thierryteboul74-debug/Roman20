@@ -66,7 +66,10 @@ Rails.application.routes.draw do
           get :chapters
           get "chunks/:chunk_id", action: :chunk, as: :chunk
           post :ask
+          get "answers/:message_id", action: :answer, as: :answer # réponse conservée rouverte (aucun appel IA)
+          post :feedback # avis 👍 / 👎 sur une réponse (retrait du partage si mauvaise)
         end
+        resource :exploration, only: %i[show create] # carte du lecteur (GET) et lot de gestes (POST)
         resource :graph, only: :show do
           get :timeline
           get "entities/:id", action: :entity, as: :entity

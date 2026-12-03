@@ -3,6 +3,8 @@
 #      -> les entités les plus mentionnées (types filtrés) et les liens les plus sûrs ENTRE elles.
 #  GET /api/v1/works/:work_id/graph/entities/:id?types=…&limit=8&min_confidence=…
 #      -> détail d'une entité (alias, description, chapitres) et ses N meilleurs liens (voisins à ajouter).
+#      + questions déjà résolues sur cette entité (les siennes, et celles d'autres lecteurs réutilisées
+#        au moins une fois) : les reposer resservira la réponse conservée, sans nouveau calcul.
 #  GET /api/v1/works/:work_id/graph/timeline
 #      -> frise du livre : par chapitre, mentions, entités distinctes et relations prouvées.
 #
@@ -43,7 +45,8 @@ module Api
                                    .map { |a| { alias: a.display_alias, mentions: a.mention_count, ambiguous: a.is_ambiguous } },
                     chapters: chapter_distribution(entity) },
           nodes: nodes_json(neighbor_ids, mentions),
-          edges: relations.map { |r| edge_json(r, evidence: true) }
+          edges: relations.map { |r| edge_json(r, evidence: true) },
+          questions: resolved_questions(entity)
         }
       end
 
@@ -145,6 +148,25 @@ module Api
           json[:quotes] = evidences.first(3).map { |e| { text: e.quote, chunk_id: e.chunk_id } }
         end
         json
+      end
+
+      RESOLVED_LIMIT = 6
+
+      # Questions déjà résolues citant l'entité, sur le graphe actif : celles du lecteur (journal d'exploration),
+      # puis les réponses partagées déjà resservies au moins une fois (questions fréquentes, donc peu
+      # personnelles ; l'auteur n'est jamais indiqué).
+      def resolved_questions(entity)
+        mine = ExplorationEvent.where(user: current_user, book_id: @graph.book_id, graph_version: @graph,
+                                      kind: "question_asked")
+                               .where("payload->'entity_ids' @> ?", [entity.id].to_json)
+                               .order(id: :desc).limit(RESOLVED_LIMIT).filter_map { |e| e.payload["question"] }
+        shared = AnswerRecord.servable(@graph, Roman::Rag::Answerer.prompt_sha256)
+                             .where("payload->'entity_order' @> ?", [entity.id].to_json).where(reuse_count: 1..)
+                             .order(reuse_count: :desc).limit(RESOLVED_LIMIT).pluck(:question, :reuse_count)
+        seen = Set.new
+        list = mine.map { |q| { question: q, mine: true, reuses: nil } } +
+               shared.map { |q, n| { question: q, mine: false, reuses: n } }
+        list.select { |item| seen.add?(Roman::TextNormalizer.normalize(item[:question])) }.first(RESOLVED_LIMIT)
       end
 
       # Mentions par chapitre sur TOUS les chapitres du corpus, dans l'ordre du récit (0 si absente) :

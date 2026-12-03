@@ -18,6 +18,13 @@ export const api = {
   timeline: (id) => request(`/works/${id}/graph/timeline`),
   graph: (id, params) => request(`/works/${id}/graph?${new URLSearchParams(params)}`),
   entity: (id, entityId, params) => request(`/works/${id}/graph/entities/${entityId}?${new URLSearchParams(params)}`),
-  ask: (id, question, chatId) =>
-    request(`/works/${id}/ask`, { method: "POST", body: JSON.stringify({ question, chat_id: chatId || undefined }) }),
+  // fresh : « Régénérer » (nouveau calcul payant, même si une réponse équivalente est conservée).
+  ask: (id, question, chatId, { fresh = false } = {}) =>
+    request(`/works/${id}/ask`, { method: "POST", body: JSON.stringify({ question, chat_id: chatId || undefined, fresh: fresh || undefined }) }),
+  answer: (id, messageId) => request(`/works/${id}/answers/${messageId}`),
+  feedback: (id, messageId, value) =>
+    request(`/works/${id}/feedback`, { method: "POST", body: JSON.stringify({ message_id: messageId, value }) }),
+  exploration: (id) => request(`/works/${id}/exploration`),
+  explore: (id, events) =>
+    request(`/works/${id}/exploration`, { method: "POST", body: JSON.stringify({ events }), keepalive: true }),
 };

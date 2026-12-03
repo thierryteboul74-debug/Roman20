@@ -14,6 +14,10 @@ export default function App() {
   const [error, setError] = useState(null);
   const [inject, setInject] = useState(null);
   const [chatResult, setChatResult] = useState(null);
+  const [replay, setReplay] = useState(null);
+  // Épingle de question sur la carte : la réponse CONSERVÉE est rouverte dans le chat (aucun appel IA).
+  const reopen = (messageId) =>
+    api.answer(work.id, messageId).then((res) => setReplay({ res, nonce: Date.now() })).catch((e) => setError(e.message));
 
   useEffect(() => {
     api.works()
@@ -74,10 +78,10 @@ export default function App() {
         {work && tab === "graph" && (
           <div className="graph-layout">
             <div className="graph-chat">
-              <ChatView work={work} onOpen={setDrawer} onBudget={setBudget} compact inject={inject}
+              <ChatView work={work} onOpen={setDrawer} onBudget={setBudget} compact inject={inject} replay={replay}
                         onResult={(res, opts) => setChatResult({ res, reveal: !!opts?.reveal, nonce: Date.now() })} />
             </div>
-            <GraphView work={work} onOpen={setDrawer} chatResult={chatResult}
+            <GraphView work={work} onOpen={setDrawer} chatResult={chatResult} onReopen={reopen}
                        onAsk={(text) => setInject({ text, nonce: Date.now() })} />
           </div>
         )}

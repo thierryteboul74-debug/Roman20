@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { createPortal } from "react-dom";
 import { forceCenter, forceCollide, forceLink, forceManyBody, forceSimulation, forceX, forceY } from "d3-force";
 import { api } from "../api";
+import { createTracker } from "../exploration";
 import { citedFactLabels } from "./ChatView";
 import BookStrip, { scopeLabel } from "./BookStrip";
 import { SummaryBody } from "./ChaptersView";
@@ -10,7 +11,10 @@ import { SummaryBody } from "./ChaptersView";
 //  - vue initiale limitée (entités les plus mentionnées des types choisis, liens les plus sûrs entre elles) ;
 //  - clic : détail de l'entité ; « Développer » : ajoute ses N meilleurs voisins ;
 //  - filtres : types d'entités, confiance minimale, nombre de liens affichés ;
-//  - surlignage des entités et faits utilisés par la dernière réponse du chat.
+//  - surlignage des entités et faits utilisés par la dernière réponse du chat ;
+//  - « Mon exploration » (étape 5.3) : carte personnelle du lecteur, conservée d'une visite à l'autre :
+//    brouillard (non visité, atténué mais lisible), frontière (voisins à découvrir, anneau pointillé),
+//    fil d'Ariane (dernières fiches ouvertes, numérotées), épingles de questions (réponse conservée rouverte).
 // Couleurs du système de design Roman 2.0 : personnages prune, lieux beige, organisations cuivre, objets sable.
 export const TYPE_COLORS = { character: "#4a2333", location: "#eadcc6", organization: "#a0562b", object: "#c9a27a", other: "#b8aaa2" };
 export const TYPE_LABELS = { character: "Personnages", location: "Lieux", organization: "Organisations", object: "Objets", other: "Autres" };
@@ -33,7 +37,7 @@ export function questionsFor(entity, partner) {
 }
 const radius = (n) => 6 + Math.sqrt(n.mentions || 1) * 1.1;
 
-export default function GraphView({ work, onOpen, onAsk, chatResult }) {
+export default function GraphView({ work, onOpen, onAsk, chatResult, onReopen }) {
   const [types, setTypes] = useState(new Set(["character", "location"]));
   const [initialNodes, setInitialNodes] = useState(20);
   const [maxEdges, setMaxEdges] = useState(40);
@@ -60,6 +64,31 @@ export default function GraphView({ work, onOpen, onAsk, chatResult }) {
     api.chapters(work.id).then(setSummaries).catch(() => {});
   }, [work.id]);
   const scopeParams = scope ? { chapter_from: scope.from, chapter_to: scope.to } : {};
+
+  // --- Mon exploration : carte du lecteur (serveur) + gestes de la session pas encore envoyés -------
+  const [mapOn, setMapOn] = useState(true);
+  const [explo, setExplo] = useState(null);
+  const [session, setSession] = useState(() => new Set());
+  const [pinEntity, setPinEntity] = useState(null);
+  const tracker = useRef(null);
+  const mapTimer = useRef(null);
+  const loadMap = useCallback(() => {
+    clearTimeout(mapTimer.current);
+    mapTimer.current = setTimeout(() => api.exploration(work.id).then(setExplo).catch(() => {}), 300);
+  }, [work.id]);
+  useEffect(() => {
+    tracker.current = createTracker(work.id, loadMap);
+    setSession(new Set());
+    loadMap();
+    return () => tracker.current?.dispose();
+  }, [work.id]); // eslint-disable-line
+  const track = (event) => tracker.current?.track(event);
+  // Une question posée est journalisée par le serveur : la carte est rechargée après chaque réponse.
+  useEffect(() => { if (chatResult && !chatResult.reveal) loadMap(); }, [chatResult]); // eslint-disable-line
+  const changeScope = (next) => {
+    setScope(next);
+    if (next) track({ kind: "chapters_viewed", chapter_from: next.bookmark ? undefined : next.from, chapter_to: next.to });
+  };
 
   const nodes = useRef(new Map());
   const edges = useRef(new Map());
@@ -157,8 +186,12 @@ export default function GraphView({ work, onOpen, onAsk, chatResult }) {
   }, [work.id, types, initialNodes, scope]); // eslint-disable-line
   useEffect(() => () => sim.current?.stop(), []);
 
-  const select = async (id, { expand = false } = {}) => {
+  const select = async (id, { expand = false, silent = false } = {}) => {
     setSelected(id);
+    if (!silent) {
+      track({ kind: expand ? "entity_expanded" : "entity_opened", entity_id: id });
+      setSession((s) => (s.has(id) ? s : new Set(s).add(id)));
+    }
     try {
       const data = await api.entity(work.id, id, params({ limit: expandLimit }));
       setDetails(data);
@@ -179,7 +212,7 @@ export default function GraphView({ work, onOpen, onAsk, chatResult }) {
     const cited = new Set(citedFactLabels(chatResult.res));
     const ids = new Set([...chatResult.res.entities.map((e) => e.entity_id),
       ...chatResult.res.facts.filter((f) => cited.has(f.label)).flatMap((f) => [f.subject_id, f.object_id])]);
-    ids.forEach((id) => { if (!nodes.current.has(id)) select(id, { expand: true }); });
+    ids.forEach((id) => { if (!nodes.current.has(id)) select(id, { expand: true, silent: true }); });
   }, [chatResult]); // eslint-disable-line
 
   // Surlignage jaune = entités reconnues dans la QUESTION + faits [F…] réellement CITÉS dans la réponse
@@ -225,6 +258,25 @@ export default function GraphView({ work, onOpen, onAsk, chatResult }) {
   visibleNodes.forEach((n) => { shownByType[n.type] = (shownByType[n.type] || 0) + 1; });
   const degree = {};
   pairs.forEach((p) => { degree[p.s] = (degree[p.s] || 0) + 1; degree[p.t] = (degree[p.t] || 0) + 1; });
+
+  // Carte du lecteur : entités visitées (serveur + session), frontière, liens parcourus, fil d'Ariane, épingles.
+  const visitedSet = new Set([...(explo?.visited || []).map((v) => v.id), ...session]);
+  const frontierSet = new Set((explo?.frontier || []).map((f) => f.id).filter((id) => !visitedSet.has(id)));
+  const trod = new Map((explo?.traversed || []).map((t) => [t.id, t.count]));
+  const pins = new Map((explo?.visited || []).filter((v) => v.questions > 0).map((v) => [v.id, v.questions]));
+  const trail = (explo?.trail || []).slice(-12).filter((t) => nodes.current.has(t.id) && visibleIds.has(t.id));
+  const fog = mapOn && explo;
+  const stats = explo?.stats;
+  const pct = (a, b) => (b ? Math.round((100 * a) / b) : 0);
+  const showMine = () => {
+    if (!explo) return;
+    fitted.current = false;
+    const add = [...explo.visited, ...explo.frontier.slice(0, 15)].filter((n) => n.name && types.has(n.type));
+    const { added } = merge(add, explo.traversed);
+    setNotice(`Mon exploration : +${added} entité(s) affichée(s) (visitées et à découvrir).`);
+  };
+  const pinQuestions = pinEntity ? (explo?.questions || []).filter((q) => q.entity_ids.includes(pinEntity)) : [];
+  const openQuestion = (q) => (q.available && onReopen ? onReopen(q.message_id) : onAsk(q.question));
 
   // Navigation : glisser le fond (déplacement), molette (zoom), glisser un nœud (le fixer).
   const toWorld = (evt) => {
@@ -278,6 +330,11 @@ export default function GraphView({ work, onOpen, onAsk, chatResult }) {
           {loading ? "Chargement…" : `${visibleNodes.length} entités · ${pairs.size} liens · ${scopeLabel(scope, bookChapters)}`}
           {highlight.nodes.size > 0 && ` · cerclés en jaune : ${highlight.names.slice(0, 6).join(", ")}${highlight.names.length > 6 ? "…" : ""} (question et faits cités dans la réponse)`}
         </span>
+        {fog && stats && (
+          <span className="muted small explo-mini" title="Mon exploration : part des personnages ouverts ou cités par mes questions">
+            exploré : {pct(stats.characters_visited, stats.characters_total)} % des personnages · {stats.chapters_touched}/{stats.chapters_total} chapitres
+          </span>
+        )}
         <button className="small" onClick={fit}>Recentrer</button>
       </div>
       {!loading && visibleNodes.length > 0 && pairs.size === 0 && (
@@ -289,8 +346,9 @@ export default function GraphView({ work, onOpen, onAsk, chatResult }) {
       {notice && <div className="notice small">{notice} <button className="link" onClick={() => setNotice(null)}>ok</button></div>}
       {error && <p className="error">{error}</p>}
       <BookStrip chapters={bookChapters} scope={scope} bookmark={bookmark}
-                 onBookmark={(on) => { setBookmark(on); setScope(on && scope ? { from: (bookChapters.find((c) => !c.preamble) || bookChapters[0])?.position ?? 0, to: scope.to, bookmark: true } : on ? scope : null); }}
-                 onChange={setScope} />
+                 coverage={fog ? explo.chapters : null}
+                 onBookmark={(on) => { setBookmark(on); changeScope(on && scope ? { from: (bookChapters.find((c) => !c.preamble) || bookChapters[0])?.position ?? 0, to: scope.to, bookmark: true } : on ? scope : null); }}
+                 onChange={changeScope} />
       </header>
       {scope && !scope.bookmark && scope.from === scope.to && summaries && document.getElementById("chapter-slot") && (() => {
         const chapter = summaries.chapters.find((c) => c.position === scope.from);
@@ -299,7 +357,7 @@ export default function GraphView({ work, onOpen, onAsk, chatResult }) {
           <aside className="card chapter-card">
             <div className="entity-head">
               <div><strong>Chapitre {chapter.title}</strong><div className="muted small">résumé [C{chapter.position}] · {chapter.episodes.length} épisode(s)</div></div>
-              <button onClick={() => setScope(null)}>×</button>
+              <button onClick={() => changeScope(null)}>×</button>
             </div>
             <div className="ask-entity">
               <button className="suggest" onClick={() => onAsk(`Que se passe-t-il dans le chapitre ${chapter.title} ?`)}>Que se passe-t-il dans le chapitre {chapter.title} ?</button>
@@ -316,6 +374,50 @@ export default function GraphView({ work, onOpen, onAsk, chatResult }) {
       })()}
 
       <aside className="graph-panel" hidden={!panelOpen}>
+        <h4>Mon exploration</h4>
+        <label className="small explo-toggle">
+          <input type="checkbox" checked={mapOn} onChange={(e) => setMapOn(e.target.checked)} /> Afficher ma carte de lecture
+        </label>
+        {stats && (
+          <div className="explo-stats small">
+            {[["Personnages", stats.characters_visited, stats.characters_total],
+              ["Entités", stats.entities_visited, stats.entities_total],
+              ["Relations", stats.relations_traversed, stats.relations_total],
+              ["Chapitres", stats.chapters_touched, stats.chapters_total]].map(([label, a, b]) => (
+              <div key={label} className="explo-row">
+                <span>{label}</span><b>{a}/{b}</b>
+                <i><em style={{ width: `${pct(a, b)}%` }} /></i>
+              </div>
+            ))}
+            <div className="muted">{stats.questions} question(s) posée(s) · {explo.events} geste(s) enregistrés</div>
+          </div>
+        )}
+        {fog && (
+          <div className="explo-legend small">
+            <span><i className="lg visited" /> visité</span>
+            <span><i className="lg frontier" /> à découvrir</span>
+            <span><i className="lg fog" /> pas encore exploré</span>
+            <span><i className="lg trod" /> lien parcouru</span>
+            <span><i className="lg pin">?</i> question posée</span>
+          </div>
+        )}
+        {explo && explo.visited.length > 0 && (
+          <button className="small" onClick={showMine}>Afficher mes entités explorées</button>
+        )}
+        {explo && explo.questions.length > 0 && (
+          <details className="explo-questions" open={!!pinEntity}>
+            <summary className="small">
+              {pinEntity ? `Questions sur ${nodes.current.get(pinEntity)?.name || "cette entité"} (${pinQuestions.length})` : `Mes questions (${explo.questions.length})`}
+              {pinEntity && <button className="link" onClick={(e) => { e.preventDefault(); setPinEntity(null); }}>toutes</button>}
+            </summary>
+            {(pinEntity ? pinQuestions : explo.questions).slice(0, 15).map((q) => (
+              <button key={q.message_id} className="suggest small" onClick={() => openQuestion(q)}
+                      title={q.available ? "Rouvrir la réponse conservée (gratuit)" : "Reposer la question"}>
+                {q.question}{q.cached ? " · conservée" : ""}
+              </button>
+            ))}
+          </details>
+        )}
         <h4>Types d'entités</h4>
         <div className="type-filters">
           {Object.keys(TYPE_COLORS).map((t) => (
@@ -353,11 +455,17 @@ export default function GraphView({ work, onOpen, onAsk, chatResult }) {
               const hot = p.items.some((e) => highlight.edges.has(e.id));
               const near = selected && (p.s === selected || p.t === selected);
               const dim = selected && !near && !hot;
+              const passes = fog ? Math.max(0, ...p.items.map((e) => trod.get(e.id) || 0)) : 0;
+              const mapClass = fog ? (passes > 0 ? "trod" : "unseen") : "";
+              // Épaisseur fine et bornée : 0,8 px + 0,35 px par relation supplémentaire (max 2,2 px) ;
+              // un lien parcouru s'épaissit avec le nombre de passages (max 4 px).
+              const width = passes > 0 ? Math.min(4, 1.8 + 0.6 * passes) : Math.min(2.2, 0.8 + 0.35 * (p.items.length - 1));
               return (
-                <g key={p.key} className={`edge ${hot ? "hot" : ""} ${near ? "near" : ""} ${dim ? "dim" : ""}`}
-                   onPointerEnter={() => setHoverEdge(p.key)} onPointerLeave={() => setHoverEdge(null)}>
-                  {/* Épaisseur fine et bornée : 0,8 px + 0,35 px par relation supplémentaire (max 2,2 px). */}
-                  <line x1={a.x} y1={a.y} x2={b.x} y2={b.y} strokeWidth={Math.min(2.2, 0.8 + 0.35 * (p.items.length - 1)) / Math.max(view.k, 0.6)} />
+                <g key={p.key} className={`edge ${hot ? "hot" : ""} ${near ? "near" : ""} ${dim ? "dim" : ""} ${mapClass}`}
+                   onPointerEnter={() => setHoverEdge(p.key)} onPointerLeave={() => setHoverEdge(null)}
+                   onPointerDown={(e) => e.stopPropagation()}
+                   onClick={() => track({ kind: "relation_opened", relation_id: p.items[0].id, payload: { source: "graph" } })}>
+                  <line x1={a.x} y1={a.y} x2={b.x} y2={b.y} strokeWidth={width / Math.max(view.k, 0.6)} />
                   <line className="hit" x1={a.x} y1={a.y} x2={b.x} y2={b.y} />
                   {(hoverEdge === p.key || (hot && !selected)) && (
                     <text x={(a.x + b.x) / 2} y={(a.y + b.y) / 2} textAnchor="middle">
@@ -367,15 +475,36 @@ export default function GraphView({ work, onOpen, onAsk, chatResult }) {
                 </g>
               );
             })}
+            {fog && trail.length > 1 && (
+              <g className="trail">
+                <polyline points={trail.map((t) => `${node(t.id).x},${node(t.id).y}`).join(" ")} />
+              </g>
+            )}
             {visibleNodes.map((n) => {
               const r = radius(n);
               const showLabel = visibleNodes.length <= 80 || r > 14 || n.id === selected || n.id === hover || highlight.nodes.has(n.id) || view.k > 1.4;
               return (
-                <g key={n.id} transform={`translate(${n.x},${n.y})`} className={`node ${n.id === selected ? "sel" : ""} ${highlight.nodes.has(n.id) ? "hot" : ""}`}
+                <g key={n.id} transform={`translate(${n.x},${n.y})`}
+                   className={`node ${n.id === selected ? "sel" : ""} ${highlight.nodes.has(n.id) ? "hot" : ""} ${fog ? (visitedSet.has(n.id) ? "visited" : frontierSet.has(n.id) ? "frontier" : "unseen") : ""}`}
                    onPointerDown={(e) => onPointerDown(e, n)} onPointerEnter={() => setHover(n.id)} onPointerLeave={() => setHover(null)}
                    onDoubleClick={() => select(n.id, { expand: true })}>
+                  {fog && frontierSet.has(n.id) && <circle className="ring" r={r + 4} />}
                   <circle r={r} fill={TYPE_COLORS[n.type]} />
                   {showLabel && <text y={r + 13} textAnchor="middle">{n.name}{degree[n.id] ? "" : " ·"}</text>}
+                  {fog && trail.some((t) => t.id === n.id) && (
+                    <text className="step" x={-r - 3} y={-r + 2} textAnchor="end">
+                      {trail.filter((t) => t.id === n.id).map((t) => t.step).slice(-2).join(",")}
+                    </text>
+                  )}
+                  {fog && pins.has(n.id) && (
+                    <g className="pin" transform={`translate(${r * 0.8},${-r * 0.8})`}
+                       onPointerDown={(e) => e.stopPropagation()}
+                       onClick={(e) => { e.stopPropagation(); setPinEntity(n.id); setPanelOpen(true); }}>
+                      <title>{pins.get(n.id)} question(s) posée(s) : clic pour les rouvrir</title>
+                      <circle r={7} />
+                      <text y={3.5} textAnchor="middle">?</text>
+                    </g>
+                  )}
                 </g>
               );
             })}
@@ -409,6 +538,17 @@ export default function GraphView({ work, onOpen, onAsk, chatResult }) {
                 </div>
               );
             })()}
+            {details.questions?.length > 0 && (
+              <div className="resolved">
+                <div className="muted small">Questions déjà résolues sur {ent.name} (réponse conservée, gratuite) :</div>
+                {details.questions.map((q) => (
+                  <button key={q.question} className="suggest small" onClick={() => onAsk(q.question)}
+                          title={q.mine ? "Vous avez déjà posé cette question" : `Déjà resservie ${q.reuses} fois à d'autres lecteurs`}>
+                    {q.question} <span className="muted">{q.mine ? "· déjà posée" : `· ${q.reuses + 1} lecteurs`}</span>
+                  </button>
+                ))}
+              </div>
+            )}
             {ent.description && <p className="small">{ent.description}</p>}
             {ent.aliases.length > 0 && <p className="small"><b>Alias :</b> {ent.aliases.map((a) => a.alias).join(", ")}</p>}
             {ent.chapters.length > 0 && (() => {
@@ -424,7 +564,7 @@ export default function GraphView({ work, onOpen, onAsk, chatResult }) {
                     {ent.chapters.map((c) => (
                       <span key={c.position} className={`${c.mentions ? "" : "empty"} ${scope && c.position >= scope.from && c.position <= scope.to ? "in-scope" : ""} ${c.preamble ? "preamble" : ""}`}
                             title={`Chapitre ${c.title} : ${c.mentions} mention(s) — clic : explorer ce chapitre`}
-                            onClick={() => setScope({ from: c.position, to: c.position })}
+                            onClick={() => changeScope({ from: c.position, to: c.position })}
                             style={{ height: c.mentions ? `${4 + (26 * c.mentions) / maxChapter}px` : "2px" }} />
                     ))}
                   </div>
@@ -446,7 +586,11 @@ export default function GraphView({ work, onOpen, onAsk, chatResult }) {
                     {e.source === ent.id ? <>— <b>{e.label}</b> → {otherNode?.name}</> : <>{otherNode?.name} — <b>{e.label}</b> →</>}
                     <span className="muted"> ({e.confidence})</span>
                     {e.quotes[0] && (
-                      <button className="quote" onClick={() => onOpen({ kind: "chunk", chunkId: e.quotes[0].chunk_id, label: "Preuve", quote: e.quotes[0].text })}>
+                      <button className="quote" onClick={() => {
+                        track({ kind: "relation_opened", relation_id: e.id, payload: { source: "preuve" } });
+                        track({ kind: "passage_opened", chunk_id: e.quotes[0].chunk_id, payload: { source: "preuve" } });
+                        onOpen({ kind: "chunk", chunkId: e.quotes[0].chunk_id, label: "Preuve", quote: e.quotes[0].text });
+                      }}>
                         « {e.quotes[0].text.replace(/\s+/g, " ").slice(0, 110)} »
                       </button>
                     )}

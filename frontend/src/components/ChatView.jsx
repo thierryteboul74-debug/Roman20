@@ -135,9 +135,47 @@ function Context({ res, onOpen }) {
   );
 }
 
+// Réponse conservée (étape 5.3) : déjà calculée pour ce graphe, resservie sans appel au modèle de réponse.
+function CacheBadge({ res }) {
+  if (!res.cached) return null;
+  const c = res.cache || {};
+  const how = { exact: "même question", similar: `question équivalente (similarité ${c.similarity}${c.verified ? ", vérifiée par l'IA" : ""})`,
+                reopened: "réponse rouverte depuis la carte" }[c.level] || "";
+  const title = `${how} · calculée le ${c.computed_at ? new Date(c.computed_at).toLocaleString("fr-FR") : "?"}` +
+                ` · ${c.saved_usd ?? 0} $ économisés · resservie ${c.reuse_count ?? 0} fois`;
+  return <span className="badge cached" title={title}>réponse conservée · {how}</span>;
+}
+
+// Avis du lecteur : 👎 retire la réponse du partage (elle reste conservée) ; « Régénérer » recalcule (payant).
+function Feedback({ work, res, onRegenerate, disabled }) {
+  const [value, setValue] = useState(null);
+  const [revoked, setRevoked] = useState(false);
+  const send = async (next) => {
+    const v = value === next ? "none" : next;
+    try {
+      const out = await api.feedback(work.id, res.message_id, v);
+      setValue(v === "none" ? null : v);
+      setRevoked(out.revoked);
+    } catch { /* avis facultatif : on n'interrompt pas la lecture */ }
+  };
+  if (!res.answer_record_id) return null;
+  return (
+    <div className="feedback small">
+      <button className={`fb ${value === "up" ? "on" : ""}`} title="Bonne réponse" onClick={() => send("up")}>👍</button>
+      <button className={`fb ${value === "down" ? "on" : ""}`} title="Mauvaise réponse : elle ne sera plus proposée aux autres lecteurs" onClick={() => send("down")}>👎</button>
+      {revoked && <span className="muted">retirée du partage</span>}
+      <button className="link" disabled={disabled} onClick={() => onRegenerate(res.question)}
+              title="Nouveau calcul complet (appel payant), même si une réponse équivalente est conservée">
+        Régénérer
+      </button>
+    </div>
+  );
+}
+
 // compact : colonne à côté du graphe ; inject : { text, nonce } pour pré-remplir la question depuis le graphe ;
-// onResult : notifie le graphe de chaque réponse (surlignage des entités et des faits utilisés).
-export default function ChatView({ work, onOpen, onBudget, compact = false, inject = null, onResult = null }) {
+// onResult : notifie le graphe de chaque réponse (surlignage des entités et des faits utilisés) ;
+// replay : { res, nonce } réponse conservée rouverte depuis la carte (aucun appel IA).
+export default function ChatView({ work, onOpen, onBudget, compact = false, inject = null, onResult = null, replay = null }) {
   const [question, setQuestion] = useState("");
   const [campaign, setCampaign] = useState(null);
   const [history, setHistory] = useState([]);
@@ -148,26 +186,34 @@ export default function ChatView({ work, onOpen, onBudget, compact = false, inje
 
   useEffect(() => { api.suggestions(work.id).then(setCampaign).catch(() => {}); }, [work.id]);
   useEffect(() => { if (inject?.text) setQuestion(inject.text); }, [inject]);
+  useEffect(() => {
+    if (!replay?.res) return;
+    setHistory((h) => [replay.res, ...h.filter((x) => x.message_id !== replay.res.message_id)]);
+    onResult?.(replay.res);
+    scrollToLatest();
+  }, [replay]); // eslint-disable-line
 
-  const ask = async (text) => {
+  // La réponse arrive en haut de l'historique : on fait défiler la COLONNE du chat (pas la page entière,
+  // qui décalerait le graphe).
+  const scrollToLatest = () => setTimeout(() => {
+    const turn = document.getElementById("latest-turn");
+    const column = turn?.closest(".graph-chat");
+    if (column) column.scrollTo({ top: column.scrollTop + turn.getBoundingClientRect().top - column.getBoundingClientRect().top - 8, behavior: "smooth" });
+    else turn?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  }, 50);
+
+  const ask = async (text, { fresh = false } = {}) => {
     const q = (text ?? question).trim();
     if (!q || loading) return;
     setLoading(true);
     setError(null);
     try {
-      const res = await api.ask(work.id, q, followUp ? chatId : null);
+      const res = await api.ask(work.id, q, followUp && !fresh ? chatId : null, { fresh });
       setChatId(res.chat_id);
       setHistory((h) => [res, ...h]);
       onBudget(res.budget);
       onResult?.(res);
-      // La réponse arrive en haut de l'historique : on la fait défiler à l'écran.
-      // On fait défiler la COLONNE du chat (pas la page entière, qui décalerait le graphe).
-      setTimeout(() => {
-        const turn = document.getElementById("latest-turn");
-        const column = turn?.closest(".graph-chat");
-        if (column) column.scrollTo({ top: column.scrollTop + turn.getBoundingClientRect().top - column.getBoundingClientRect().top - 8, behavior: "smooth" });
-        else turn?.scrollIntoView({ behavior: "smooth", block: "nearest" });
-      }, 50);
+      scrollToLatest();
       if (!text) setQuestion("");
     } catch (e) {
       setError(e.message);
@@ -192,7 +238,7 @@ export default function ChatView({ work, onOpen, onBudget, compact = false, inje
             Poursuivre la même conversation (questions de suivi)
           </label>
           {chatId && followUp && <span className="muted">conversation n° {chatId}</span>}
-          <span className="muted">Chaque question est un appel réel (≈ 0,002 à 0,004 $).</span>
+          <span className="muted">Chaque nouvelle question est un appel réel (≈ 0,002 à 0,004 $) ; une question déjà résolue sur ce livre est resservie gratuitement.</span>
         </div>
         {error && <p className="error">Erreur : {error}</p>}
         {campaign?.questions?.length > 0 && (
@@ -218,7 +264,7 @@ export default function ChatView({ work, onOpen, onBudget, compact = false, inje
       {loading && <div className="card muted">Recherche hybride, rerank et génération en cours (5 à 15 s)…</div>}
 
       {history.map((res, index) => (
-        <article key={res.message_id} id={index === 0 ? "latest-turn" : undefined} className={`card turn ${index === 0 ? "latest" : ""}`}>
+        <article key={`${res.message_id}-${res.reopened ? "r" : "a"}`} id={index === 0 ? "latest-turn" : undefined} className={`card turn ${index === 0 ? "latest" : ""}`}>
           <div className="q">{res.question}</div>
           <div className="badges">
             <span className={`badge p-${res.analysis.profile}`} title={PROFILES[res.analysis.profile]}>profil {res.analysis.profile}</span>
@@ -226,6 +272,7 @@ export default function ChatView({ work, onOpen, onBudget, compact = false, inje
             <span className="badge">portée {res.analysis.scope}</span>
             {res.entities.length > 0 && <span className="badge">entités : {res.entities.map((e) => e.alias).join(", ")}</span>}
             <span className="badge muted">{res.seconds} s · {res.cost_usd.toFixed(4)} $</span>
+            <CacheBadge res={res} />
           </div>
           <p className="profile-note">{PROFILES[res.analysis.profile]}</p>
           {onResult && (
@@ -234,6 +281,7 @@ export default function ChatView({ work, onOpen, onBudget, compact = false, inje
             </button>
           )}
           <Answer res={res} onOpen={onOpen} />
+          <Feedback work={work} res={res} disabled={loading} onRegenerate={(q) => ask(q, { fresh: true })} />
           {compact ? (
             <details className="sources-fold">
               <summary>Sources et contexte envoyés au modèle ({res.passages.length + res.summaries.length + res.facts.length})</summary>

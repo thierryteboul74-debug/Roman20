@@ -4,6 +4,7 @@ import React from "react";
 //  - clic : ce chapitre seul ; Maj + clic : plage depuis le chapitre déjà choisi ;
 //  - mode « marque-page » : un clic choisit « du début jusqu'à ce chapitre » (ce que le lecteur a lu).
 // scope = null (tout le livre) ou { from, to, bookmark }.
+// coverage (carte du lecteur, étape 5.3) : par chapitre, part de ses entités déjà explorées (chaleur sous la barre).
 export function scopeLabel(scope, chapters) {
   if (!scope) return "Tout le livre";
   const title = (p) => chapters.find((c) => c.position === p)?.title ?? p;
@@ -12,12 +13,13 @@ export function scopeLabel(scope, chapters) {
   return `Chapitres ${title(scope.from)} → ${title(scope.to)}`;
 }
 
-export default function BookStrip({ chapters, scope, onChange, bookmark, onBookmark }) {
+export default function BookStrip({ chapters, scope, onChange, bookmark, onBookmark, coverage = null }) {
   if (!chapters.length) return null;
   const max = Math.max(1, ...chapters.map((c) => c.entities));
   // Premier VRAI chapitre : le préambule (page de titre, table des matières) dévoile toute l'intrigue.
   const start = (chapters.find((c) => !c.preamble) || chapters[0]).position;
   const inScope = (p) => scope && p >= scope.from && p <= scope.to;
+  const heat = coverage ? new Map(coverage.map((c) => [c.position, c])) : null;
 
   const pick = (chapter, evt) => {
     const p = chapter.position;
@@ -42,15 +44,22 @@ export default function BookStrip({ chapters, scope, onChange, bookmark, onBookm
         {chapters.map((c) => (
           <button key={c.position} className={`book-bar ${inScope(c.position) ? "on" : ""} ${c.preamble ? "preamble" : ""}`}
                   title={c.preamble ? "Préambule (page de titre, table des matières) : exclu du marque-page, car il annonce toute l'intrigue"
-                                    : `Chapitre ${c.title} : ${c.entities} entités, ${c.relations} relations`}
+                                    : `Chapitre ${c.title} : ${c.entities} entités, ${c.relations} relations` +
+                                      (heat?.get(c.position) ? ` · exploré à ${Math.round(100 * heat.get(c.position).coverage)} %` +
+                                        (heat.get(c.position).viewed ? `, regardé ${heat.get(c.position).viewed} fois` : "") : "")}
                   onClick={(e) => pick(c, e)}>
             <span style={{ height: `${10 + (34 * c.entities) / max}px` }} />
+            {heat && !c.preamble && (
+              <em className={`heat ${heat.get(c.position)?.viewed ? "viewed" : ""}`}
+                  style={{ opacity: 0.12 + 0.88 * Math.min(1, (heat.get(c.position)?.coverage || 0) * 2.5) }} />
+            )}
           </button>
         ))}
       </div>
       <div className="axis small muted">
         <span>début</span>
-        <span>{bookmark ? "Clic : « j'en suis à ce chapitre »" : "Clic : un chapitre · Maj + clic : une plage · re-clic : tout le livre"}</span>
+        <span>{bookmark ? "Clic : « j'en suis à ce chapitre »" : "Clic : un chapitre · Maj + clic : une plage · re-clic : tout le livre"}
+          {heat && " · trait cuivré : part du chapitre déjà explorée"}</span>
         <span>fin</span>
       </div>
     </div>
