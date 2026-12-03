@@ -27,7 +27,7 @@
 
         <% @books.each do |book| %>
           <%# meta : le texte affiché sous l'étagère quand ce livre est au milieu %>
-          <%= render "books/carousel_card", book: @book %>
+          <%= render "books/carousel_card", book: book %>
         <% end %>
 
         <button type="button" class="bookshelf__arrow bookshelf__arrow--next"
