@@ -1,0 +1,7 @@
+<%# Barre de progression de l'analyse : turbo-frame rechargé toutes les 5 s (contrôleur Stimulus frame-refresh).
+    Quand l'analyse est terminée (data-progress-finished), la page entière est rechargée pour afficher le résultat. %>
+<turbo-frame id="book_analysis_progress" data-controller="frame-refresh"
+             data-frame-refresh-url-value="<%= analysis_progress_book_path(analysis.book) %>"
+             data-frame-refresh-interval-value="5000">
+  <%= render "books/analysis_progress", analysis: analysis %>
+</turbo-frame>

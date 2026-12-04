@@ -1,6 +1,6 @@
 class BooksController < ApplicationController
   # Avant show et destroy, on va chercher le livre une seule fois
-  before_action :set_book, only: [:show, :destroy]
+  before_action :set_book, only: %i[show destroy analysis analysis_progress]
 
   # GET /books : affiche la bibliothèque
   def index
@@ -27,18 +27,27 @@ class BooksController < ApplicationController
     @book = Book.new
   end
 
-  # POST /books : enregistre le livre envoyé par le formulaire
+  # POST /books : reçoit le PDF du roman, crée le livre et lance l'analyse complète
+  # (texte, indexation, résumés, personnages et relations) en arrière-plan.
+  # Un PDF déjà analysé n'est ni retraité ni repayé : on ouvre directement son analyse.
   def create
-    # book_params filtre les champs autorisés (sécurité)
-    @book = Book.new(book_params)
+    result = Roman::PdfBookImport.call(user: current_user, file: params.dig(:book, :pdf))
+    notice = "Ce roman a déjà été analysé : le voici dans ta bibliothèque." if result.already_analyzed
+    redirect_to analysis_book_path(result.book), notice: notice
+  rescue Roman::PdfBookImport::InvalidPdf => e
+    @book = Book.new
+    flash.now[:alert] = e.message
+    render :new, status: :unprocessable_entity
+  end
 
-    if @book.save
-      # Succès : redirection vers la page du livre créé
-      redirect_to book_path(@book), notice: "Le livre a bien été ajouté."
-    else
-      # Échec : réaffichage du formulaire avec les erreurs
-      render :new, status: :unprocessable_entity
-    end
+  # GET /books/:id/analysis : progression de l'analyse, puis son résultat (version lecteur)
+  def analysis
+    @analysis = Roman::ReaderAnalysis.new(@book)
+  end
+
+  # GET /books/:id/analysis_progress : barre de progression rechargée toutes les 5 s (turbo-frame)
+  def analysis_progress
+    render partial: "books/analysis_progress_frame", locals: { analysis: Roman::ReaderAnalysis.new(@book) }
   end
 
   # DELETE /books/:id : supprime le livre
@@ -61,18 +70,5 @@ class BooksController < ApplicationController
   # Retrouve le livre grâce à l'id présent dans l'URL
   def set_book
     @book = Book.find(params[:id])
-  end
-
-  # Protection contre les ajouts de champs non souhaités
-  def book_params
-    params.require(:book).permit(
-      :title,
-      :description,
-      :awards,
-      :publication_year,
-      :page_number,
-      :author_id,
-      genre_ids: []
-    )
   end
 end

@@ -1,0 +1,113 @@
+<%# Analyse d'un roman importé : GET /books/:id/analysis
+    Pendant le traitement : barre de progression rafraîchie toute seule. Ensuite : le résultat de l'analyse. %>
+<% content_for :title, "#{@book.title} : analyse" %>
+
+<div class="pdf-import-page analysis-page">
+
+  <%= link_to books_path, class: "analysis-back" do %>
+    <i class="fa-solid fa-arrow-left"></i> Bibliothèque
+  <% end %>
+
+  <h1 class="pdf-import-title"><%= @book.title %></h1>
+  <p class="pdf-import-subtitle">
+    <%= [@book.author.first_name, @book.author.last_name].compact_blank.join(" ") %>
+  </p>
+
+  <% if @analysis.finished? %>
+
+    <div class="analysis-stats">
+      <div class="analysis-stat"><strong><%= roman_number(@analysis.pages) %></strong><span>pages</span></div>
+      <div class="analysis-stat"><strong><%= roman_number(@analysis.chapters.size) %></strong><span>chapitres</span></div>
+      <div class="analysis-stat"><strong><%= roman_number(@analysis.passages_count) %></strong><span>passages indexés</span></div>
+    </div>
+
+    <div class="analysis-actions">
+      <%= button_to book_chats_path(@book), method: :post, class: "pdf-analyze-button" do %>
+        <i class="fa-regular fa-paper-plane"></i> Discuter avec ce roman
+      <% end %>
+      <%= link_to "Voir la fiche du livre", book_path(@book), class: "analysis-link" %>
+    </div>
+
+    <% if (synopsis = @analysis.synopsis) %>
+      <section class="analysis-section">
+        <h2>Synopsis</h2>
+        <p class="analysis-synopsis"><%= synopsis.content %></p>
+      </section>
+    <% end %>
+
+    <% characters = @analysis.synopsis_characters %>
+    <% top_characters = @analysis.top_entities("character", 12) %>
+    <% if characters.any? || top_characters.any? %>
+      <section class="analysis-section">
+        <h2>Personnages</h2>
+        <% if characters.any? %>
+          <div class="analysis-cards">
+            <% characters.each do |character| %>
+              <div class="analysis-card">
+                <div class="analysis-card__title"><%= character["name"] %></div>
+                <% if character["role"].present? %><div class="analysis-card__text"><%= character["role"] %></div><% end %>
+                <% if character["evolution"].present? %><div class="analysis-card__muted"><%= character["evolution"] %></div><% end %>
+              </div>
+            <% end %>
+          </div>
+        <% end %>
+        <% if top_characters.any? %>
+          <div class="analysis-chips-title">Les plus présents dans le récit</div>
+          <div class="analysis-chips">
+            <% top_characters.each do |name, _description, mentions| %>
+              <span class="analysis-chip"><%= name %> <small><%= mentions %></small></span>
+            <% end %>
+          </div>
+        <% end %>
+      </section>
+    <% end %>
+
+    <% places = @analysis.top_entities("location", 10) %>
+    <% if places.any? %>
+      <section class="analysis-section">
+        <h2>Lieux</h2>
+        <div class="analysis-chips">
+          <% places.each do |name, _description, mentions| %>
+            <span class="analysis-chip"><%= name %> <small><%= mentions %></small></span>
+          <% end %>
+        </div>
+      </section>
+    <% end %>
+
+    <% if @analysis.themes.any? %>
+      <section class="analysis-section">
+        <h2>Thèmes</h2>
+        <div class="analysis-chips">
+          <% @analysis.themes.each do |theme| %>
+            <span class="analysis-chip"><%= theme %></span>
+          <% end %>
+        </div>
+      </section>
+    <% end %>
+
+    <% summaries = @analysis.chapter_summaries %>
+    <% if summaries.any? %>
+      <section class="analysis-section">
+        <h2>Chapitre par chapitre</h2>
+        <div class="analysis-chapters">
+          <% summaries.each do |summary| %>
+            <details class="analysis-chapter">
+              <summary><%= summary.chapter&.title.presence || "Chapitre #{summary.position}" %></summary>
+              <p><%= summary.content %></p>
+            </details>
+          <% end %>
+        </div>
+      </section>
+    <% end %>
+
+  <% else %>
+
+    <p class="pdf-import-subtitle">
+      Nous lisons ton roman pour pouvoir en parler avec toi. Tu peux quitter cette page :
+      l'analyse continue, et tu la retrouveras ici.
+    </p>
+    <%= render "books/analysis_progress_frame", analysis: @analysis %>
+
+  <% end %>
+
+</div>
