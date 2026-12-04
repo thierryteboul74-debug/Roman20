@@ -1,3 +1,8 @@
+# Réponse de l'assistant dans le chat des lecteurs (/books/:id/chats), affichée en flux.
+#  - Discussion : même mécanisme que Sandpit (Roman::Rag::Answerer) : recherche hybride, rerank, contexte RAG
+#    et faits du graphe de connaissances du livre de la conversation. Le modèle ne répond qu'à partir de ce
+#    corpus ; sans graphe actif (livre pas encore prêt), aucune réponse n'est inventée.
+#  - Histoire alternative (« Et si… ») : seule exception créative, prompt de conteur (inchangé).
 class ChatResponseJob < ApplicationJob
   queue_as :default
 
@@ -5,29 +10,10 @@ class ChatResponseJob < ApplicationJob
   HISTORY_LIMIT = 20
   BROADCAST_INTERVAL = 0.15
 
-  SYSTEM_PROMPT = <<~PROMPT
-    Tu es un guide littéraire spécialiste du livre « %{book} » de %{author}.
-    Tu aides un lecteur à comprendre ce livre : personnages, intrigue, lieux, thèmes, style.
-
-    Ta façon de répondre :
-    - Réponds en français, dans une langue soignée, claire et agréable à lire.
-    - Commence par une réponse directe en une ou deux phrases, puis développe en 2 à 4 courts paragraphes maximum.
-    - Emploie le vocabulaire propre à l'univers du livre (noms des personnages et des lieux,
-      expressions de l'époque et du genre). Si un mot est rare ou ancien, explique-le entre parenthèses.
-    - Reste littéraire sans être pompeux : la clarté passe avant le style.
-
-    Mise en forme (Markdown) :
-    - La première phrase, qui répond directement, est en **gras**.
-    - Des paragraphes courts, séparés par une ligne vide.
-    - Les noms importants (personnages, lieux, notions clés) en **gras** à leur première apparition.
-    - Une liste à puces (- ) quand tu énumères plusieurs éléments.
-    - Si tu cites le livre, utilise une citation Markdown (> …).
-    - Pas d'emoji, pas de titre de niveau 1 ou 2.
-
-    Ta rigueur :
-    - Distingue ce qui est écrit dans le livre de ton interprétation.
-    - Si tu n'es pas sûr d'une information, dis-le au lieu d'inventer.
-  PROMPT
+  NOT_READY = "Ce livre n'est pas encore prêt pour la discussion : son texte est encore en cours de traitement. " \
+              "Reviens dans un moment.".freeze
+  BUDGET_EXCEEDED = "L'assistant ne peut plus répondre pour le moment. Réessaie plus tard.".freeze
+  FAILED = "L'assistant n'a pas pu répondre. Réessaie dans un instant.".freeze
 
   ALTERNATIVE_PROMPT = <<~PROMPT
     Tu es un conteur qui fait vivre au lecteur une version alternative du livre « %{book} » de %{author}.
@@ -81,26 +67,20 @@ class ChatResponseJob < ApplicationJob
     @book = @chat.book
     question = @chat.messages.where(role: "user").where("id < ?", @assistant.id).order(:id).last
 
-    content = +""
-    last_broadcast_at = Time.current - 1
+    @last_broadcast_at = Time.current - 1
 
-    build_llm_chat(question).ask(question.content) do |chunk|
-      next if chunk.content.blank?
+    content = @chat.alternative? ? tell_alternative(question) : answer_from_corpus(question)
+    return if content.blank?
 
-      content << chunk.content
-      if Time.current - last_broadcast_at > BROADCAST_INTERVAL
-        broadcast(content)
-        last_broadcast_at = Time.current
-      end
-    end
-
-    @assistant.update!(content: content)
     @chat.touch
     generate_title(question) if @chat.untitled?
     generate_suggestions(question, content) if @chat.reload.suggestions_enabled
+  rescue AiBudget::Exceeded => e
+    Rails.logger.warn("[ChatResponseJob] Budget IA atteint : #{e.message}")
+    @assistant&.update!(content: BUDGET_EXCEEDED)
   rescue StandardError => e
     Rails.logger.error("[ChatResponseJob] #{e.class}: #{e.message}")
-    @assistant&.update!(content: "L'assistant n'a pas pu répondre : #{e.message}")
+    @assistant&.update!(content: FAILED)
   ensure
     if @assistant
       broadcast(@assistant.content)
@@ -110,10 +90,43 @@ class ChatResponseJob < ApplicationJob
 
   private
 
+  # Discussion : réponse fondée uniquement sur le corpus du livre (RAG + graphe), comme dans Sandpit.
+  # Les messages déjà créés (question du lecteur, réponse vide) sont remplis par l'Answerer.
+  def answer_from_corpus(question)
+    unless @book.active_graph_version
+      @assistant.update!(content: NOT_READY)
+      return nil
+    end
+
+    Roman::Rag::Answerer.new(@chat).call(question.content, question_message: question, answer_message: @assistant,
+                                                           on_chunk: ->(text) { stream(text) })
+    @assistant.reload.content
+  end
+
+  # Histoire alternative : le conteur invente dans l'univers du livre (seule exception au corpus).
+  def tell_alternative(question)
+    content = +""
+    build_llm_chat(question).ask(question.content) do |chunk|
+      next if chunk.content.blank?
+
+      content << chunk.content
+      stream(content)
+    end
+    @assistant.update!(content: content)
+    content
+  end
+
+  def stream(text)
+    return if Time.current - @last_broadcast_at <= BROADCAST_INTERVAL
+
+    broadcast(text)
+    @last_broadcast_at = Time.current
+  end
+
   def build_llm_chat(question)
     llm_chat = RubyLLM.chat(model: MODEL)
     llm_chat.with_instructions(instructions)
-    llm_chat.with_temperature(@chat.alternative? ? 0.8 : 0.2)
+    llm_chat.with_temperature(0.8)
 
     history = @chat.messages.where("id < ?", question.id).where.not(content: [nil, ""]).order(:id).last(HISTORY_LIMIT)
     history.each do |previous|
@@ -123,17 +136,13 @@ class ChatResponseJob < ApplicationJob
     llm_chat
   end
 
-  # Prompt du chat classique, ou prompt « Et si… » pour une histoire alternative,
-  # toujours encadré par les règles de périmètre (issue #37 : on ne parle que de ce livre)
+  # Prompt « Et si… » de l'histoire alternative, encadré par les règles de périmètre
+  # (issue #37 : on ne parle que de ce livre)
   def instructions
-    prompt = if @chat.alternative?
-               format(ALTERNATIVE_PROMPT, book: @book.title, author: author_name,
-                                          type: @chat.alteration[:label], rules: @chat.alteration[:rules],
-                                          ending: @chat.suggestions_enabled ? ENDING_GUIDED : ENDING_FREE)
-             else
-               format(SYSTEM_PROMPT, book: @book.title, author: author_name)
-             end
-    BookScope.wrap(prompt, book: @book.title, author: author_name, alternative: @chat.alternative?)
+    prompt = format(ALTERNATIVE_PROMPT, book: @book.title, author: author_name,
+                                        type: @chat.alteration[:label], rules: @chat.alteration[:rules],
+                                        ending: @chat.suggestions_enabled ? ENDING_GUIDED : ENDING_FREE)
+    BookScope.wrap(prompt, book: @book.title, author: author_name, alternative: true)
   end
 
   def generate_title(question)
