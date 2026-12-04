@@ -56,7 +56,7 @@
       <p><%= analysis.problem_message.to_s.truncate(240) %></p>
       <% if analysis.resumable? && current_user.books.exists?(analysis.book.id) %>
         <%= button_to "Reprendre l'analyse",
-                      resume_book_corpus_version_path(analysis.book, analysis.corpus, from: "analysis"),
+                      resume_book_corpus_version_path(analysis.book, analysis.corpus),
                       class: "pdf-analyze-button", form: { data: { turbo_frame: "_top" } } %>
         <p class="analysis-progress__hint">Ce qui a déjà été fait est conservé : rien n'est refait ni refacturé.</p>
       <% else %>

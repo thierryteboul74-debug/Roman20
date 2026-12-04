@@ -20,6 +20,9 @@ class BooksController < ApplicationController
 
     # Suggestions : les autres livres du même auteur
     @same_author_books = @book.author.books.visible_to(current_user).where.not(id: @book.id)
+
+    # Analyse du PDF importé : progression affichée en direct, uniquement pendant l'analyse
+    @analysis = Roman::ReaderAnalysis.new(@book)
   end
 
   # GET /books/new : affiche le formulaire de création
@@ -46,9 +49,17 @@ class BooksController < ApplicationController
     @analysis = Roman::ReaderAnalysis.new(@book)
   end
 
-  # GET /books/:id/analysis_progress : barre de progression rechargée toutes les 5 s (turbo-frame)
+  # GET /books/:id/analysis_progress : progression rechargée en direct (turbo-frame)
+  # variant=live : barre de la page du livre ; sinon le détail des étapes (page d'analyse)
   def analysis_progress
-    render partial: "books/analysis_progress_frame", locals: { analysis: Roman::ReaderAnalysis.new(@book) }
+    render partial: "books/analysis_progress_frame",
+           locals: { analysis: Roman::ReaderAnalysis.new(@book), variant: params[:variant] == "live" ? "live" : "full" }
+  end
+
+  # GET /books/analyses_progress : analyses en cours de l'utilisateur, dans la navbar (turbo-frame)
+  def analyses_progress
+    render partial: "shared/analyses_in_progress_frame",
+           locals: { analyses: Roman::ReaderAnalysis.in_progress(current_user) }
   end
 
   # DELETE /books/:id : supprime le livre

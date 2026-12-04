@@ -23,6 +23,7 @@ Rails.application.routes.draw do
     # Catalogue : tous les livres disponibles sur Roman 2.0
     collection do
       get :catalogue
+      get :analyses_progress # analyses de PDF en cours, suivies dans la navbar
     end
 
     # Analyse d'un PDF importé : progression puis résultat (version lecteur)

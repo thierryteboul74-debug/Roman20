@@ -88,7 +88,9 @@ class QuestionSuggester
                               question: question, answer: answer.truncate(1500), count: count), count)
   end
 
+  # Chaque demande de pistes commence par la règle de périmètre (issue #37)
   def ask(prompt, count)
+    prompt = "#{BookScope.suggestions_rule(book: @book.title, author: author_name)}\n#{prompt}"
     content = RubyLLM.chat(model: MODEL).with_temperature(0.7).ask(prompt).content.to_s
     parse(content).first(count)
   end

@@ -332,3 +332,44 @@
   background: #f4f1e8;
   color: #71685f;
 }
+
+/* ---------- Barre de progression de la page du livre ---------- */
+
+.analysis-live {
+  margin-top: 24px;
+  padding: 16px 18px;
+  background: #fdfcf8;
+  border: 1px solid #e4dfd1;
+  border-radius: 14px;
+}
+
+.analysis-live__head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+
+.analysis-live__title {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 700;
+  color: #301820;
+
+  i { color: #4b2332; }
+}
+
+.analysis-live .analysis-progress__percent { font-size: 18px; }
+.analysis-live .analysis-progress__track { height: 10px; }
+
+.analysis-live__foot {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+  font-size: 14px;
+  color: #71685f;
+}
