@@ -56,6 +56,18 @@ $reading-width: 720px;
     font-size: 1.1rem;
   }
   &__titles { flex: 1; min-width: 0; }
+  &__back {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    margin-bottom: 0.15rem;
+    color: $muted;
+    font-size: 0.8rem;
+    font-weight: 600;
+    text-decoration: none;
+    @include focus-ring;
+    &:hover { color: $prune; }
+  }
   &__book {
     margin: 0;
     font-family: $headers-font;
@@ -108,6 +120,20 @@ $reading-width: 720px;
     text-decoration: none;
     @include focus-ring;
     &:hover { background: $sand; color: $ink; }
+  }
+  // Boutons en haut à droite de l'en-tête
+  &__actions {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    flex-shrink: 0;
+  }
+  &__new {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    border-radius: 999px;
+    white-space: nowrap;
   }
   // Bouton pour rouvrir la colonne : visible quand elle est repliée, et sur téléphone
   &__open-sidebar { display: none; }
@@ -172,6 +198,9 @@ $reading-width: 720px;
     &__header { gap: 0.6rem; padding: 0.75rem 1rem; }
     &__spoilers { display: none; }
     &__book { font-size: 1.1rem; }
+    // Sur téléphone, les deux boutons de l'en-tête n'affichent que leur icône
+    &__actions span { display: none; }
+    &__new, &__actions .btn-story { width: 40px; height: 40px; padding: 0; justify-content: center; }
   }
 }
 
@@ -184,6 +213,20 @@ $reading-width: 720px;
     border-color: $prune;
     color: $prune;
     &:hover { background: $prune; color: $surface; }
+  }
+  // Étiquette du module dont on voit l'historique (remplace les onglets)
+  &__mode {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    align-self: flex-start;
+    margin: 0;
+    padding: 0.25rem 0.75rem;
+    border-radius: 999px;
+    font-size: 0.8rem;
+    font-weight: 600;
+    &--talk { background: rgba($prune, 0.08); color: $prune; }
+    &--story { background: $sand; color: $prune; border: 1px solid $prune; }
   }
   &__tabs {
     display: flex;
@@ -231,6 +274,7 @@ $reading-width: 720px;
     border-radius: 12px;
     &:hover, &.is-active { background: $sand; }
     &:hover .chat-sidebar__delete, &.is-active .chat-sidebar__delete { opacity: 1; }
+    &.is-active .chat-sidebar__delete:hover { background: $surface; }
   }
   &__link { flex: 1; min-width: 0; color: $ink; text-decoration: none; &:hover { color: $ink; } }
   &__item-title, &__preview {
@@ -247,13 +291,13 @@ $reading-width: 720px;
     border: none;
     border-radius: 8px;
     background: none;
+    flex-shrink: 0;
     color: $muted;
-    opacity: 0;
-    transition: opacity 0.15s;
+    opacity: 0.55; // toujours visible, discrète ; rouge au survol
+    transition: opacity 0.15s, color 0.15s;
     @include focus-ring;
     &:focus-visible { opacity: 1; }
-    &:hover { background: $surface; color: $danger-ink; }
-    @media (hover: none) { opacity: 1; }
+    &:hover { opacity: 1; background: $surface; color: $danger-ink; }
   }
   &__empty { margin: 0; color: $muted; font-size: 0.85rem; }
 }
@@ -304,4 +348,24 @@ $reading-width: 720px;
     color: $muted;
     &:hover { color: $prune; }
   }
+}
+
+// ---------- « Changer l'histoire » : un module à part, donc un style différent du bouton principal
+// (fond sable, bordure prune, icône baguette). Utilisé dans l'en-tête du chat et sur la page du livre.
+.btn-story {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.45rem 1rem;
+  border: 1.5px solid $prune;
+  border-radius: 999px;
+  background: $sand;
+  color: $prune;
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+  @include focus-ring;
+  i { font-size: 0.9em; }
+  // Au survol, le bouton s'assombrit légèrement (même logique que le bouton principal)
+  &:hover { background: $peach; color: $prune; }
 }
