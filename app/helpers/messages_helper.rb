@@ -4,6 +4,17 @@
 module MessagesHelper
   ALLOWED_TAGS = %w[p br strong em ul ol li h6 blockquote].freeze
 
+  # Repères de sources du contexte RAG ([S2], [F1], [C12], [M3], [R], [T], [I], ou groupés : [S1, F2]).
+  # Ils servent à la traçabilité interne (message_sources) et ne sont pas montrés au lecteur.
+  SOURCE_LABEL = /(?:[SMCF]\d+|[RTI])/
+  SOURCE_TAGS = /[ \t]*\[#{SOURCE_LABEL}(?:\s*[,;]\s*#{SOURCE_LABEL})*\]/
+  EMPTY_PARENS = /[ \t]*\(\s*(?:(?:voir|cf\.?)\s*)?[\s,;]*\)/i
+
+  # Texte de la réponse tel que le lecteur le lit : sans les repères de sources.
+  def reader_text(text)
+    text.to_s.gsub(SOURCE_TAGS, "").gsub(EMPTY_PARENS, "")
+  end
+
   def format_message(text)
     blocks = []
     paragraph = []

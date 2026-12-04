@@ -32,8 +32,11 @@ module Roman
       def self.normalize(question) = TextNormalizer.normalize(question)
       def self.question_sha256(question) = Digest::SHA256.hexdigest(normalize(question))
 
-      def initialize(graph, chat:, gateway:, prompt_sha256:, reading_limit: nil)
+      # before_message_id : la question est déjà enregistrée (chat des lecteurs) ; seuls les messages
+      # antérieurs comptent pour savoir si elle ouvre la conversation.
+      def initialize(graph, chat:, gateway:, prompt_sha256:, reading_limit: nil, before_message_id: nil)
         @graph = graph
+        @before_message_id = before_message_id
         @chat = chat
         @gateway = gateway
         @prompt_sha256 = prompt_sha256
@@ -42,8 +45,9 @@ module Roman
 
       # Question autonome : peut être servie depuis le cache et partagée avec d'autres lecteurs.
       def shareable?
-        @chat.mode == "discussion" && @chat.alteration_type.blank? &&
-          !@chat.messages.where.not(content: [nil, ""]).exists?
+        earlier = @chat.messages.where.not(content: [nil, ""])
+        earlier = earlier.where(id: ...@before_message_id) if @before_message_id
+        @chat.mode == "discussion" && @chat.alteration_type.blank? && !earlier.exists?
       end
 
       # N1 : même question normalisée.

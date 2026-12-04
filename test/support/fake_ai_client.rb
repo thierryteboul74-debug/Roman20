@@ -117,10 +117,15 @@ class FakeAiClient
   end
 end
 
-# Réponse du chatbot sans appel réseau : enregistre question et réponse comme le ferait RubyLLM.
-FAKE_CHAT_RESPONDER = lambda do |chat, instructions, question|
-  chat.messages.create!(role: "user", content: question)
+# Réponse du chatbot sans appel réseau (même contrat que le générateur RubyLLM de Roman::Rag::Answerer) :
+# cite le premier passage, transmet le texte en deux morceaux (affichage en flux) et note les consignes reçues.
+FAKE_CHAT_RESPONDER = lambda do |instructions:, question:, history:, max_output_tokens:, on_chunk: nil|
+  FAKE_CHAT_RESPONDER_CALLS << { instructions: instructions, question: question, history: history.map(&:content),
+                                 max_output_tokens: max_output_tokens }
   first_source = instructions[/\[S1\][^\n]*\n(.{0,80})/m, 1]
-  answer = chat.messages.create!(role: "assistant", content: "D'après [S1] : #{first_source}…")
-  [answer, { input: (instructions.length + question.length) / 4, output: 40 }]
+  text = "D'après [S1] : #{first_source}…"
+  on_chunk&.call(text[0, 10])
+  on_chunk&.call(text)
+  [text, { input: (instructions.length + question.length) / 4, output: 40 }]
 end
+FAKE_CHAT_RESPONDER_CALLS = []

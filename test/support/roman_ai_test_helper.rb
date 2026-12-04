@@ -12,6 +12,7 @@ module RomanAiTestHelper
     @fake_ai = FakeAiClient.new(**options)
     Roman::Ai.client = @fake_ai
     Roman::Ai.chat_responder = FAKE_CHAT_RESPONDER
+    FAKE_CHAT_RESPONDER_CALLS.clear
     @fake_ai
   end
 
