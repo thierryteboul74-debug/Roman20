@@ -1,108 +1,348 @@
 // Étagère de livres (page Bibliothèque).
-// Le HTML est dans app/views/books/index.html.erb
-// La position de chaque couverture est calculée par
-// app/javascript/controllers/bookshelf_controller.js (style="transform: ..." sur chaque item)
-// Ligne « Tous les livres · 9 livres »
+// HTML : app/views/books/index.html.erb
+// Animation : app/javascript/controllers/bookshelf_controller.js
+
+// ==================================================
+// EN-TÊTE DE LA BIBLIOTHÈQUE
+// ==================================================
+
 .bookshelf-head {
   display: flex;
   align-items: baseline;
   gap: 0.75rem;
   margin-bottom: 0.5rem;
+
   &__count {
     color: $muted;
     font-size: 0.9rem;
   }
 }
+
+// ==================================================
+// CARROUSEL
+// ==================================================
+
 .bookshelf {
   position: relative;
+
+  // Paramètres du reflet
+  --reflection-opacity: 0.04;
+  --reflection-gap: 39px;
+
   @include focus-ring;
+
+  // Scène du carrousel
   &__stage {
     position: relative;
     height: 450px;
     overflow: hidden;
-    perspective: 1200px;
+    touch-action: pan-y;
+    user-select: none;
   }
-  // Une couverture : centrée dans la scène, puis décalée par le JavaScript
+
+  // Positionnement des livres
   &__item {
     position: absolute;
-    top: 45px;
+    top: 43%;
     left: 50%;
     display: block;
-    width: 200px;
-    margin-left: -100px;
+
+    width: 140px;
+    margin: 0;
     border-radius: 6px;
-    box-shadow: 0 14px 28px rgba($ink, 0.25);
-    transition: transform 0.4s ease, opacity 0.4s ease;
-    will-change: transform;
+
+    cursor: pointer;
+    transform-origin: center center;
+
+    transition:
+      transform 650ms cubic-bezier(0.2, 0.7, 0.2, 1),
+      opacity 650ms ease,
+      filter 650ms ease;
+
+    will-change: transform, opacity, filter;
+
     @media (prefers-reduced-motion: reduce) {
       transition: none;
     }
+
+    // Mise en avant du livre sélectionné
+    &.is-selected {
+      > .bookshelf__cover {
+        box-shadow:
+          0 20px 32px rgba($ink, 0.33),
+          0 0 22px rgba(white, 0.6);
+      }
+    }
   }
+
+  // Couverture du livre
   &__cover {
     display: block;
     width: 100%;
-    aspect-ratio: 2/3;
+    aspect-ratio: 2 / 3;
     object-fit: cover;
+
     border-radius: 6px;
     background: $sand;
+
+    box-shadow: 0 12px 24px rgba($ink, 0.18);
+
+    transition: box-shadow 650ms ease;
+
+    user-select: none;
+    -webkit-user-drag: none;
+
     &--empty {
       display: flex;
       align-items: center;
       justify-content: center;
+
       color: $muted;
       font-size: 3rem;
     }
   }
+
+  // Effet miroir
+  &__reflection {
+    position: absolute;
+    top: calc(100% + var(--reflection-gap));
+    left: 0;
+    width: 100%;
+
+    transform: scaleY(-1);
+    opacity: var(--reflection-opacity);
+
+    pointer-events: none;
+
+    mask-image: linear-gradient(
+      to top,
+      black,
+      transparent 85%
+    );
+
+    -webkit-mask-image: linear-gradient(
+      to top,
+      black,
+      transparent 85%
+    );
+
+    .bookshelf__cover {
+      box-shadow: none;
+    }
+  }
+
+  // Flèches de navigation
   &__arrow {
     position: absolute;
     top: 50%;
-    z-index: 20;
+    z-index: 3000;
+
     display: inline-flex;
     align-items: center;
     justify-content: center;
+
     width: 44px;
     height: 44px;
     margin-top: -22px;
+
     border: 1px solid $line;
     border-radius: 50%;
+
     background: $surface;
     color: $prune;
+
+    cursor: pointer;
+
     @include focus-ring;
+
     &:hover:not(:disabled) {
       background: $sand;
     }
+
     &:disabled {
       opacity: 0.35;
+      cursor: default;
     }
+
     &--prev {
       left: 0;
     }
+
     &--next {
       right: 0;
     }
   }
+
+  // Informations du livre sélectionné
   &__caption {
     margin-top: 1rem;
     text-align: center;
   }
+
   &__title {
     margin: 0;
     font-family: $headers-font;
     font-size: 1.35rem;
     font-weight: 700;
   }
+
   &__meta {
     margin: 0.25rem 0 0;
     color: $muted;
   }
+
+  // ==================================================
+  // BOUTON AJOUTER UN LIVRE
+  // ==================================================
+
+  &__add {
+  position: fixed;
+  bottom: 20px;
+  left: 240px;
+  right: 0;
+  z-index: 3000;
+
+  display: flex;
+  justify-content: center;
+
+  margin: 0;
+  padding: 0;
+
+  @include on-mobile {
+    left: 0;
+  }
+  }
+
+  &__add-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+
+    gap: 0.75rem;
+
+    box-sizing: border-box;
+    min-width: 320px;
+    max-width: 100%;
+    padding: 1.2rem 3rem;
+
+    background: $prune;
+    color: white;
+
+    border-radius: 12px;
+
+    font-size: 1.3rem;
+    font-weight: 600;
+    text-decoration: none;
+
+    transition:
+      background 0.5s ease,
+      transform 0.5s ease;
+
+    @include focus-ring;
+
+    &:hover {
+      background: darken($prune, 8%);
+      color: white;
+
+      transform: translateY(-2px);
+      text-decoration: none;
+    }
+
+    &:active {
+      transform: translateY(0);
+    }
+  }
+
+  // ==================================================
+  // VERSION MOBILE
+  // ==================================================
+
   @include on-mobile {
     &__stage {
       height: 360px;
     }
+
     &__item {
-      top: 30px;
-      width: 150px;
-      margin-left: -75px;
+      width: 100px;
+    }
+
+    &__arrow {
+      width: 36px;
+      height: 36px;
+      margin-top: -18px;
+    }
+
+    &__title {
+      font-size: 1.15rem;
+    }
+
+    &__add-button {
+      width: 100%;
+      min-width: 0;
+      max-width: 320px;
+
+      font-size: 1.1rem;
+      padding: 1rem 1.5rem;
     }
   }
+}
+
+// ==================================================
+// BIBLIOTHÈQUE PLEIN ÉCRAN
+// ==================================================
+
+.library-page {
+  --navbar-height: 80px;
+
+  height: calc(100dvh - var(--navbar-height));
+  box-sizing: border-box;
+
+  display: flex;
+  flex-direction: column;
+
+  padding-bottom: 24px;
+
+  overflow: hidden;
+
+  // Titre en haut de la page
+  .page-head {
+    flex-shrink: 0;
+  }
+
+  .bookshelf-head {
+    flex-shrink: 0;
+  }
+
+  // Le carrousel occupe l'espace disponible
+  .bookshelf {
+    flex: 1;
+    min-height: 0;
+
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+  }
+
+  .bookshelf__stage {
+    flex: 1;
+    min-height: 0;
+    max-height: 450px;
+  }
+
+  .bookshelf__caption {
+    flex-shrink: 0;
+  }
+
+  @include on-mobile {
+    padding-bottom: 16px;
+
+    .bookshelf__stage {
+      max-height: 360px;
+    }
+  }
+}
+
+// Désactive le défilement uniquement sur la bibliothèque
+body:has(.library-page) {
+  overflow: hidden;
 }
