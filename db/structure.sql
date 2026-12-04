@@ -942,7 +942,8 @@ CREATE TABLE public.books (
     author_id bigint NOT NULL,
     created_at timestamp(6) without time zone NOT NULL,
     updated_at timestamp(6) without time zone NOT NULL,
-    image character varying
+    image character varying,
+    metadata jsonb DEFAULT '{}'::jsonb NOT NULL
 );
 
 
@@ -4889,6 +4890,7 @@ ALTER TABLE ONLY public.relations
 SET search_path TO "$user", public;
 
 INSERT INTO "schema_migrations" (version) VALUES
+('20261204120000'),
 ('20261203130424'),
 ('20261203130423'),
 ('20261203130422'),

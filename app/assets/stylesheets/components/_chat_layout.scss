@@ -141,7 +141,9 @@ $reading-width: 720px;
 
   // ---------- Zone de lecture : une colonne centrée de la largeur d'une page de livre
   &__reading {
-    padding-inline: unquote("max(1.5rem, calc((100% - #{$reading-width}) / 2))");
+    // « Max » et non « max » : le compresseur Sass (test, production) recompile la CSS et évaluerait max()
+    // lui-même (erreur « is not a number for max »). Les navigateurs ignorent la casse des fonctions CSS.
+    padding-inline: unquote("Max(1.5rem, calc((100% - #{$reading-width}) / 2))");
   }
   &__messages {
     flex: 1;

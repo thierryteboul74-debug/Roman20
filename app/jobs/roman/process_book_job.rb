@@ -9,11 +9,14 @@ module Roman
 
     def perform(book_id, blob_id, limit = nil, activate = "auto", reprocess = false)
       blob = ActiveStorage::Blob.find(blob_id)
-      blob.open do |file|
-        Roman::Pipeline.process!(book: Book.find(book_id), pdf_path: file.path, extraction_limit: limit,
+      book = Book.find(book_id)
+      result = blob.open do |file|
+        Roman::Pipeline.process!(book: book, pdf_path: file.path, extraction_limit: limit,
                                  activate: activate == "always" ? :always : :auto, reprocess: reprocess,
                                  log: ->(message) { Rails.logger.info("[Roman::Pipeline] #{message}") })
       end
+      # Fiche du livre : description tirée du synopsis, puis passage à l'état « prêt » si la fiche est complète.
+      Roman::Catalog::BookSheet.after_pipeline!(book) if result.status == :ready
     ensure
       # Le PDF déposé a été copié dans la version de corpus : le fichier temporaire de l'écran d'import est supprimé.
       blob.purge_later if blob && !blob.attachments.exists?

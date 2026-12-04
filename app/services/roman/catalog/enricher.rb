@@ -1,0 +1,84 @@
+# Roman 2.0 : complète la fiche d'un livre importé à partir des sources bibliographiques (Open Library).
+# Tourne en parallèle du pipeline (Roman::EnrichBookJob). Enregistre, pour chaque champ, sa provenance,
+# ainsi que la couverture vérifiée (source, dimensions, qualité) et un niveau de confiance global.
+#   title, auteur      : confirmés par Open Library ; à défaut, ceux lus dans le PDF sont conservés.
+#   image, publication_year : de la MÊME édition (celle de la couverture retenue) ; sinon nil.
+#   page_number        : nombre de pages du PDF (décision projet : cohérent avec le contenu analysé).
+#   description        : synopsis du pipeline (Roman::Catalog::BookSheet).
+#   awards             : aucune source fiable sans clé d'API -> jamais inventé, laissé vide.
+# Idempotent : un livre déjà enrichi n'est pas retraité (sauf force: true).
+module Roman
+  module Catalog
+    class Enricher
+      def self.call(book, finder: OpenLibrary.new(log: ->(m) { Rails.logger.info("[Roman::Catalog] #{m}") }),
+                    force: false)
+        new(book, finder).call(force: force)
+      end
+
+      # Sources injoignables après plusieurs essais : la fiche garde ce qui a été lu dans le PDF.
+      def self.mark_failed!(book, message)
+        Book.transaction do
+          book.lock!
+          import = book.metadata.fetch("import", {}).merge("enrichment" => "failed",
+                                                           "enrichment_error" => message.to_s.truncate(300))
+          book.update!(metadata: book.metadata.merge("import" => import, "confidence" => "faible"))
+        end
+        BookSheet.refresh_readiness!(book)
+      end
+
+      def initialize(book, finder)
+        @book = book
+        @finder = finder
+      end
+
+      def call(force: false)
+        import = @book.metadata.fetch("import", {})
+        return @book if import["enrichment"] == "done" && !force
+
+        result = @finder.lookup(candidates: import["candidates"].presence || [{ "title" => @book.title, "source" => "book", "score" => 1 }],
+                                author_hint: import["author_hint"].presence || (unless @book.author.unknown?
+                                                                                  @book.author.full_name
+                                                                                end),
+                                title_page_text: import["title_page_text"], language: import["language"])
+        apply(result)
+        BookSheet.refresh_readiness!(@book)
+      end
+
+      private
+
+      def apply(result)
+        identity, edition, cover = result.values_at("identity", "edition", "cover")
+        Book.transaction do
+          @book.lock!
+          attributes = {}
+          if identity
+            attributes[:title] = identity["title"]
+            attributes[:author] = Author.find_or_create_by_full_name!(identity["author"])
+          end
+          if cover # couverture et année : même édition ; sans couverture valable, rien n'est remplacé
+            attributes[:image] = cover["url"]
+            attributes[:publication_year] = edition&.dig("publication_year")
+          end
+          @book.update!(attributes.merge(metadata: metadata(identity, edition, cover)))
+        end
+      end
+
+      def metadata(identity, edition, cover)
+        meta = @book.metadata
+        import = meta.fetch("import", {}).except("title_page_text") # texte brut du PDF : plus utile une fois identifié
+        import = import.merge("enrichment" => "done", "enriched_at" => Time.current.iso8601).except("enrichment_error")
+        edition_source = edition && "#{OpenLibrary::SOURCE}:#{edition['key']}"
+        provenance = meta.fetch("provenance", {}).merge(
+          "title" => identity ? OpenLibrary::SOURCE : meta.dig("provenance", "title"),
+          "author" => identity ? OpenLibrary::SOURCE : meta.dig("provenance", "author"),
+          "image" => cover && edition_source,
+          "publication_year" => cover && edition&.dig("publication_year") && edition_source,
+          "page_number" => meta.dig("provenance", "page_number") || "pdf",
+          "awards" => nil
+        )
+        meta.merge("import" => import, "identity" => identity, "edition" => edition, "cover" => cover,
+                   "provenance" => provenance, "confidence" => identity&.fetch("confidence") || "faible")
+      end
+    end
+  end
+end

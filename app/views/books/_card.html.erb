@@ -16,6 +16,10 @@
   <div class="book-card__body">
     <h2 class="book-card__title"><%= link_to book.title, book_path(book) %></h2>
 
+    <% if book.importing? %>
+      <div class="chips"><span class="chip">En cours de traitement</span></div>
+    <% end %>
+
     <% unless compact %>
       <p class="book-card__author"><%= book.author.first_name %> <%= book.author.last_name %></p>
 
