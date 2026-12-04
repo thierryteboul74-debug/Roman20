@@ -43,7 +43,8 @@ emma = User.create!(
   last_name: "Dubois",
   email: "emma@example.com",
   password: "password456",
-  language: "fr"
+  language: "fr",
+  admin: true
 )
 
 
