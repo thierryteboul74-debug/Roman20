@@ -80,13 +80,13 @@ class CorpusVersionsController < ApplicationController
   end
 
   def resume
-    # Depuis la page d'analyse côté lecteur (books#analysis), on y revient après la reprise.
-    back = params[:from] == "analysis" ? analysis_book_path(@book) : book_corpus_version_path(@book, @corpus)
-    return redirect_to back, alert: "PDF source absent : reprise impossible." unless @corpus.pdf.attached?
+    unless @corpus.pdf.attached?
+      return redirect_to book_corpus_version_path(@book, @corpus), alert: "PDF source absent : reprise impossible."
+    end
 
     limit = params[:limit].presence&.to_i&.clamp(1, 1000)
     Roman::ProcessBookJob.perform_later(@book.id, @corpus.pdf.blob.id, limit, "auto", false)
-    redirect_to back, notice: "Reprise lancée#{" (#{limit} extractions)" if limit}."
+    redirect_to book_corpus_version_path(@book, @corpus), notice: "Reprise lancée#{" (#{limit} extractions)" if limit}."
   end
 
   private

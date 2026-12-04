@@ -1,7 +1,10 @@
-<%# Barre de progression de l'analyse : turbo-frame rechargé toutes les 5 s (contrôleur Stimulus frame-refresh).
-    Quand l'analyse est terminée (data-progress-finished), la page entière est rechargée pour afficher le résultat. %>
-<turbo-frame id="book_analysis_progress" data-controller="frame-refresh"
-             data-frame-refresh-url-value="<%= analysis_progress_book_path(analysis.book) %>"
-             data-frame-refresh-interval-value="5000">
-  <%= render "books/analysis_progress", analysis: analysis %>
+<%# Progression de l'analyse : turbo-frame rechargé en direct (contrôleur Stimulus frame-refresh).
+    variant "full" : détail des étapes (page d'analyse) ; quand l'analyse est terminée (data-progress-finished),
+    la page est rechargée pour afficher le résultat.
+    variant "live" : barre de la page du livre ; elle disparaît dès que l'analyse ne tourne plus (data-refresh-stop). %>
+<% variant = local_assigns.fetch(:variant, "full") %>
+<turbo-frame id="<%= variant == "live" ? "book_analysis_live" : "book_analysis_progress" %>" data-controller="frame-refresh"
+             data-frame-refresh-url-value="<%= analysis_progress_book_path(analysis.book, variant: variant) %>"
+             data-frame-refresh-interval-value="<%= variant == "live" ? 3000 : 5000 %>">
+  <%= render(variant == "live" ? "books/analysis_live" : "books/analysis_progress", analysis: analysis) %>
 </turbo-frame>

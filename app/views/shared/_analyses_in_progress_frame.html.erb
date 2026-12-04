@@ -1,0 +1,28 @@
+<%# Analyses de PDF en cours de l'utilisateur, dans la navbar, sur toutes les pages : rechargées toutes les 3 s.
+    Chaque analyse mène à la page de son livre (target _top : navigation hors du frame).
+    Plus aucune analyse en cours : le bloc disparaît et le rafraîchissement s'arrête (data-refresh-stop). %>
+<turbo-frame id="nav_analyses" target="_top" data-controller="frame-refresh"
+             data-frame-refresh-url-value="<%= analyses_progress_books_path %>"
+             data-frame-refresh-interval-value="3000">
+  <% if analyses.any? %>
+    <div class="nav-analyses">
+      <div class="nav-analyses__title">Analyse en cours</div>
+      <% analyses.each do |analysis| %>
+        <%= link_to book_path(analysis.book), class: "nav-analysis", title: analysis.book.title do %>
+          <span class="nav-analysis__head">
+            <span class="nav-analysis__name">
+              <i class="fa-solid fa-download" aria-hidden="true"></i> <%= analysis.book.title %>
+            </span>
+            <span class="nav-analysis__percent"><%= analysis.percent %> %</span>
+          </span>
+          <span class="nav-analysis__track">
+            <span class="nav-analysis__bar" style="width: <%= analysis.percent %>%"></span>
+          </span>
+          <span class="nav-analysis__step"><%= analysis.current_step&.label || "Préparation" %></span>
+        <% end %>
+      <% end %>
+    </div>
+  <% else %>
+    <div data-refresh-stop></div>
+  <% end %>
+</turbo-frame>
