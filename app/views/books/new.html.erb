@@ -4,20 +4,15 @@
 
   <h1 class="pdf-import-title">Importer un PDF</h1>
 
-  <p class="pdf-import-subtitle">
-    Que veux-tu rendre interrogeable dans
-    « <%= @book.title.presence || "Alice au pays des merveilles" %> » ?
-  </p>
 
-  <%= simple_form_for @book do |f| %>
+
+  <%= simple_form_for @book, html: { multipart: true } do |f| %>
 
     <%= f.error_notification %>
 
     <div class="pdf-upload-zone">
 
-      <%= label_tag :book_pdf,
-                    "Choisis le fichier PDF du roman",
-                    class: "pdf-upload-label" %>
+     
 
       <%= file_field_tag "book[pdf]",
                         id: "book_pdf",
@@ -28,8 +23,9 @@
     </div>
 
     <%= f.button :submit,
-                 "Analyser le PDF (gratuit)",
-                 class: "pdf-analyze-button" %>
+                 "Analyser le PDF",
+                 class: "pdf-analyze-button",
+                 data: { turbo_submits_with: "Envoi du PDF…" } %>
 
   <% end %>
 
@@ -42,18 +38,15 @@
     <div class="pdf-import-steps">
 
       <div class="pdf-import-step">
-        → Le PDF est d'abord <strong>analysé gratuitement</strong> :
-        pages, chapitres détectés, chunks, coût estimé.
+        Nous analysons ton roman pour en repérer les pages, les chapitres et les paragraphes.
       </div>
 
       <div class="pdf-import-step">
-        → Tu choisis ensuite un traitement complet ou un essai
-        partiel, puis tu lances (appels IA payants).
+        À toi de choisir : découvre une partie du roman ou explore-le dans son intégralité.
       </div>
 
       <div class="pdf-import-step">
-        → Un PDF déjà traité pour ce livre (même contenu)
-        n'est jamais retraité ni repayé.
+        Ton roman a déjà été analysé ? Retrouve-le directement et poursuis ton exploration, sans attendre.
       </div>
 
     </div>

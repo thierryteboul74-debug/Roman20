@@ -6,6 +6,7 @@ class SandpitController < ApplicationController
   ASSETS = Rails.root.join("public/sandpit_assets")
 
   def show
+    authorize :sandpit, :show?
     @built = ASSETS.join("sandpit.js").exist?
     # Paramètre de version : le navigateur recharge les fichiers après chaque nouvelle compilation.
     @version = @built ? ASSETS.join("sandpit.js").mtime.to_i : 0

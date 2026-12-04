@@ -17,13 +17,17 @@ class CorpusVersionsController < ApplicationController
   WAITING_TIMEOUT = 2.minutes # sans version de corpus après ce délai, le lancement a probablement échoué
 
   def index
+    authorize CorpusVersion
     @corpus_versions = @book.corpus_versions.includes(:graph_versions)
     @reports = @corpus_versions.to_h { |corpus| [corpus.id, Roman::CorpusReport.new(corpus)] }
   end
 
-  def new; end
+  def new
+    authorize CorpusVersion
+  end
 
   def create
+    authorize CorpusVersion
     file = params[:pdf]
     unless file.respond_to?(:original_filename) && file.original_filename.to_s.downcase.end_with?(".pdf")
       return redirect_to new_book_corpus_version_path(@book), alert: "Choisis un fichier PDF."
@@ -38,6 +42,7 @@ class CorpusVersionsController < ApplicationController
   end
 
   def preview
+    authorize CorpusVersion
     @blob = find_blob
     @reprocess = params[:reprocess] == "1"
     @estimate = @blob.open { |file| Roman::Estimator.call(file.path) }
@@ -45,6 +50,7 @@ class CorpusVersionsController < ApplicationController
   end
 
   def launch
+    authorize CorpusVersion
     blob = find_blob
     limit = params[:mode] == "partial" ? params[:limit].to_i.clamp(1, 1000) : nil
     reprocess = params[:reprocess] == "1"
@@ -58,6 +64,7 @@ class CorpusVersionsController < ApplicationController
 
   # La version de corpus n'existe qu'après l'extraction du PDF (quelques secondes) : on attend ici.
   def waiting
+    authorize CorpusVersion
     @since = Time.zone.at(params[:since].to_i)
     corpus = @book.corpus_versions.where(source_sha256: params.require(:sha)).order(:version).last
     if corpus && (corpus.created_at >= @since - 5.seconds || CorpusVersion::OPEN_STATUSES.include?(corpus.status))
@@ -68,6 +75,7 @@ class CorpusVersionsController < ApplicationController
   end
 
   def show
+    authorize CorpusVersion
     @report = Roman::CorpusReport.new(@corpus)
     @progress = Roman::ProgressReport.new(@corpus, report: @report)
     @step = STEPS.include?(params[:step]) ? params[:step] : nil
@@ -75,18 +83,18 @@ class CorpusVersionsController < ApplicationController
   end
 
   def progress
+    authorize CorpusVersion
     @progress = Roman::ProgressReport.new(@corpus)
     render partial: "corpus_versions/progress_frame", locals: { progress: @progress }
   end
 
   def resume
-    unless @corpus.pdf.attached?
-      return redirect_to book_corpus_version_path(@book, @corpus), alert: "PDF source absent : reprise impossible."
-    end
+    back = params[:from] == "analysis" ? analysis_book_path(@book) : book_corpus_version_path(@book, @corpus)
+    return redirect_to back, alert: "PDF source absent : reprise impossible." unless @corpus.pdf.attached?
 
     limit = params[:limit].presence&.to_i&.clamp(1, 1000)
     Roman::ProcessBookJob.perform_later(@book.id, @corpus.pdf.blob.id, limit, "auto", false)
-    redirect_to book_corpus_version_path(@book, @corpus), notice: "Reprise lancée#{" (#{limit} extractions)" if limit}."
+    redirect_to back, notice: "Reprise lancée#{" (#{limit} extractions)" if limit}."
   end
 
   private
