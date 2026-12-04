@@ -42,7 +42,7 @@ class ChatsController < ApplicationController
             Chat.new(book: @book, user: current_user, title: Chat::DEFAULT_TITLE,
                      mode: mode, alteration_type: alteration_type)
 
-    # Case « Me proposer des pistes » : décochée = "0" (mode libre). Par défaut, les pistes sont activées.
+    # Case « Me proposer des suggestions » : décochée = "0" (mode libre). Par défaut, les suggestions sont activées.
     @chat.suggestions_enabled = params[:suggestions_enabled] != "0"
     prepare_starters if @chat.alternative? && @chat.suggestions_enabled && @chat.setup["starters"].blank?
 
@@ -66,8 +66,9 @@ class ChatsController < ApplicationController
       return head :unprocessable_entity
     end
 
+    # open: true : le lecteur vient de cliquer, on garde les suggestions ouvertes
     render turbo_stream: turbo_stream.replace("suggestions", partial: "chats/suggestions",
-                                                             locals: { chat: @chat, questions: questions })
+                                                             locals: { chat: @chat, questions: questions, open: true })
   end
 
   # PATCH /chats/:id/toggle_suggestions : active ou désactive le mode libre pour cette conversation
@@ -77,7 +78,7 @@ class ChatsController < ApplicationController
     render turbo_stream: [
       turbo_stream.replace("suggestions_toggle", partial: "chats/suggestions_toggle", locals: { chat: @chat }),
       turbo_stream.replace("suggestions", partial: "chats/suggestions",
-                                          locals: { chat: @chat, questions: @chat.current_suggestions })
+                                          locals: { chat: @chat, questions: @chat.current_suggestions, open: true })
     ]
   end
 
