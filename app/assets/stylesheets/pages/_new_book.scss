@@ -1,11 +1,12 @@
 .pdf-import-page {
   box-sizing: border-box;
-  width: 100%;
+  width: calc(100% - 32px);
   max-width: 768px;
-  padding: 8px 48px 40px 37px;
+  margin: 40px auto;
+  padding: 32px 37px 40px;
   background: #fdfcf8;
   border: 1px solid #e4dfd1;
-  border-radius: 0 0 20px 20px;
+  border-radius: 20px;
   color: #28171c;
   font-family: Arial, sans-serif;
 }

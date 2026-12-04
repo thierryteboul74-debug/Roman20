@@ -1,0 +1,64 @@
+<% status = analysis.status %>
+<% stopped = %i[paused failed].include?(status) %>
+<div class="analysis-progress <%= 'analysis-progress--stopped' if stopped %>" <%= "data-progress-finished=true" if analysis.finished? %>>
+
+  <div class="analysis-progress__head">
+    <span class="analysis-progress__current">
+      <% if stopped %>
+        Analyse interrompue
+      <% elsif analysis.finished? %>
+        Analyse terminée
+      <% else %>
+        <%= analysis.current_step&.label || "Préparation" %>…
+      <% end %>
+    </span>
+    <span class="analysis-progress__percent"><%= analysis.percent %> %</span>
+  </div>
+
+  <div class="analysis-progress__track" role="progressbar" aria-label="Progression de l'analyse"
+       aria-valuemin="0" aria-valuemax="100" aria-valuenow="<%= analysis.percent %>">
+    <div class="analysis-progress__bar <%= 'analysis-progress__bar--active' unless stopped || analysis.finished? %>"
+         style="width: <%= analysis.percent %>%"></div>
+  </div>
+
+  <div class="analysis-progress__meta">
+    <span>Commencée il y a <%= roman_duration(analysis.elapsed_seconds) %></span>
+    <% unless stopped %>
+      <% remaining = analysis.remaining_seconds %>
+      <span><%= remaining.nil? ? "Temps restant : calcul en cours…" : "Encore environ #{roman_duration(remaining)}" %></span>
+    <% end %>
+  </div>
+
+  <% if stopped %>
+    <div class="analysis-progress__problem">
+      <p><%= analysis.problem_message.to_s.truncate(240) %></p>
+      <% if analysis.resumable? && current_user.books.exists?(analysis.book.id) %>
+        <%= button_to "Reprendre l'analyse",
+                      resume_book_corpus_version_path(analysis.book, analysis.corpus, from: "analysis"),
+                      class: "pdf-analyze-button", form: { data: { turbo_frame: "_top" } } %>
+        <p class="analysis-progress__hint">Ce qui a déjà été fait est conservé : rien n'est refait ni refacturé.</p>
+      <% else %>
+        <%= link_to "Réimporter le PDF", new_book_path, class: "pdf-analyze-button", data: { turbo_frame: "_top" } %>
+      <% end %>
+    </div>
+  <% end %>
+
+  <ol class="analysis-steps">
+    <% analysis.steps.each do |step| %>
+      <li class="analysis-step analysis-step--<%= step.state %>">
+        <span class="analysis-step__icon" aria-hidden="true">
+          <% if step.state == :done %><i class="fa-solid fa-check"></i><% elsif step.state == :current %><i class="fa-solid fa-circle-notch <%= 'fa-spin' unless stopped %>"></i><% else %><i class="fa-regular fa-circle"></i><% end %>
+        </span>
+        <div class="analysis-step__body">
+          <div class="analysis-step__label">
+            <%= step.label %>
+            <% if step.state == :current && step.total.to_i > 1 %>
+              <span class="analysis-step__count"><%= roman_number(step.done) %> / <%= roman_number(step.total) %></span>
+            <% end %>
+          </div>
+          <div class="analysis-step__description"><%= step.description %></div>
+        </div>
+      </li>
+    <% end %>
+  </ol>
+</div>

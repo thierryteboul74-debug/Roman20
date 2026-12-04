@@ -25,6 +25,12 @@ Rails.application.routes.draw do
       get :catalogue
     end
 
+    # Analyse d'un PDF importé : progression puis résultat (version lecteur)
+    member do
+      get :analysis
+      get :analysis_progress
+    end
+
     # Roman 2.0 : contrôle de l'import d'un PDF
     # Analyse gratuite, lancement et suivi des étapes du pipeline
     resources :corpus_versions, only: [:index, :new, :create, :show] do
@@ -46,6 +52,7 @@ Rails.application.routes.draw do
     # create    POST   /books
     # destroy   DELETE /books/:id
     # catalogue GET    /books/catalogue
+    # analysis  GET    /books/:id/analysis
 
     resources :chats, only: [:index, :show, :new, :create] do
       # index   GET  /books/:book_id/chats

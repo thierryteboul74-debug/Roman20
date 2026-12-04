@@ -1,34 +1,27 @@
-<%# Colonne « Mes conversations » de la page du chat : on change de conversation sans quitter le chat %>
+<%# Colonne « Mes conversations » de la page du chat : on change de conversation sans quitter le chat.
+    Les boutons « Nouvelle conversation » et « Changer l'histoire » sont dans l'en-tête (chats/show). %>
 <div class="chat-sidebar__head">
-  <h2 class="chat-sidebar__title">Mes conversations</h2>
+  <h2 class="chat-sidebar__title">Historique</h2>
   <%# Chevron : ferme la colonne (mode lecture) ; l'icône historique de l'en-tête la rouvre %>
   <button type="button" class="chat-app__icon-btn chat-sidebar__close" data-action="chat-layout#toggle"
-          aria-label="Fermer la colonne des conversations" title="Fermer la colonne">
+          aria-label="Fermer l'historique" title="Fermer la colonne">
     <i class="fa-solid fa-chevron-left" aria-hidden="true"></i>
   </button>
 </div>
 
-<%# Onglets : celui de la conversation ouverte est actif ; l'autre ouvre sa liste %>
-<nav class="chat-sidebar__tabs" aria-label="Type de conversation">
+<%# Chaque module a son propre historique : on n'y voit que les conversations du même type %>
+<p class="chat-sidebar__mode chat-sidebar__mode--<%= chat.alternative? ? "story" : "talk" %>">
   <% if chat.alternative? %>
-    <%= link_to "Conversations", book_chats_path(book) %>
-    <span class="is-active">Histoires alternatives</span>
+    <i class="fa-solid fa-wand-magic-sparkles" aria-hidden="true"></i> Histoires alternatives
   <% else %>
-    <span class="is-active">Conversations</span>
-    <%= link_to "Histoires alternatives", book_chats_path(book, mode: "alternative") %>
+    <i class="fa-regular fa-comments" aria-hidden="true"></i> Conversations
   <% end %>
-</nav>
-
-<% if chat.alternative? %>
-  <%= link_to "+ Nouvelle histoire", new_book_chat_path(book), class: "btn btn-primary chat-sidebar__new" %>
-  <%= button_to "Discuter du livre", book_chats_path(book), method: :post, class: "chat-sidebar__secondary" %>
-<% else %>
-  <%= button_to "+ Nouvelle conversation", book_chats_path(book), method: :post, class: "btn btn-primary chat-sidebar__new" %>
-  <%= link_to "Changer l'histoire", new_book_chat_path(book), class: "chat-sidebar__secondary" %>
-<% end %>
+</p>
 
 <% if chats.empty? %>
-  <p class="chat-sidebar__empty">Tes conversations apparaîtront ici dès ta première question.</p>
+  <p class="chat-sidebar__empty">
+    <%= chat.alternative? ? "Tes histoires alternatives apparaîtront ici dès ton premier « et si… »." : "Tes conversations apparaîtront ici dès ta première question." %>
+  </p>
 <% else %>
   <% chats_by_period(chats).each do |period, period_chats| %>
     <p class="chat-sidebar__period"><%= period %></p>

@@ -8,7 +8,7 @@
 <%# Page du chat en 2 colonnes, sur toute la hauteur de l'écran (style : components/_chat_layout.scss) %>
 <div class="chat-app" data-controller="chat-layout">
 
-  <aside class="chat-app__sidebar" aria-label="Mes conversations">
+  <aside class="chat-app__sidebar" aria-label="Historique">
     <%= render "chats/sidebar", book: @book, chat: @chat, chats: @sidebar_chats %>
   </aside>
 
@@ -16,7 +16,7 @@
     <%# En-tête compact : couverture, titre du livre, titre de la conversation %>
     <header class="chat-app__header">
       <button type="button" class="chat-app__icon-btn chat-app__open-sidebar" data-action="chat-layout#toggle"
-              aria-label="Afficher mes conversations">
+              aria-label="Afficher l'historique">
         <i class="fa-solid fa-clock-rotate-left" aria-hidden="true"></i>
       </button>
 
@@ -27,6 +27,10 @@
       <% end %>
 
       <div class="chat-app__titles">
+        <%# Retour à la présentation du livre (même style de lien que la page du livre) %>
+        <%= link_to book_path(@book), class: "chat-app__back" do %>
+          <i class="fa-solid fa-arrow-left" aria-hidden="true"></i> Retour au livre
+        <% end %>
         <% if @chat.alternative? %>
           <span class="chat-app__badge">Version alternative · <%= @chat.alteration_label %></span>
         <% end %>
@@ -34,11 +38,18 @@
         <p id="chat_title" class="chat-app__subtitle"><%= @chat.title unless @chat.untitled? %></p>
       </div>
 
-      <%# Emplacement prévu pour le mode sans spoilers (à développer) %>
-      <label class="chat-app__spoilers">
-        <input type="checkbox" class="form-check-input m-0" disabled>
-        Sans spoilers <small>· bientôt</small>
-      </label>
+      <%# Les deux points d'entrée, en haut à droite : une nouvelle conversation (action principale)
+          et « Changer l'histoire », un module à part (style différent : components/_chat_layout.scss) %>
+      <div class="chat-app__actions">
+        <%= link_to new_book_chat_path(@book), class: "btn-story",
+              title: "Imaginer une version alternative du livre", aria: { label: "Changer l'histoire" } do %>
+          <i class="fa-solid fa-wand-magic-sparkles" aria-hidden="true"></i><span>Changer l'histoire</span>
+        <% end %>
+        <%= button_to book_chats_path(@book), method: :post, class: "btn btn-primary chat-app__new",
+              form: { class: "m-0" }, aria: { label: "Nouvelle conversation" } do %>
+          <i class="fa-solid fa-plus" aria-hidden="true"></i><span>Nouvelle conversation</span>
+        <% end %>
+      </div>
     </header>
 
     <%# Zone de lecture : elle seule défile ; la colonne est centrée, de la largeur d'une page %>

@@ -42,9 +42,9 @@
         <%# Histoire alternative sans piste : on invite à écrire son propre « et si… » %>
         <p class="small text-muted px-3 py-2 mb-0">Écris ton propre « et si… » ci-dessous.</p>
       <% else %>
-        <%# Les 5 thèmes pour démarrer %>
+        <%# Les thèmes pour démarrer (sans « version alternative » : son seul accès est le bouton « Changer l'histoire ») %>
         <div class="d-flex flex-wrap gap-2 p-3">
-          <% Chat::THEMES.each do |key, theme| %>
+          <% Chat::THEMES.except("alternative").each do |key, theme| %>
             <%= button_to theme[:label], theme_chat_path(chat), method: :patch,
                   params: { theme: key },
                   class: "btn btn-outline-primary btn-sm rounded-pill",
