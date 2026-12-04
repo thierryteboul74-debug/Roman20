@@ -52,33 +52,37 @@
       </div>
     </header>
 
-    <%# Zone de lecture : elle seule défile ; la colonne est centrée, de la largeur d'une page %>
-    <div id="messages" data-controller="chat-scroll" class="chat-app__messages chat-app__reading">
-      <%# Accueil (non enregistré), retiré dès le premier message envoyé %>
-      <% if @messages.empty? %>
-        <div id="welcome" class="chat-empty">
-          <p class="chat-empty__brand">Roman 2.0</p>
-          <% if @chat.alternative? %>
-            <p class="chat-empty__question">Quelle histoire veux-tu réécrire ?</p>
-            <p class="chat-empty__hint"><%= @chat.alteration_label %> · choisis un point de départ ci-dessous, ou écris ton idée.</p>
-          <% else %>
-            <p class="chat-empty__question">On se parle de quoi aujourd'hui ?</p>
-            <p class="chat-empty__hint">Choisis un thème ci-dessous, ou pose directement ta question.</p>
-          <% end %>
-        </div>
-      <% end %>
+    <%# Zone de lecture : elle seule défile ; la colonne est centrée, de la largeur d'une page.
+        Dedans : le fil des messages (#messages), puis les suggestions de questions, juste sous la dernière réponse. %>
+    <div data-controller="chat-scroll" class="chat-app__messages chat-app__reading">
+      <div id="messages" class="chat-app__thread">
+        <%# Accueil (non enregistré), retiré dès le premier message envoyé %>
+        <% if @messages.empty? %>
+          <div id="welcome" class="chat-empty">
+            <p class="chat-empty__brand">Roman 2.0</p>
+            <% if @chat.alternative? %>
+              <p class="chat-empty__question">Quelle histoire veux-tu réécrire ?</p>
+              <p class="chat-empty__hint"><%= @chat.alteration_label %> · choisis un point de départ dans les suggestions, ou écris ton idée.</p>
+            <% else %>
+              <p class="chat-empty__question">On se parle de quoi aujourd'hui ?</p>
+              <p class="chat-empty__hint">Choisis un thème, ou pose directement ta question.</p>
+              <%= render "chats/themes", chat: @chat %>
+            <% end %>
+          </div>
+        <% end %>
 
-      <%= render partial: "messages/message", collection: @messages %>
+        <%= render partial: "messages/message", collection: @messages %>
+      </div>
     </div>
 
-    <%# En bas, toujours visibles : les pistes et la saisie %>
+    <%# En bas : la saisie. Les suggestions de questions sont un bouton à droite, en dehors de la colonne
+        de lecture ; il déroule un panneau au-dessus (le chat reste au premier plan). %>
     <div class="chat-app__bottom chat-app__reading">
       <%= render "chats/suggestions", chat: @chat, questions: @questions %>
       <%= render "chats/suggestions_toggle", chat: @chat %>
       <%# Champ bloqué si l'assistant est encore en train d'écrire (page rechargée pendant une réponse) %>
       <%= render "messages/form", chat: @chat, message: @message,
                  busy: @messages.last&.role == "assistant" && @messages.last.content.blank? %>
-      <p class="chat-app__hint">Entrée pour envoyer · Maj + Entrée pour aller à la ligne</p>
     </div>
   </section>
 </div>

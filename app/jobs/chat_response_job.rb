@@ -27,7 +27,6 @@ class ChatResponseJob < ApplicationJob
     Ta rigueur :
     - Distingue ce qui est écrit dans le livre de ton interprétation.
     - Si tu n'es pas sûr d'une information, dis-le au lieu d'inventer.
-    - Si la question ne concerne pas le livre, ramène poliment la conversation vers lui.
   PROMPT
 
   ALTERNATIVE_PROMPT = <<~PROMPT
@@ -72,7 +71,8 @@ class ChatResponseJob < ApplicationJob
     « Pourquoi Alice change-t-elle de taille ? » → Pourquoi Alice change de taille
     « Que représente le chat du Cheshire ? » → Le sens du chat du Cheshire
 
-    Réponds uniquement par le titre, sans guillemets ni point final.
+    Si la question ne porte ni sur ce livre, ni sur son auteur, ni sur son contexte, réponds exactement : HORS_SUJET
+    Sinon, réponds uniquement par le titre, sans guillemets ni point final.
   PROMPT
 
   def perform(assistant_message_id)
@@ -123,20 +123,25 @@ class ChatResponseJob < ApplicationJob
     llm_chat
   end
 
-  # Prompt du chat classique, ou prompt « Et si… » pour une histoire alternative
+  # Prompt du chat classique, ou prompt « Et si… » pour une histoire alternative,
+  # toujours encadré par les règles de périmètre (issue #37 : on ne parle que de ce livre)
   def instructions
-    return format(SYSTEM_PROMPT, book: @book.title, author: author_name) unless @chat.alternative?
-
-    format(ALTERNATIVE_PROMPT, book: @book.title, author: author_name,
-                               type: @chat.alteration[:label], rules: @chat.alteration[:rules],
-                               ending: @chat.suggestions_enabled ? ENDING_GUIDED : ENDING_FREE)
+    prompt = if @chat.alternative?
+               format(ALTERNATIVE_PROMPT, book: @book.title, author: author_name,
+                                          type: @chat.alteration[:label], rules: @chat.alteration[:rules],
+                                          ending: @chat.suggestions_enabled ? ENDING_GUIDED : ENDING_FREE)
+             else
+               format(SYSTEM_PROMPT, book: @book.title, author: author_name)
+             end
+    BookScope.wrap(prompt, book: @book.title, author: author_name, alternative: @chat.alternative?)
   end
 
   def generate_title(question)
     prompt = format(TITLE_PROMPT, author: author_name, book: @book.title, question: question.content)
     title = RubyLLM.chat(model: MODEL).with_temperature(0.3).ask(prompt).content
     title = title.to_s.strip.delete("«»\"").truncate(80)
-    return if title.blank?
+    # Question hors sujet : on ne donne pas de titre (la conversation garde « Une page blanche… »)
+    return if title.blank? || title.include?("HORS_SUJET")
 
     @chat.update!(title: title)
     Turbo::StreamsChannel.broadcast_update_to(@chat, target: "chat_title", html: title)
