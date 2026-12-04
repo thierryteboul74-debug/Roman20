@@ -9,6 +9,10 @@ class Book < ApplicationRecord
 
   has_many :chats, dependent: :destroy
 
+  # Import automatique : illustration de la 1re page du PDF, couverture de repli si Open Library n'en a pas
+  # (Roman::Catalog::PdfCover). Active Storage : aucune colonne ajoutée.
+  has_one_attached :pdf_cover
+
   has_many :users_books, dependent: :destroy
   has_many :users, through: :users_books
 

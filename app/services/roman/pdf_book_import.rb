@@ -36,6 +36,7 @@ module Roman
       book = create_book(read_identity)
       blob = ActiveStorage::Blob.create_and_upload!(io: @file, filename: @file.original_filename,
                                                     content_type: "application/pdf")
+      Catalog::PdfCover.attach!(book, @file.tempfile.path) # couverture de repli : le PDF n'est lisible qu'ici
       ProcessBookJob.perform_later(book.id, blob.id, nil, "auto", false)
       EnrichBookJob.perform_later(book.id)
       Result.new(book: book, already_analyzed: false)
