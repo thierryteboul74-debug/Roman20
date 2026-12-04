@@ -1,7 +1,6 @@
 SET statement_timeout = 0;
 SET lock_timeout = 0;
 SET idle_in_transaction_session_timeout = 0;
-SET transaction_timeout = 0;
 SET client_encoding = 'UTF8';
 SET standard_conforming_strings = on;
 SELECT pg_catalog.set_config('search_path', '', false);
@@ -943,7 +942,8 @@ CREATE TABLE public.books (
     author_id bigint NOT NULL,
     created_at timestamp(6) without time zone NOT NULL,
     updated_at timestamp(6) without time zone NOT NULL,
-    image character varying
+    image character varying,
+    metadata jsonb DEFAULT '{}'::jsonb NOT NULL
 );
 
 
@@ -4891,6 +4891,7 @@ ALTER TABLE ONLY public.relations
 SET search_path TO "$user", public;
 
 INSERT INTO "schema_migrations" (version) VALUES
+('20261204120000'),
 ('20261204100106'),
 ('20261203130424'),
 ('20261203130423'),

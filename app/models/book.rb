@@ -9,6 +9,10 @@ class Book < ApplicationRecord
 
   has_many :chats, dependent: :destroy
 
+  # Import automatique : illustration de la 1re page du PDF, couverture de repli si Open Library n'en a pas
+  # (Roman::Catalog::PdfCover). Active Storage : aucune colonne ajoutée.
+  has_one_attached :pdf_cover
+
   has_many :users_books, dependent: :destroy
   has_many :users, through: :users_books
 
@@ -16,4 +20,14 @@ class Book < ApplicationRecord
   has_many :genres, through: :book_genres
 
   validates :title, presence: true
+
+  # Import automatique (Roman::PdfBookImport) : le livre reste « en cours de traitement » tant que sa fiche
+  # n'est pas complète ET que son pipeline n'est pas terminé (Roman::Catalog::BookSheet). Pendant ce temps,
+  # seuls les lecteurs qui l'ont dans leur bibliothèque (son importateur) le voient.
+  scope :visible_to, lambda { |user|
+    where("books.metadata -> 'import' ->> 'state' IS DISTINCT FROM 'processing'")
+      .or(where(id: UsersBook.where(user_id: user&.id).select(:book_id)))
+  }
+
+  def importing? = metadata.dig("import", "state") == "processing"
 end

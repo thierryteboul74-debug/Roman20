@@ -70,12 +70,18 @@
 
               <h3 class="card-title"><%= book.title %></h3>
 
+              <%# Import en cours : visible seulement de son importateur, jusqu'à ce que le livre soit prêt %>
+              <% if book.importing? %>
+                <div class="chips"><span class="chip">En cours de traitement</span></div>
+              <% end %>
+
               <p class="card-text">
                 <%= book.author.first_name %>
                 <%= book.author.last_name %>
               </p>
 
-              <%= link_to "Découvrir", book_path(book),
+              <%= link_to (book.importing? ? "Suivre l'analyse" : "Découvrir"),
+                    (book.importing? ? analysis_book_path(book) : book_path(book)),
                     class: "btn btn-primary mt-auto align-self-start" %>
 
             </div>

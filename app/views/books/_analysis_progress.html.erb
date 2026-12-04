@@ -1,4 +1,26 @@
 <% status = analysis.status %>
+<% book = analysis.book %>
+<% enrichment = book.metadata.dig("import", "enrichment") %>
+<%# Fiche du livre : se complète pendant l'analyse (titre confirmé, auteur, couverture) %>
+<div class="analysis-card analysis-sheet">
+  <% if book.image.present? %>
+    <%= image_tag book.image, alt: "Couverture de #{book.title}", class: "analysis-sheet__cover" %>
+  <% else %>
+    <div class="analysis-sheet__cover analysis-sheet__cover--empty" aria-hidden="true"><i class="fa-solid fa-book"></i></div>
+  <% end %>
+  <div>
+    <div class="analysis-card__title"><%= book.title %></div>
+    <% unless book.author.unknown? %><div class="analysis-card__text"><%= book.author.full_name %></div><% end %>
+    <div class="analysis-card__muted">
+      <% if enrichment == "pending" %>
+        Recherche de la fiche du livre…
+      <% elsif book.importing? %>
+        Fiche du livre trouvée : le résumé arrivera à la fin de l'analyse.
+      <% end %>
+    </div>
+  </div>
+</div>
+
 <% stopped = %i[paused failed].include?(status) %>
 <div class="analysis-progress <%= 'analysis-progress--stopped' if stopped %>" <%= "data-progress-finished=true" if analysis.finished? %>>
 

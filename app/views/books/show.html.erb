@@ -21,9 +21,16 @@
         </div>
       <% end %>
       <h1 class="book-hero__title"><%= @book.title %></h1>
+      <%# Import en cours : la fiche se complète pendant l'analyse du roman %>
+      <% if @book.importing? %>
+        <div class="chips">
+          <span class="chip">En cours de traitement</span>
+          <%= link_to "Suivre l'analyse", analysis_book_path(@book), class: "chip" %>
+        </div>
+      <% end %>
       <%# On n'affiche une information que si elle est renseignée %>
       <% facts = {
-           "Auteur" => "#{@book.author.first_name} #{@book.author.last_name}",
+           "Auteur" => (@book.author.full_name unless @book.author.unknown?),
            "Parution" => @book.publication_year,
            "Pages" => @book.page_number,
            "Distinctions" => @book.awards

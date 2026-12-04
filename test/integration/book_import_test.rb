@@ -26,14 +26,23 @@ class BookImportTest < ActionDispatch::IntegrationTest
     book = Book.order(:id).last
     assert_equal "le tour du monde", book.title
     assert_equal Roman::PdfBookImport::UNKNOWN_AUTHOR, book.author.last_name
+    assert_equal 3, book.page_number # pages du PDF
     assert_redirected_to analysis_book_path(book)
     job = enqueued_jobs.find { |j| j["job_class"] == "Roman::ProcessBookJob" }
     assert_equal [book.id, nil, "auto", false], job["arguments"].values_at(0, 2, 3, 4)
+    # Fiche du livre recherchée EN PARALLÈLE du pipeline ; le livre est « en cours de traitement »
+    enrich = enqueued_jobs.find { |j| j["job_class"] == "Roman::EnrichBookJob" }
+    assert_equal [book.id], enrich["arguments"]
+    assert book.importing?
+    assert_equal({ "state" => "processing", "by_user_id" => @user.id, "enrichment" => "pending" },
+                 book.metadata["import"].slice("state", "by_user_id", "enrichment"))
+    assert_equal "filename", book.metadata.dig("provenance", "title")
 
     follow_redirect!
     assert_response :success
     assert_select "turbo-frame#book_analysis_progress[data-controller=frame-refresh]"
     assert_match "Lecture du roman", response.body
+    assert_match "Recherche de la fiche du livre", response.body
 
     # Analyse en cours : barre en direct sur la page du livre et dans la navbar, sur toutes les pages
     get book_path(book)
@@ -42,6 +51,22 @@ class BookImportTest < ActionDispatch::IntegrationTest
     assert_select "turbo-frame#nav_analyses[target=_top] a.nav-analysis[href='#{book_path(book)}']"
     get analyses_progress_books_path
     assert_select "turbo-frame#nav_analyses .nav-analysis", count: 1
+  end
+
+  test "catalogue : un livre en cours d'import n'apparaît que pour son importateur" do
+    post books_path, params: { book: { pdf: upload } }
+    book = Book.order(:id).last
+
+    get catalogue_books_path
+    assert_select ".card-title", text: book.title
+    assert_select ".chip", text: "En cours de traitement"
+
+    sign_out @user
+    sign_in User.create!(email: "autre-#{SecureRandom.hex(3)}@example.com", password: "password123")
+    get catalogue_books_path
+    assert_select ".card-title", text: book.title, count: 0
+    get book_path(book)
+    assert_response :not_found
   end
 
   test "progression puis résultat de l'analyse" do

@@ -5,12 +5,13 @@ class BooksController < ApplicationController
   # GET /books : affiche la bibliothèque
   def index
     # Charge les auteurs et les genres pour éviter les requêtes répétées
-    @books = Book.includes(:author, :genres).order(:title)
+    @books = Book.visible_to(current_user).includes(:author, :genres).order(:title)
   end
 
   # GET /books/catalogue : affiche tous les livres disponibles
+  # Un livre en cours d'import n'y apparaît que pour son importateur (badge « en cours de traitement »).
   def catalogue
-    @books = Book.includes(:author, :genres).order(:title)
+    @books = Book.visible_to(current_user).includes(:author, :genres).order(:title)
   end
 
   # GET /books/:id : affiche un seul livre
@@ -18,7 +19,7 @@ class BooksController < ApplicationController
     # @book est déjà rempli par set_book
 
     # Suggestions : les autres livres du même auteur
-    @same_author_books = @book.author.books.where.not(id: @book.id)
+    @same_author_books = @book.author.books.visible_to(current_user).where.not(id: @book.id)
 
     # Analyse du PDF importé : progression affichée en direct, uniquement pendant l'analyse
     @analysis = Roman::ReaderAnalysis.new(@book)
@@ -78,8 +79,8 @@ class BooksController < ApplicationController
 
   private
 
-  # Retrouve le livre grâce à l'id présent dans l'URL
+  # Retrouve le livre grâce à l'id présent dans l'URL (un livre en cours d'import : son importateur seulement)
   def set_book
-    @book = Book.find(params[:id])
+    @book = Book.visible_to(current_user).find(params[:id])
   end
 end
