@@ -1,59 +1,97 @@
 <%# Page bibliothèque : GET /books %>
 <div class="page">
 
-  <%# En-tête : titre à gauche, bouton « Ajouter un livre » à droite (BooksController#new) %>
+  <%# En-tête de la bibliothèque %>
   <div class="page-head">
-  <h1 class="page-title">Bibliothèque</h1>
-</div>
+    <h1 class="page-title">Bibliothèque</h1>
+  </div>
 
-  <%# @books vient de BooksController#index %>
   <% if @books.empty? %>
+
     <p class="empty-state">Aucun livre pour le moment.</p>
+
   <% else %>
 
     <div class="bookshelf-head">
       <h2 class="section-title">Tous les livres</h2>
-      <span class="bookshelf-head__count"><%= pluralize(@books.size, "livre") %></span>
+
+      <span class="bookshelf-head__count">
+        <%= pluralize(@books.size, "livre") %>
+      </span>
     </div>
 
-    <%# Étagère : le déplacement est géré par app/javascript/controllers/bookshelf_controller.js %>
+    <%# Carrousel circulaire 3D %>
     <div class="bookshelf"
          data-controller="bookshelf"
-         data-action="keydown->bookshelf#keydown"
+         data-action="
+           keydown->bookshelf#keydown
+           resize@window->bookshelf#render
+         "
          tabindex="0"
          aria-roledescription="carrousel"
          aria-label="Livres de la bibliothèque">
 
-      <div class="bookshelf__stage">
+      <%# Scène du carrousel %>
+      <div class="bookshelf__stage"
+           data-action="
+             pointerdown->bookshelf#start
+             pointerup@window->bookshelf#end
+             pointercancel->bookshelf#cancel
+           ">
 
-        <button type="button" class="bookshelf__arrow bookshelf__arrow--prev"
+        <%# Flèche précédente %>
+        <button type="button"
+                class="bookshelf__arrow bookshelf__arrow--prev"
                 data-bookshelf-target="previousButton"
-                data-action="bookshelf#previous"
+                data-action="click->bookshelf#previous"
                 aria-label="Livre précédent">
+
           <i class="fa-solid fa-chevron-left"></i>
+
         </button>
 
-        <% @books.each do |book| %>
-          <%# meta : le texte affiché sous l'étagère quand ce livre est au milieu %>
+        <%# Affichage des couvertures %>
+        <% @books.first(15).each do |book| %>
+
           <%= render "books/carousel_card", book: book %>
+
         <% end %>
 
-        <button type="button" class="bookshelf__arrow bookshelf__arrow--next"
+        <%# Flèche suivante %>
+        <button type="button"
+                class="bookshelf__arrow bookshelf__arrow--next"
                 data-bookshelf-target="nextButton"
-                data-action="bookshelf#next"
+                data-action="click->bookshelf#next"
                 aria-label="Livre suivant">
+
           <i class="fa-solid fa-chevron-right"></i>
+
         </button>
 
       </div>
 
+      <%# Informations du livre sélectionné %>
       <div class="bookshelf__caption" aria-live="polite">
-        <h3 class="bookshelf__title" data-bookshelf-target="title"></h3>
-        <p class="bookshelf__meta" data-bookshelf-target="meta"></p>
+
+        <h3 class="bookshelf__title"
+            data-bookshelf-target="title">
+        </h3>
+
+        <p class="bookshelf__meta"
+           data-bookshelf-target="meta">
+        </p>
+
       </div>
 
     </div>
 
   <% end %>
+  
+<div class="bookshelf__add">
+  <%= link_to catalogue_books_path, class: "bookshelf__add-button" do %>
+    <i class="fa-solid fa-plus"></i>
+    Ajouter un livre
+  <% end %>
+</div>
 
 </div>

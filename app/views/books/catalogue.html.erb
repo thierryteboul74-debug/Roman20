@@ -1,4 +1,4 @@
-<div class="page">
+<div class="page" data-controller="catalogue-search">
 
   <div class="page-head">
     <h1 class="page-title">Catalogue</h1>
@@ -11,15 +11,52 @@
 
   <p>Découvrez les livres disponibles sur Roman 2.0.</p>
 
+  <%# Barre de recherche %>
+  <div class="catalogue-search">
+
+    <i class="fa-solid fa-magnifying-glass catalogue-search__icon"></i>
+
+    <input type="search"
+           class="catalogue-search__input"
+           placeholder="Rechercher un livre, un auteur, un genre…"
+           aria-label="Rechercher dans le catalogue"
+           autocomplete="off"
+           data-catalogue-search-target="input"
+           data-action="input->catalogue-search#filter">
+
+    <button type="button"
+            class="catalogue-search__clear"
+            data-action="click->catalogue-search#clear"
+            aria-label="Effacer la recherche">
+
+      <i class="fa-solid fa-xmark"></i>
+
+    </button>
+
+  </div>
+
+  <%# Nombre de résultats %>
+  <p class="catalogue-search__count"
+     data-catalogue-search-target="count"
+     aria-live="polite">
+    <%= pluralize(@books.size, "livre") %>
+  </p>
+
   <% if @books.empty? %>
+
     <p class="empty-state">Aucun livre disponible.</p>
+
   <% else %>
 
     <div class="row g-4">
 
       <% @books.each do |book| %>
 
-        <div class="col-6 col-md-4 col-lg-3">
+        <div class="col-6 col-md-4 col-lg-3"
+             data-catalogue-search-target="item"
+             data-title="<%= book.title %>"
+             data-author="<%= book.author.first_name %> <%= book.author.last_name %>"
+             data-genres="<%= book.genres.map(&:name).join(', ') %>">
 
           <div class="card h-100">
 
@@ -52,5 +89,17 @@
     </div>
 
   <% end %>
+
+  <%# Aucun résultat de recherche %>
+  <div class="catalogue-search__empty d-none"
+       data-catalogue-search-target="empty">
+
+    <i class="fa-solid fa-magnifying-glass"></i>
+
+    <h3>Aucun livre trouvé</h3>
+
+    <p>Essayez une autre recherche.</p>
+
+  </div>
 
 </div>
