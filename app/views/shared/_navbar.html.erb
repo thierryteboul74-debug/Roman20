@@ -19,12 +19,12 @@
           <i class="fa-solid fa-book-open" aria-hidden="true"></i><span>Catalogue</span>
         <% end %>
       </li>
-      <li>
+      <!-- <li> -->
         <%# À brancher sur artefacts_path quand le contrôleur des fiches de lecture existera %>
-        <%= link_to "#", class: "app-navbar__tab" do %>
-          <i class="fa-solid fa-file-lines" aria-hidden="true"></i><span>Fiche de lecture</span>
-        <% end %>
-      </li>
+        <%#= link_to "#", class: "app-navbar__tab" do %>
+          <!-- <i class="fa-solid fa-file-lines" aria-hidden="true"></i><span>Fiche de lecture</span> -->
+        <%# end %>
+      <!-- </li> -->
       <% if policy(CorpusVersion).index? %>
       <li>
         <%# Roman 2.0 : import des PDF et suivi du pipeline %>
