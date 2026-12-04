@@ -153,16 +153,19 @@ $reading-width: 720px;
     padding-top: 2rem;
     padding-bottom: 2rem;
   }
+  // Le fil des messages, à l'intérieur de la zone qui défile
+  &__thread {
+    display: flex;
+    flex-direction: column;
+    gap: 1.4rem;
+  }
+  // Conversation vide : l'accueil et les thèmes sont centrés verticalement
+  &__messages:has(#welcome) { justify-content: center; }
   &__bottom {
     display: flex;
     flex-direction: column;
     gap: 0.6rem;
     padding-bottom: 1.25rem;
-  }
-  &__hint {
-    margin: 0;
-    color: $muted;
-    font-size: 0.75rem;
   }
 
   // ---------- Messages : la question en bulle, la réponse comme une page
@@ -304,7 +307,7 @@ $reading-width: 720px;
 
 // ---------- Accueil d'une conversation vide
 .chat-empty {
-  margin: auto 0;
+  margin: 0;
   padding: 2rem 0;
   text-align: center;
   &__brand { margin: 0; font-family: $headers-font; font-size: 1.6rem; color: $prune; }
@@ -369,3 +372,91 @@ $reading-width: 720px;
   // Au survol, le bouton s'assombrit légèrement (même logique que le bouton principal)
   &:hover { background: $peach; color: $prune; }
 }
+
+// ---------- Suggestions de questions : bouton à droite, en dehors de la colonne de lecture,
+// au-dessus de la barre de saisie ; le panneau se déroule vers le haut
+.chat-app__bottom { position: relative; }
+.chat-suggest {
+  position: absolute;
+  right: 1.5rem;
+  bottom: calc(100% + 0.75rem);
+  z-index: 20;
+  form { margin: 0; }
+  &__box { position: relative; }
+  &__toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.45rem 0.9rem;
+    border: 1px solid $line;
+    border-radius: 999px;
+    background: $surface;
+    box-shadow: 0 4px 14px rgba($ink, 0.08);
+    color: $prune;
+    font-size: 0.85rem;
+    font-weight: 600;
+    cursor: pointer;
+    list-style: none;
+    &::-webkit-details-marker { display: none; }
+    &:hover { background: $sand; }
+    @include focus-ring;
+  }
+  &__chevron { font-size: 0.7rem; transition: transform 0.15s; }
+  &__box[open] &__chevron { transform: rotate(180deg); }
+  &__box[open] &__toggle { background: $sand; border-color: $prune; }
+  &__panel {
+    position: absolute;
+    right: 0;
+    bottom: calc(100% + 0.5rem);
+    width: 340px;
+    max-width: 85vw;
+    max-height: 55vh;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 0.4rem;
+    padding: 0.9rem;
+    border: 1px solid $line;
+    border-radius: 16px;
+    background: $surface;
+    box-shadow: 0 12px 40px rgba($ink, 0.15);
+  }
+  &__title { margin: 0 0 0.2rem; color: $muted; font-size: 0.8rem; font-weight: 600; }
+  &__question {
+    width: 100%;
+    padding: 0.55rem 0.9rem;
+    border: 1px solid $line;
+    border-radius: 12px;
+    background: $cream;
+    color: $ink;
+    font-size: 0.88rem;
+    text-align: left;
+    @include focus-ring;
+    &:hover { border-color: $prune; background: $sand; }
+  }
+  &__themes { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+  &__footer {
+    display: flex;
+    gap: 1.2rem;
+    margin-top: 0.3rem;
+    button {
+      padding: 0;
+      border: none;
+      background: none;
+      color: $muted;
+      font-size: 0.8rem;
+      &:hover { color: $prune; text-decoration: underline; }
+    }
+  }
+  &__loading {
+    margin: 0;
+    padding: 0.45rem 0.9rem;
+    border: 1px solid $line;
+    border-radius: 999px;
+    background: $surface;
+    color: $muted;
+    font-size: 0.8rem;
+  }
+}
+// Sur l'accueil d'une conversation vide, les thèmes sont centrés
+.chat-empty .chat-suggest__themes { justify-content: center; margin-top: 1.2rem; }

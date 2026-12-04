@@ -20,7 +20,8 @@ export default class extends Controller {
         })
       })
     })
-    this.observer.observe(this.element, { childList: true })
+    // subtree : les messages sont ajoutés dans le fil (#messages), à l'intérieur de la zone qui défile
+    this.observer.observe(this.element, { childList: true, subtree: true })
   }
 
   disconnect() {
