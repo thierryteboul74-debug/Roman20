@@ -1,5 +1,23 @@
-// Barre du haut : logo, onglets, compte.
-// Le HTML est dans app/views/shared/_navbar.html.erb
+// Navigation : colonne latérale gauche quand on est connecté (barre du haut sur téléphone),
+// barre du haut avec le seul logo sinon.
+// Le HTML est dans app/views/shared/_navbar.html.erb, la mise en page dans layouts/application.html.erb
+
+$sidebar-width: 240px;
+
+// ---------- Mise en page : navigation à gauche, contenu à droite
+.has-sidebar {
+  display: flex;
+  min-height: 100vh;
+  .app-main {
+    flex: 1;
+    min-width: 0; // évite qu'un contenu large ne déborde de la colonne
+  }
+  @include on-mobile {
+    display: block;
+  }
+}
+
+// ---------- Barre du haut (non connecté)
 .app-navbar {
   display: flex;
   align-items: center;
@@ -20,30 +38,43 @@
     }
   }
   &__tabs {
-    display: flex;
-    gap: 1.75rem;
     margin: 0;
     padding: 0;
     list-style: none;
   }
   &__tab {
-    display: block;
-    padding: 1.4rem 0.15rem 1.25rem;
-    border-bottom: 3px solid transparent;
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
     font-weight: 500;
     color: $muted;
     text-decoration: none;
+    i {
+      width: 1.1rem;
+      text-align: center;
+    }
     &:hover {
       color: $ink;
     }
     &.is-active {
-      border-bottom-color: $prune;
       font-weight: 700;
       color: $ink;
     }
   }
   &__account {
-    margin-left: auto;
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+  }
+  &__greeting {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: $muted;
+    strong {
+      color: $ink;
+    }
   }
   &__avatar {
     display: inline-flex;
@@ -57,12 +88,151 @@
     color: $prune;
     @include focus-ring;
   }
-  @include on-mobile {
-    flex-wrap: wrap;
-    gap: 0.5rem 1.25rem;
-    padding: 0.5rem 1rem;
-    &__tab {
-      padding: 0.6rem 0.15rem 0.5rem;
+}
+
+// ---------- Analyses de PDF en cours (affichées uniquement pendant l'analyse)
+.nav-analyses {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  &__title {
+    padding: 0 0.75rem;
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: $muted;
+  }
+}
+
+.nav-analysis {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  padding: 0.65rem 0.75rem;
+  border: 1px solid $line;
+  border-radius: 10px;
+  background: $cream;
+  color: $ink;
+  text-decoration: none;
+  &:hover {
+    background: rgba($sand, 0.6);
+    color: $ink;
+  }
+  &__head {
+    display: flex;
+    justify-content: space-between;
+    gap: 0.5rem;
+    font-size: 0.85rem;
+    font-weight: 700;
+  }
+  &__name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    i { color: $prune; }
+  }
+  &__percent {
+    flex-shrink: 0;
+    color: $prune;
+    font-variant-numeric: tabular-nums;
+  }
+  &__track {
+    display: block;
+    height: 6px;
+    border-radius: 999px;
+    background: $sand;
+    overflow: hidden;
+  }
+  &__bar {
+    display: block;
+    height: 100%;
+    min-width: 6px;
+    border-radius: 999px;
+    background: $prune;
+    transition: width 0.8s ease;
+  }
+  &__step {
+    font-size: 0.78rem;
+    color: $muted;
+  }
+}
+
+// ---------- Colonne latérale gauche (connecté)
+.app-navbar--side {
+  position: sticky;
+  top: 0;
+  flex: 0 0 $sidebar-width;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 2rem;
+  width: $sidebar-width;
+  height: 100vh;
+  height: 100dvh;
+  padding: 1.75rem 1rem 1.25rem;
+  border-bottom: 0;
+  border-right: 1px solid $line;
+  overflow-y: auto;
+  .app-navbar__brand {
+    padding: 0 0.75rem;
+  }
+  .app-navbar__tabs {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+  }
+  .app-navbar__tab {
+    padding: 0.7rem 0.75rem;
+    border-radius: 10px;
+    &:hover {
+      background: rgba($sand, 0.6);
     }
+    &.is-active {
+      background: $sand;
+      color: $prune;
+    }
+  }
+  .app-navbar__account {
+    margin-top: auto;
+    padding: 0 0.75rem;
+  }
+
+  // Téléphone : la colonne redevient une barre en haut de page
+  @include on-mobile {
+    position: static;
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.25rem 0.5rem;
+    width: auto;
+    height: auto;
+    min-height: 68px;
+    padding: 0.5rem 1rem;
+    border-right: 0;
+    border-bottom: 1px solid $line;
+    .app-navbar__brand {
+      padding: 0;
+      margin-right: 0.5rem;
+    }
+    .app-navbar__tabs {
+      flex-direction: row;
+      flex-wrap: wrap;
+    }
+    .app-navbar__tab {
+      padding: 0.5rem 0.6rem;
+      i { display: none; }
+    }
+    .app-navbar__account {
+      margin: 0 0 0 auto;
+      padding: 0;
+    }
+    // Sur téléphone, l'analyse en cours occupe une ligne sous les onglets
+    #nav_analyses {
+      order: 10;
+      width: 100%;
+      padding-bottom: 0.25rem;
+    }
+    .nav-analyses__title,
+    .nav-analysis__step { display: none; }
   }
 }

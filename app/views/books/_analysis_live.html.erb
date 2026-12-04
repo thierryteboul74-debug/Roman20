@@ -1,0 +1,28 @@
+<%# Barre de progression de la page du livre : affichée uniquement pendant l'analyse, rien sinon. %>
+<% if analysis.in_progress? %>
+  <% step = analysis.current_step %>
+  <div class="analysis-live">
+    <div class="analysis-live__head">
+      <span class="analysis-live__title">
+        <i class="fa-solid fa-download" aria-hidden="true"></i>
+        Analyse du PDF : <%= step&.label || "préparation" %>
+      </span>
+      <span class="analysis-progress__percent"><%= analysis.percent %> %</span>
+    </div>
+
+    <div class="analysis-progress__track" role="progressbar" aria-label="Progression de l'analyse"
+         aria-valuemin="0" aria-valuemax="100" aria-valuenow="<%= analysis.percent %>">
+      <div class="analysis-progress__bar analysis-progress__bar--active" style="width: <%= analysis.percent %>%"></div>
+    </div>
+
+    <div class="analysis-live__foot">
+      <span>
+        <% if step && step.total.to_i > 1 %><%= roman_number(step.done) %> / <%= roman_number(step.total) %> · <% end %>
+        commencée il y a <%= roman_duration(analysis.elapsed_seconds) %>
+      </span>
+      <% if (remaining = analysis.remaining_seconds) %><span>encore environ <%= roman_duration(remaining) %></span><% end %>
+    </div>
+  </div>
+<% else %>
+  <div data-refresh-stop></div>
+<% end %>

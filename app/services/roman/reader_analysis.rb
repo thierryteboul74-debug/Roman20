@@ -42,6 +42,19 @@ module Roman
 
     def finished? = status == :finished
 
+    # Analyse en train de tourner (PDF en cours de lecture ou écritures récentes) : seule situation
+    # où la progression est affichée sur la page du livre et dans la navbar.
+    def in_progress? = %i[starting running].include?(status)
+
+    # Analyses en cours pour les livres de la bibliothèque d'un utilisateur. Candidats : livres avec une
+    # version de corpus ou tout juste créés, sans graphe actif finalisé (analyse pas encore terminée).
+    def self.in_progress(user)
+      done = GraphVersion.where(activation_state: "active", status: "finalized").select(:book_id)
+      user.books.where(id: CorpusVersion.select(:book_id)).or(user.books.where(created_at: START_TIMEOUT.ago..))
+          .where.not(id: done).order(:created_at)
+          .map { |book| new(book) }.select(&:in_progress?)
+    end
+
     def resumable?
       @corpus.present? && @corpus.status != "failed" && @corpus.pdf.attached? && %i[paused failed].include?(status)
     end

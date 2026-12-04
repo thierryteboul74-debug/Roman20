@@ -23,9 +23,12 @@
     <%= javascript_importmap_tags %>
   </head>
 
-  <body><%= render "shared/navbar" %>
-<%= render "shared/flashes" %>
-
-    <%= yield %>
+  <%# Connecté : navigation en colonne à gauche (has-sidebar), contenu à droite (app-main) %>
+  <body class="<%= class_names('has-sidebar': user_signed_in?) %>">
+    <%= render "shared/navbar" %>
+    <div class="app-main">
+      <%= render "shared/flashes" %>
+      <%= yield %>
+    </div>
   </body>
 </html>

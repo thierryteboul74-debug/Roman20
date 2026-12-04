@@ -3,14 +3,18 @@
 // Utilise la palette et les mixins de la charte (config/_colors.scss, _mixins.scss).
 // Le HTML est dans app/views/chats/show.html.erb et chats/_sidebar.html.erb
 
-$chat-navbar-height: 68px;
+$chat-navbar-height: 68px; // barre du haut, sur téléphone seulement (navigation à gauche sinon)
 $reading-width: 720px;
 
 .chat-app {
   display: flex;
-  height: calc(100vh - #{$chat-navbar-height});
-  height: calc(100dvh - #{$chat-navbar-height});
+  height: 100vh;
+  height: 100dvh;
   overflow: hidden;
+  @include on-mobile {
+    height: calc(100vh - #{$chat-navbar-height});
+    height: calc(100dvh - #{$chat-navbar-height});
+  }
   background: $cream;
 
   // ---------- Colonne de gauche

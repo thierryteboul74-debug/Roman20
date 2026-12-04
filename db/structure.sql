@@ -1,6 +1,7 @@
 SET statement_timeout = 0;
 SET lock_timeout = 0;
 SET idle_in_transaction_session_timeout = 0;
+SET transaction_timeout = 0;
 SET client_encoding = 'UTF8';
 SET standard_conforming_strings = on;
 SELECT pg_catalog.set_config('search_path', '', false);
@@ -621,7 +622,7 @@ CREATE TABLE public.ai_budgets (
     updated_at timestamp(6) without time zone NOT NULL,
     CONSTRAINT ai_budgets_amounts CHECK (((cap_usd >= (0)::numeric) AND (reserved_usd >= (0)::numeric) AND (spent_usd >= (0)::numeric))),
     CONSTRAINT ai_budgets_margin CHECK (((safety_margin >= (0)::numeric) AND (safety_margin < (1)::numeric))),
-    CONSTRAINT ai_budgets_status_values CHECK (((status)::text = ANY ((ARRAY['open'::character varying, 'exhausted'::character varying, 'closed'::character varying])::text[])))
+    CONSTRAINT ai_budgets_status_values CHECK (((status)::text = ANY (ARRAY[('open'::character varying)::text, ('exhausted'::character varying)::text, ('closed'::character varying)::text])))
 );
 
 
@@ -687,13 +688,13 @@ CREATE TABLE public.ai_spend_entries (
     updated_at timestamp(6) without time zone NOT NULL,
     CONSTRAINT ase_adjustment_shape CHECK ((((entry_kind)::text <> 'adjustment'::text) OR ((adjusts_entry_id IS NOT NULL) AND (adjustment_reason IS NOT NULL) AND ((status)::text = 'settled'::text) AND (reserved_usd = (0)::numeric)))),
     CONSTRAINT ase_charge_amounts CHECK ((((entry_kind)::text <> 'charge'::text) OR ((reserved_usd >= (0)::numeric) AND ((actual_usd IS NULL) OR (actual_usd >= (0)::numeric))))),
-    CONSTRAINT ase_kind_values CHECK (((entry_kind)::text = ANY ((ARRAY['charge'::character varying, 'adjustment'::character varying])::text[]))),
-    CONSTRAINT ase_purpose_values CHECK (((purpose)::text = ANY ((ARRAY['embedding'::character varying, 'kg_extraction'::character varying, 'kg_consolidation'::character varying, 'evaluation_judge'::character varying, 'summary'::character varying, 'rerank'::character varying, 'chat_answer'::character varying, 'query_embedding'::character varying, 'cache_check'::character varying])::text[]))),
+    CONSTRAINT ase_kind_values CHECK (((entry_kind)::text = ANY (ARRAY[('charge'::character varying)::text, ('adjustment'::character varying)::text]))),
+    CONSTRAINT ase_purpose_values CHECK (((purpose)::text = ANY (ARRAY[('embedding'::character varying)::text, ('kg_extraction'::character varying)::text, ('kg_consolidation'::character varying)::text, ('evaluation_judge'::character varying)::text, ('summary'::character varying)::text, ('rerank'::character varying)::text, ('chat_answer'::character varying)::text, ('query_embedding'::character varying)::text, ('cache_check'::character varying)::text]))),
     CONSTRAINT ase_reserved_no_actual CHECK ((((status)::text <> 'reserved'::text) OR (actual_usd IS NULL))),
-    CONSTRAINT ase_scope_purpose CHECK (((((scope)::text = 'pipeline'::text) AND ((purpose)::text = ANY ((ARRAY['embedding'::character varying, 'kg_extraction'::character varying, 'kg_consolidation'::character varying, 'evaluation_judge'::character varying, 'summary'::character varying])::text[])) AND (pipeline_run_id IS NOT NULL)) OR (((scope)::text = 'conversation'::text) AND ((purpose)::text = ANY ((ARRAY['rerank'::character varying, 'chat_answer'::character varying, 'query_embedding'::character varying, 'cache_check'::character varying])::text[])) AND (chat_id IS NOT NULL)))),
-    CONSTRAINT ase_scope_values CHECK (((scope)::text = ANY ((ARRAY['pipeline'::character varying, 'conversation'::character varying])::text[]))),
+    CONSTRAINT ase_scope_purpose CHECK (((((scope)::text = 'pipeline'::text) AND ((purpose)::text = ANY (ARRAY[('embedding'::character varying)::text, ('kg_extraction'::character varying)::text, ('kg_consolidation'::character varying)::text, ('evaluation_judge'::character varying)::text, ('summary'::character varying)::text])) AND (pipeline_run_id IS NOT NULL)) OR (((scope)::text = 'conversation'::text) AND ((purpose)::text = ANY (ARRAY[('rerank'::character varying)::text, ('chat_answer'::character varying)::text, ('query_embedding'::character varying)::text, ('cache_check'::character varying)::text])) AND (chat_id IS NOT NULL)))),
+    CONSTRAINT ase_scope_values CHECK (((scope)::text = ANY (ARRAY[('pipeline'::character varying)::text, ('conversation'::character varying)::text]))),
     CONSTRAINT ase_settled_has_actual CHECK ((((status)::text <> 'settled'::text) OR ((actual_usd IS NOT NULL) AND (settled_at IS NOT NULL)))),
-    CONSTRAINT ase_status_values CHECK (((status)::text = ANY ((ARRAY['reserved'::character varying, 'settled'::character varying, 'released'::character varying, 'unknown'::character varying])::text[]))),
+    CONSTRAINT ase_status_values CHECK (((status)::text = ANY (ARRAY[('reserved'::character varying)::text, ('settled'::character varying)::text, ('released'::character varying)::text, ('unknown'::character varying)::text]))),
     CONSTRAINT ase_tokens_positive CHECK (((est_input_tokens >= 0) AND (est_output_tokens >= 0) AND (COALESCE(input_tokens, 0) >= 0) AND (COALESCE(output_tokens, 0) >= 0)))
 );
 
@@ -734,9 +735,9 @@ CREATE TABLE public.answer_record_uses (
     created_at timestamp(6) without time zone NOT NULL,
     updated_at timestamp(6) without time zone NOT NULL,
     CONSTRAINT answer_record_uses_feedback_values CHECK (((feedback IS NULL) OR (feedback = ANY (ARRAY['-1'::integer, 1])))),
-    CONSTRAINT answer_record_uses_kind_values CHECK (((kind)::text = ANY ((ARRAY['computed'::character varying, 'reused'::character varying])::text[]))),
+    CONSTRAINT answer_record_uses_kind_values CHECK (((kind)::text = ANY (ARRAY[('computed'::character varying)::text, ('reused'::character varying)::text]))),
     CONSTRAINT answer_record_uses_level_iff_reused CHECK ((((kind)::text = 'reused'::text) = (match_level IS NOT NULL))),
-    CONSTRAINT answer_record_uses_level_values CHECK (((match_level IS NULL) OR ((match_level)::text = ANY ((ARRAY['exact'::character varying, 'similar'::character varying])::text[]))))
+    CONSTRAINT answer_record_uses_level_values CHECK (((match_level IS NULL) OR ((match_level)::text = ANY (ARRAY[('exact'::character varying)::text, ('similar'::character varying)::text]))))
 );
 
 
@@ -1062,7 +1063,7 @@ CREATE TABLE public.chunk_extractions (
     CONSTRAINT chunk_extractions_attempts CHECK ((attempts >= 0)),
     CONSTRAINT chunk_extractions_failed_has_error CHECK ((((status)::text <> 'failed'::text) OR (error_message IS NOT NULL))),
     CONSTRAINT chunk_extractions_micro_only CHECK (((chunk_level)::text = 'micro'::text)),
-    CONSTRAINT chunk_extractions_status_values CHECK (((status)::text = ANY ((ARRAY['pending'::character varying, 'processing'::character varying, 'succeeded'::character varying, 'skipped'::character varying, 'failed'::character varying])::text[]))),
+    CONSTRAINT chunk_extractions_status_values CHECK (((status)::text = ANY (ARRAY[('pending'::character varying)::text, ('processing'::character varying)::text, ('succeeded'::character varying)::text, ('skipped'::character varying)::text, ('failed'::character varying)::text]))),
     CONSTRAINT chunk_extractions_succeeded_has_result CHECK ((((status)::text <> 'succeeded'::text) OR (result IS NOT NULL)))
 );
 
@@ -1113,7 +1114,7 @@ CREATE TABLE public.chunks (
     CONSTRAINT chunks_embedding_micro_only CHECK (((embedding IS NULL) OR ((level)::text = 'micro'::text))),
     CONSTRAINT chunks_embedding_timestamp CHECK (((embedding IS NULL) = (embedded_at IS NULL))),
     CONSTRAINT chunks_hierarchy CHECK (((((level)::text = 'macro'::text) AND (parent_id IS NULL) AND (parent_level IS NULL)) OR (((level)::text = 'meso'::text) AND (parent_id IS NOT NULL) AND ((parent_level)::text = 'macro'::text)) OR (((level)::text = 'micro'::text) AND (parent_id IS NOT NULL) AND ((parent_level)::text = 'meso'::text)))),
-    CONSTRAINT chunks_level_values CHECK (((level)::text = ANY ((ARRAY['macro'::character varying, 'meso'::character varying, 'micro'::character varying])::text[]))),
+    CONSTRAINT chunks_level_values CHECK (((level)::text = ANY (ARRAY[('macro'::character varying)::text, ('meso'::character varying)::text, ('micro'::character varying)::text]))),
     CONSTRAINT chunks_offsets CHECK (((start_char >= 0) AND ((end_char - start_char) = char_length(content)))),
     CONSTRAINT chunks_pages CHECK ((((page_start IS NULL) AND (page_end IS NULL)) OR ((page_start >= 1) AND (page_end >= page_start)))),
     CONSTRAINT chunks_position_positive CHECK (("position" >= 0)),
@@ -1164,7 +1165,7 @@ CREATE TABLE public.corpus_summaries (
     chunk_id bigint,
     chunk_level character varying,
     CONSTRAINT corpus_summaries_content_present CHECK ((length(content) > 0)),
-    CONSTRAINT corpus_summaries_level_values CHECK (((level)::text = ANY ((ARRAY['chapter'::character varying, 'macro'::character varying, 'book'::character varying])::text[]))),
+    CONSTRAINT corpus_summaries_level_values CHECK (((level)::text = ANY (ARRAY[('chapter'::character varying)::text, ('macro'::character varying)::text, ('book'::character varying)::text]))),
     CONSTRAINT corpus_summaries_prompt_sha256_format CHECK (((prompt_sha256)::text ~ '^[0-9a-f]{64}$'::text)),
     CONSTRAINT corpus_summaries_run_kind CHECK (((run_kind)::text = 'summarization'::text)),
     CONSTRAINT corpus_summaries_target_by_level CHECK (((((level)::text = 'chapter'::text) AND (chapter_id IS NOT NULL) AND (chunk_id IS NULL)) OR (((level)::text = 'macro'::text) AND (chunk_id IS NOT NULL) AND ((chunk_level)::text = 'macro'::text)) OR (((level)::text = 'book'::text) AND (chapter_id IS NULL) AND (chunk_id IS NULL))))
@@ -1217,11 +1218,11 @@ CREATE TABLE public.corpus_versions (
     cleaning_version character varying,
     CONSTRAINT corpus_versions_embedding_dimensions_positive CHECK (((embedding_dimensions IS NULL) OR (embedding_dimensions > 0))),
     CONSTRAINT corpus_versions_failed_has_error CHECK ((((status)::text <> 'failed'::text) OR (error_message IS NOT NULL))),
-    CONSTRAINT corpus_versions_has_ingestion_run CHECK ((((status)::text = ANY ((ARRAY['importing'::character varying, 'failed'::character varying])::text[])) OR (pipeline_run_id IS NOT NULL))),
+    CONSTRAINT corpus_versions_has_ingestion_run CHECK ((((status)::text = ANY (ARRAY[('importing'::character varying)::text, ('failed'::character varying)::text])) OR (pipeline_run_id IS NOT NULL))),
     CONSTRAINT corpus_versions_run_kind CHECK (((run_kind)::text = 'ingestion'::text)),
     CONSTRAINT corpus_versions_sealed_is_complete CHECK ((((status)::text <> 'sealed'::text) OR ((sealed_at IS NOT NULL) AND (content IS NOT NULL) AND (embedding_provider IS NOT NULL) AND (embedding_model IS NOT NULL) AND (embedding_dimensions IS NOT NULL)))),
     CONSTRAINT corpus_versions_sha256_format CHECK (((source_sha256)::text ~ '^[0-9a-f]{64}$'::text)),
-    CONSTRAINT corpus_versions_status_values CHECK (((status)::text = ANY ((ARRAY['importing'::character varying, 'chunking'::character varying, 'embedding'::character varying, 'sealed'::character varying, 'failed'::character varying])::text[]))),
+    CONSTRAINT corpus_versions_status_values CHECK (((status)::text = ANY (ARRAY[('importing'::character varying)::text, ('chunking'::character varying)::text, ('embedding'::character varying)::text, ('sealed'::character varying)::text, ('failed'::character varying)::text]))),
     CONSTRAINT corpus_versions_version_positive CHECK ((version >= 1))
 );
 
@@ -1260,7 +1261,7 @@ CREATE TABLE public.entities (
     updated_at timestamp(6) without time zone NOT NULL,
     CONSTRAINT entities_name_present CHECK ((btrim((name)::text) <> ''::text)),
     CONSTRAINT entities_normalized_name_format CHECK (((normalized_name)::text ~ '^[a-z0-9]+( [a-z0-9]+)*$'::text)),
-    CONSTRAINT entities_type_values CHECK (((entity_type)::text = ANY ((ARRAY['character'::character varying, 'location'::character varying, 'organization'::character varying, 'object'::character varying, 'other'::character varying])::text[])))
+    CONSTRAINT entities_type_values CHECK (((entity_type)::text = ANY (ARRAY[('character'::character varying)::text, ('location'::character varying)::text, ('organization'::character varying)::text, ('object'::character varying)::text, ('other'::character varying)::text])))
 );
 
 
@@ -1300,7 +1301,7 @@ CREATE TABLE public.entity_aliases (
     updated_at timestamp(6) without time zone NOT NULL,
     CONSTRAINT entity_aliases_mention_count CHECK ((mention_count >= 0)),
     CONSTRAINT entity_aliases_normalized_format CHECK (((normalized_alias)::text ~ '^[a-z0-9]+( [a-z0-9]+)*$'::text)),
-    CONSTRAINT entity_aliases_origin_values CHECK (((origin)::text = ANY ((ARRAY['extracted'::character varying, 'name'::character varying])::text[])))
+    CONSTRAINT entity_aliases_origin_values CHECK (((origin)::text = ANY (ARRAY[('extracted'::character varying)::text, ('name'::character varying)::text])))
 );
 
 
@@ -1382,7 +1383,7 @@ CREATE TABLE public.exploration_events (
     payload jsonb DEFAULT '{}'::jsonb NOT NULL,
     created_at timestamp(6) without time zone NOT NULL,
     CONSTRAINT exploration_events_chapter_range CHECK (((chapter_from IS NULL) OR (chapter_to IS NULL) OR (chapter_from <= chapter_to))),
-    CONSTRAINT exploration_events_kind_values CHECK (((kind)::text = ANY ((ARRAY['entity_opened'::character varying, 'entity_expanded'::character varying, 'relation_opened'::character varying, 'passage_opened'::character varying, 'chapters_viewed'::character varying, 'question_asked'::character varying])::text[])))
+    CONSTRAINT exploration_events_kind_values CHECK (((kind)::text = ANY (ARRAY[('entity_opened'::character varying)::text, ('entity_expanded'::character varying)::text, ('relation_opened'::character varying)::text, ('passage_opened'::character varying)::text, ('chapters_viewed'::character varying)::text, ('question_asked'::character varying)::text])))
 );
 
 
@@ -1458,15 +1459,15 @@ CREATE TABLE public.graph_versions (
     finalized_at timestamp(6) without time zone,
     created_at timestamp(6) without time zone NOT NULL,
     updated_at timestamp(6) without time zone NOT NULL,
-    CONSTRAINT graph_versions_activation_values CHECK (((activation_state)::text = ANY ((ARRAY['candidate'::character varying, 'active'::character varying, 'archived'::character varying])::text[]))),
+    CONSTRAINT graph_versions_activation_values CHECK (((activation_state)::text = ANY (ARRAY[('candidate'::character varying)::text, ('active'::character varying)::text, ('archived'::character varying)::text]))),
     CONSTRAINT graph_versions_active_has_date CHECK ((((activation_state)::text <> 'active'::text) OR (activated_at IS NOT NULL))),
     CONSTRAINT graph_versions_archived_has_dates CHECK ((((activation_state)::text <> 'archived'::text) OR ((activated_at IS NOT NULL) AND (deactivated_at IS NOT NULL)))),
-    CONSTRAINT graph_versions_failure_has_error CHECK ((((status)::text <> ALL ((ARRAY['failed'::character varying, 'discarded'::character varying])::text[])) OR (error_message IS NOT NULL))),
+    CONSTRAINT graph_versions_failure_has_error CHECK ((((status)::text <> ALL (ARRAY[('failed'::character varying)::text, ('discarded'::character varying)::text])) OR (error_message IS NOT NULL))),
     CONSTRAINT graph_versions_finalized_at CHECK ((((status)::text <> 'finalized'::text) OR (finalized_at IS NOT NULL))),
     CONSTRAINT graph_versions_only_finalized_can_be_activated CHECK ((((status)::text = 'finalized'::text) OR ((activation_state)::text = 'candidate'::text))),
     CONSTRAINT graph_versions_prompt_sha256_format CHECK (((prompt_sha256)::text ~ '^[0-9a-f]{64}$'::text)),
     CONSTRAINT graph_versions_run_kind CHECK (((run_kind)::text = 'graph_build'::text)),
-    CONSTRAINT graph_versions_status_values CHECK (((status)::text = ANY ((ARRAY['building'::character varying, 'consolidating'::character varying, 'finalized'::character varying, 'failed'::character varying, 'discarded'::character varying])::text[])))
+    CONSTRAINT graph_versions_status_values CHECK (((status)::text = ANY (ARRAY[('building'::character varying)::text, ('consolidating'::character varying)::text, ('finalized'::character varying)::text, ('failed'::character varying)::text, ('discarded'::character varying)::text])))
 );
 
 
@@ -1518,10 +1519,10 @@ CREATE TABLE public.llm_calls (
     CONSTRAINT llm_calls_counters CHECK (((COALESCE(input_tokens, 0) >= 0) AND (COALESCE(output_tokens, 0) >= 0) AND (COALESCE(cache_read_tokens, 0) >= 0) AND (COALESCE(duration_ms, 0) >= 0) AND (COALESCE(cost_usd, (0)::numeric) >= (0)::numeric))),
     CONSTRAINT llm_calls_failed_has_error CHECK ((((status)::text <> 'failed'::text) OR (error_message IS NOT NULL))),
     CONSTRAINT llm_calls_keeps_raw_output CHECK ((((purpose)::text = 'embedding'::text) OR ((status)::text <> 'succeeded'::text) OR (response IS NOT NULL))),
-    CONSTRAINT llm_calls_purpose_values CHECK (((purpose)::text = ANY ((ARRAY['embedding'::character varying, 'kg_extraction'::character varying, 'kg_consolidation'::character varying, 'summary'::character varying])::text[]))),
+    CONSTRAINT llm_calls_purpose_values CHECK (((purpose)::text = ANY (ARRAY[('embedding'::character varying)::text, ('kg_extraction'::character varying)::text, ('kg_consolidation'::character varying)::text, ('summary'::character varying)::text]))),
     CONSTRAINT llm_calls_request_sha256_format CHECK (((request_sha256)::text ~ '^[0-9a-f]{64}$'::text)),
     CONSTRAINT llm_calls_response_sha256_format CHECK (((response_sha256 IS NULL) OR ((response_sha256)::text ~ '^[0-9a-f]{64}$'::text))),
-    CONSTRAINT llm_calls_status_values CHECK (((status)::text = ANY ((ARRAY['in_flight'::character varying, 'succeeded'::character varying, 'failed'::character varying])::text[])))
+    CONSTRAINT llm_calls_status_values CHECK (((status)::text = ANY (ARRAY[('in_flight'::character varying)::text, ('succeeded'::character varying)::text, ('failed'::character varying)::text])))
 );
 
 
@@ -1651,14 +1652,14 @@ CREATE TABLE public.pipeline_runs (
     updated_at timestamp(6) without time zone NOT NULL,
     CONSTRAINT pipeline_runs_chronology CHECK (((finished_at IS NULL) OR (finished_at >= started_at))),
     CONSTRAINT pipeline_runs_chunks_expected CHECK (((chunks_expected IS NULL) OR (chunks_expected >= 0))),
-    CONSTRAINT pipeline_runs_failure_has_error CHECK ((((status)::text <> ALL ((ARRAY['failed'::character varying, 'cancelled'::character varying])::text[])) OR (error_message IS NOT NULL))),
-    CONSTRAINT pipeline_runs_finished_iff_closed CHECK ((((status)::text = ANY ((ARRAY['running'::character varying, 'paused'::character varying])::text[])) = (finished_at IS NULL))),
+    CONSTRAINT pipeline_runs_failure_has_error CHECK ((((status)::text <> ALL (ARRAY[('failed'::character varying)::text, ('cancelled'::character varying)::text])) OR (error_message IS NOT NULL))),
+    CONSTRAINT pipeline_runs_finished_iff_closed CHECK ((((status)::text = ANY (ARRAY[('running'::character varying)::text, ('paused'::character varying)::text])) = (finished_at IS NULL))),
     CONSTRAINT pipeline_runs_graph_build_has_prompt CHECK ((((kind)::text <> 'graph_build'::text) OR ((generation_model IS NOT NULL) AND (prompt_version IS NOT NULL) AND (prompt_sha256 IS NOT NULL)))),
-    CONSTRAINT pipeline_runs_kind_values CHECK (((kind)::text = ANY ((ARRAY['ingestion'::character varying, 'graph_build'::character varying, 'summarization'::character varying])::text[]))),
-    CONSTRAINT pipeline_runs_pause_reason CHECK ((((status)::text <> 'paused'::text) OR ((pause_reason)::text = ANY ((ARRAY['budget'::character varying, 'manual'::character varying, 'error'::character varying])::text[])))),
+    CONSTRAINT pipeline_runs_kind_values CHECK (((kind)::text = ANY (ARRAY[('ingestion'::character varying)::text, ('graph_build'::character varying)::text, ('summarization'::character varying)::text]))),
+    CONSTRAINT pipeline_runs_pause_reason CHECK ((((status)::text <> 'paused'::text) OR ((pause_reason)::text = ANY (ARRAY[('budget'::character varying)::text, ('manual'::character varying)::text, ('error'::character varying)::text])))),
     CONSTRAINT pipeline_runs_paused_at CHECK ((((status)::text = 'paused'::text) = (paused_at IS NOT NULL))),
     CONSTRAINT pipeline_runs_prompt_sha256_format CHECK (((prompt_sha256 IS NULL) OR ((prompt_sha256)::text ~ '^[0-9a-f]{64}$'::text))),
-    CONSTRAINT pipeline_runs_status_values CHECK (((status)::text = ANY ((ARRAY['running'::character varying, 'paused'::character varying, 'succeeded'::character varying, 'failed'::character varying, 'cancelled'::character varying])::text[])))
+    CONSTRAINT pipeline_runs_status_values CHECK (((status)::text = ANY (ARRAY[('running'::character varying)::text, ('paused'::character varying)::text, ('succeeded'::character varying)::text, ('failed'::character varying)::text, ('cancelled'::character varying)::text])))
 );
 
 
@@ -1695,7 +1696,7 @@ CREATE TABLE public.predicates (
     active boolean DEFAULT true NOT NULL,
     created_at timestamp(6) without time zone NOT NULL,
     updated_at timestamp(6) without time zone NOT NULL,
-    CONSTRAINT predicates_category_values CHECK (((category)::text = ANY ((ARRAY['spatial'::character varying, 'social'::character varying, 'action'::character varying, 'possession'::character varying, 'other'::character varying])::text[]))),
+    CONSTRAINT predicates_category_values CHECK (((category)::text = ANY (ARRAY[('spatial'::character varying)::text, ('social'::character varying)::text, ('action'::character varying)::text, ('possession'::character varying)::text, ('other'::character varying)::text]))),
     CONSTRAINT predicates_code_format CHECK (((code)::text ~ '^[a-z][a-z0-9_]*$'::text))
 );
 
@@ -1737,9 +1738,9 @@ CREATE TABLE public.relation_evidences (
     extraction_confidence smallint NOT NULL,
     created_at timestamp(6) without time zone NOT NULL,
     updated_at timestamp(6) without time zone NOT NULL,
-    CONSTRAINT relation_evidences_assertion_type_values CHECK (((assertion_type)::text = ANY ((ARRAY['explicit'::character varying, 'inferred'::character varying, 'interpreted'::character varying])::text[]))),
+    CONSTRAINT relation_evidences_assertion_type_values CHECK (((assertion_type)::text = ANY (ARRAY[('explicit'::character varying)::text, ('inferred'::character varying)::text, ('interpreted'::character varying)::text]))),
     CONSTRAINT relation_evidences_offsets CHECK (((start_char >= 0) AND (end_char > start_char) AND ((end_char - start_char) = char_length(quote)))),
-    CONSTRAINT relation_evidences_scores_range CHECK ((((quality_score >= 0) AND (quality_score <= 100)) AND ((extraction_confidence >= 0) AND (extraction_confidence <= 100))))
+    CONSTRAINT relation_evidences_scores_range CHECK (((quality_score >= 0) AND (quality_score <= 100) AND ((extraction_confidence >= 0) AND (extraction_confidence <= 100))))
 );
 
 
@@ -1781,9 +1782,9 @@ CREATE TABLE public.relations (
     scoring_version character varying DEFAULT 'v1'::character varying NOT NULL,
     created_at timestamp(6) without time zone NOT NULL,
     updated_at timestamp(6) without time zone NOT NULL,
-    CONSTRAINT relations_assertion_type_values CHECK (((assertion_type)::text = ANY ((ARRAY['explicit'::character varying, 'inferred'::character varying, 'interpreted'::character varying])::text[]))),
+    CONSTRAINT relations_assertion_type_values CHECK (((assertion_type)::text = ANY (ARRAY[('explicit'::character varying)::text, ('inferred'::character varying)::text, ('interpreted'::character varying)::text]))),
     CONSTRAINT relations_distinct_entities CHECK ((subject_entity_id <> object_entity_id)),
-    CONSTRAINT relations_score_components_range CHECK ((((score_evidence_nature >= 0) AND (score_evidence_nature <= 100)) AND ((score_evidence_quality >= 0) AND (score_evidence_quality <= 100)) AND ((score_corroboration >= 0) AND (score_corroboration <= 100)) AND ((score_extraction >= 0) AND (score_extraction <= 100))))
+    CONSTRAINT relations_score_components_range CHECK (((score_evidence_nature >= 0) AND (score_evidence_nature <= 100) AND ((score_evidence_quality >= 0) AND (score_evidence_quality <= 100)) AND ((score_corroboration >= 0) AND (score_corroboration <= 100)) AND ((score_extraction >= 0) AND (score_extraction <= 100))))
 );
 
 
@@ -2338,7 +2339,8 @@ CREATE TABLE public.users (
     updated_at timestamp(6) without time zone NOT NULL,
     first_name character varying,
     last_name character varying,
-    language character varying
+    language character varying,
+    admin boolean DEFAULT false NOT NULL
 );
 
 
@@ -3671,7 +3673,7 @@ CREATE UNIQUE INDEX index_pipeline_runs_on_corpus_version_id_and_id_and_kind ON 
 -- Name: index_pipeline_runs_one_open_per_kind; Type: INDEX; Schema: public; Owner: -
 --
 
-CREATE UNIQUE INDEX index_pipeline_runs_one_open_per_kind ON public.pipeline_runs USING btree (corpus_version_id, kind) WHERE ((status)::text = ANY ((ARRAY['running'::character varying, 'paused'::character varying])::text[]));
+CREATE UNIQUE INDEX index_pipeline_runs_one_open_per_kind ON public.pipeline_runs USING btree (corpus_version_id, kind) WHERE ((status)::text = ANY (ARRAY[('running'::character varying)::text, ('paused'::character varying)::text]));
 
 
 --
@@ -4889,6 +4891,7 @@ ALTER TABLE ONLY public.relations
 SET search_path TO "$user", public;
 
 INSERT INTO "schema_migrations" (version) VALUES
+('20261204100106'),
 ('20261203130424'),
 ('20261203130423'),
 ('20261203130422'),

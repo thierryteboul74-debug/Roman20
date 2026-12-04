@@ -1,38 +1,65 @@
-<nav class="app-navbar">
+<%# Connecté : colonne latérale gauche (barre du haut sur téléphone). Non connecté : barre du haut avec le logo. %>
+<nav class="<%= class_names('app-navbar', 'app-navbar--side': user_signed_in?) %>">
   <%= link_to "Roman 2.0", root_path, class: "app-navbar__brand" %>
 
-    <% if user_signed_in? %>
+  <% if user_signed_in? %>
     <ul class="app-navbar__tabs">
       <li>
-        <%# is-active : l'onglet est souligné quand on est dans la bibliothèque, un livre ou une conversation %>
-        <%= link_to "Bibliothèque", books_path,
-              class: class_names("app-navbar__tab", "is-active": controller_name.in?(%w[books chats pages])) %>
+        <%# is-active : l'onglet est mis en avant quand on est dans la bibliothèque, un livre ou une conversation %>
+        <%= link_to books_path,
+              class: class_names("app-navbar__tab",
+                                 "is-active": controller_name.in?(%w[books chats pages]) && action_name != "catalogue") do %>
+          <i class="fa-solid fa-book" aria-hidden="true"></i><span>Bibliothèque</span>
+        <% end %>
+      </li>
+      <li>
+        <%# Catalogue : tous les livres disponibles sur Roman 2.0 %>
+        <%= link_to catalogue_books_path,
+              class: class_names("app-navbar__tab", "is-active": controller_name == "books" && action_name == "catalogue") do %>
+          <i class="fa-solid fa-book-open" aria-hidden="true"></i><span>Catalogue</span>
+        <% end %>
       </li>
       <li>
         <%# À brancher sur artefacts_path quand le contrôleur des fiches de lecture existera %>
-        <%= link_to "Fiche de lecture", "#", class: "app-navbar__tab" %>
+        <%= link_to "#", class: "app-navbar__tab" do %>
+          <i class="fa-solid fa-file-lines" aria-hidden="true"></i><span>Fiche de lecture</span>
+        <% end %>
       </li>
       <% if policy(CorpusVersion).index? %>
       <li>
         <%# Roman 2.0 : import des PDF et suivi du pipeline %>
-        <%= link_to "Pipeline", pipeline_path,
-              class: class_names("app-navbar__tab", "is-active": controller_name.in?(%w[pipelines corpus_versions])) %>
+        <%= link_to pipeline_path,
+              class: class_names("app-navbar__tab", "is-active": controller_name.in?(%w[pipelines corpus_versions])) do %>
+          <i class="fa-solid fa-gears" aria-hidden="true"></i><span>Pipeline</span>
+        <% end %>
       </li>
       <% end %>
       <% if policy(:sandpit).show? %>
       <li>
         <%# Roman 2.0 : page provisoire de test du RAG + GraphRAG (à retirer avec la page sandpit) %>
-        <%= link_to "Sandpit", sandpit_path,
-              class: class_names("app-navbar__tab", "is-active": controller_name == "sandpit") %>
+        <%= link_to sandpit_path,
+              class: class_names("app-navbar__tab", "is-active": controller_name == "sandpit") do %>
+          <i class="fa-solid fa-flask" aria-hidden="true"></i><span>Sandpit</span>
+        <% end %>
       </li>
       <% end %>
     </ul>
 
-     <div class="dropdown app-navbar__account">
+    <%# Analyses de PDF en cours : suivies en direct, affichées uniquement pendant l'analyse %>
+    <% analyses = Roman::ReaderAnalysis.in_progress(current_user) %>
+    <% if analyses.any? %>
+      <%= render "shared/analyses_in_progress_frame", analyses: analyses %>
+    <% end %>
+
+    <div class="dropup app-navbar__account">
       <button type="button" class="app-navbar__avatar" id="navbarDropdown" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Mon compte">
         <i class="fa-regular fa-user"></i>
       </button>
-      <div class="dropdown-menu dropdown-menu-end" aria-labelledby="navbarDropdown">
+      <%# Prénom renseigné à l'inscription ; « Bonjour » seul s'il est vide %>
+      <span class="app-navbar__greeting">
+        Bonjour<% if current_user.first_name.present? %> <strong><%= current_user.first_name %></strong><% end %>
+      </span>
+      <div class="dropdown-menu" aria-labelledby="navbarDropdown">
         <%= link_to "Se déconnecter", destroy_user_session_path, data: { turbo_method: :delete }, class: "dropdown-item" %>
       </div>
     </div>

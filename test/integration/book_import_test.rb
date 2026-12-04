@@ -33,8 +33,15 @@ class BookImportTest < ActionDispatch::IntegrationTest
     follow_redirect!
     assert_response :success
     assert_select "turbo-frame#book_analysis_progress[data-controller=frame-refresh]"
-    assert_select ".analysis-progress__track[role=progressbar]"
     assert_match "Lecture du roman", response.body
+
+    # Analyse en cours : barre en direct sur la page du livre et dans la navbar, sur toutes les pages
+    get book_path(book)
+    assert_select "turbo-frame#book_analysis_live[data-controller=frame-refresh] .analysis-progress__track"
+    get catalogue_books_path
+    assert_select "turbo-frame#nav_analyses[target=_top] a.nav-analysis[href='#{book_path(book)}']"
+    get analyses_progress_books_path
+    assert_select "turbo-frame#nav_analyses .nav-analysis", count: 1
   end
 
   test "progression puis résultat de l'analyse" do
@@ -48,9 +55,20 @@ class BookImportTest < ActionDispatch::IntegrationTest
     assert_select ".analysis-step--current", text: /Personnages, lieux et relations/
     assert_select "[data-progress-finished]", count: 0
 
+    get book_path(book) # analyse qui tourne : barre affichée
+    assert_select "turbo-frame#book_analysis_live .analysis-live"
+
+    travel(10.minutes) { assert_nothing_shown(book) } # analyse arrêtée (plus d'activité) : plus rien
+
     Roman::Pipeline.process!(book: book, pdf_path: tiny_pdf_path)
     get analysis_progress_book_path(book)
     assert_select "[data-progress-finished]"
+
+    get book_path(book) # analyse terminée : plus rien
+    assert_select "turbo-frame#book_analysis_live", count: 0
+    assert_select "turbo-frame#nav_analyses", count: 0
+    get analyses_progress_books_path
+    assert_select "turbo-frame#nav_analyses [data-refresh-stop]"
 
     get analysis_book_path(book)
     assert_response :success
@@ -69,6 +87,25 @@ class BookImportTest < ActionDispatch::IntegrationTest
     end
     assert_redirected_to analysis_book_path(book)
     assert_includes @user.books.reload, book
+  end
+
+  test "livre du catalogue sans PDF importé : aucun suivi" do
+    book = roman_book!
+    book.update_columns(created_at: 1.week.ago)
+    @user.books << book
+    get book_path(book)
+    assert_response :success
+    assert_select "turbo-frame#book_analysis_live", count: 0
+    assert_select "turbo-frame#nav_analyses", count: 0
+  end
+
+  def assert_nothing_shown(book)
+    get analysis_progress_book_path(book, variant: "live")
+    assert_select ".analysis-live", count: 0
+    assert_select "[data-refresh-stop]"
+    get book_path(book)
+    assert_select "turbo-frame#book_analysis_live", count: 0
+    assert_select "turbo-frame#nav_analyses", count: 0
   end
 
   test "fichier qui n'est pas un PDF : message d'erreur" do
