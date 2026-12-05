@@ -22,24 +22,31 @@ namespace :roman do
     puts "Budget : dépensé #{budget.spent_usd} $, réservé #{budget.reserved_usd} $ / plafond #{budget.cap_usd} $"
   end
   desc "PAYANT : retraite un livre avec le pipeline ACTUEL (nouvelle version de corpus, graphe activé). " \
-       "BOOK_ID=3 [LIMIT=n]. Le PDF source est celui de la dernière version (doit être conservé)."
+       "BOOK_ID=3 PDF=chemin [LIMIT=n]. Le PDF n'étant pas conservé, il faut fournir le même fichier source."
   task reprocess: :environment do
     book = Book.find(ENV.fetch("BOOK_ID"))
     corpus = book.corpus_versions.where.not(status: "failed").order(:version).last
     abort "Aucune version de corpus pour ce livre." unless corpus
-    abort "PDF source absent pour la version #{corpus.version} : le déposer depuis l'écran d'import." unless corpus.pdf.attached?
+    pdf = ENV.fetch("PDF") { abort "PDF=chemin requis : le PDF source n'est pas conservé après un traitement." }
     abort "La version #{corpus.version} vient déjà du pipeline actuel : rien à retraiter." unless corpus.outdated_pipeline?
 
     log = ->(message) { puts "[#{Time.current.strftime('%H:%M:%S')}] #{message}" }
     log.call("Retraitement de « #{book.title} » (version #{corpus.version}, nettoyage #{corpus.cleaning_version || 'antérieur à /4'})")
-    result = corpus.pdf.open do |file|
-      Roman::Pipeline.process!(book: book, pdf_path: file.path, extraction_limit: ENV["LIMIT"]&.to_i,
-                               activate: :always, reprocess: true, log: log)
-    end
+    result = Roman::Pipeline.process!(book: book, pdf_path: pdf, extraction_limit: ENV["LIMIT"]&.to_i,
+                                      activate: :always, reprocess: true, log: log)
     puts "Résultat : #{result.status} · corpus v#{result.corpus_version.version} · graphe #{result.graph_version.id} " \
          "(#{result.graph_version.activation_state}) · extractions restantes : #{result.remaining_extractions}"
     budget = AiBudget.current
     puts "Budget : dépensé #{budget.spent_usd} $, réservé #{budget.reserved_usd} $ / plafond #{budget.cap_usd} $"
+  end
+
+  desc "Supprime les PDF encore stockés (anciennes versions de corpus et fichiers temporaires de plus d'un jour). " \
+       "Affiche seulement le bilan ; CONFIRM=1 pour supprimer"
+  task purge_pdfs: :environment do
+    result = Roman::PdfStorageCleanup.call(confirm: ENV["CONFIRM"] == "1")
+    verb = result.deleted ? "supprimés" : "à supprimer (relancer avec CONFIRM=1)"
+    puts "PDF des versions de corpus : #{result.attached} · fichiers temporaires abandonnés : #{result.temporary} · " \
+         "#{ActiveSupport::NumberHelper.number_to_human_size(result.bytes)} #{verb}"
   end
 
   desc "Vérifie les gardes d'immutabilité PostgreSQL (triggers présents et en ENABLE ALWAYS)"

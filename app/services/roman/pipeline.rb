@@ -15,6 +15,14 @@ module Roman
       new(book, pdf_path, log, activate, reprocess).process!(extraction_limit: extraction_limit)
     end
 
+    # Reprise d'un traitement inachevé SANS le PDF (non conservé) : le texte de la version de corpus est déjà
+    # extrait et découpé (CorpusVersion#text_ingested?) ; embeddings, résumés et graphe ne lisent que la base.
+    def self.resume!(corpus:, extraction_limit: nil, log: ->(_msg) {})
+      raise ArgumentError, "texte non extrait : le PDF doit être réimporté" unless corpus.text_ingested?
+
+      new(corpus.book, nil, log).resume!(corpus, extraction_limit: extraction_limit)
+    end
+
     def initialize(book, pdf_path, log, activate = :auto, reprocess = false)
       @book = book
       @pdf_path = pdf_path
@@ -24,7 +32,16 @@ module Roman
     end
 
     def process!(extraction_limit: nil)
-      corpus = ingest!
+      continue!(ingest!, extraction_limit)
+    end
+
+    def resume!(corpus, extraction_limit: nil)
+      continue!(complete_ingestion!(corpus), extraction_limit)
+    end
+
+    private
+
+    def continue!(corpus, extraction_limit)
       summarize!(corpus)
       graph = open_or_reuse_graph(corpus)
       return finished(corpus, graph) if graph.status == "finalized"
@@ -39,10 +56,12 @@ module Roman
       finished(corpus, graph)
     end
 
-    private
-
     def ingest!
-      corpus = Ingestion::Importer.call(book: @book, pdf_path: @pdf_path, reprocess: @reprocess)
+      complete_ingestion!(Ingestion::Importer.call(book: @book, pdf_path: @pdf_path, reprocess: @reprocess))
+    end
+
+    # Embeddings manquants puis scellement (rien à faire pour une version déjà scellée).
+    def complete_ingestion!(corpus)
       @log.call("Corpus v#{corpus.version} (#{corpus.status}) : #{corpus.chunks.micro.count} micro-chunks")
       return corpus if corpus.status == "sealed"
 

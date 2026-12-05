@@ -206,6 +206,14 @@ Toute l'interface est en Rails (Hotwire, importmap) : Node n'est pas nécessaire
 - **Production (Heroku) :** ne lancez jamais `heroku run … db:seed`, `db:schema:load`, `db:reset` ni
   `db:prepare`. Ces commandes effacent ou rechargent la base en ligne. Les déploiements appliquent les
   migrations automatiquement (`release: bin/rails db:migrate` dans le `Procfile`).
+- **PDF et couvertures :** le PDF source n'est **pas conservé**. Il sert le temps du traitement, puis il est
+  supprimé : seuls son nom, son empreinte SHA-256 et le résultat des traitements restent en base. Une reprise
+  part de la version de corpus. Pour retraiter avec un pipeline plus récent, il faut redéposer le PDF (ou
+  `bin/rails roman:reprocess BOOK_ID=… PDF=chemin.pdf`). Les seuls fichiers gardés sont les couvertures
+  extraites des PDF (service Active Storage `covers`) : disque local en développement, **Cloudinary** dès
+  que `CLOUDINARY_URL` est défini (production Heroku, dont le disque est effacé à chaque redémarrage).
+  Les PDF stockés par une version antérieure se suppriment avec `bin/rails roman:purge_pdfs` (bilan), puis
+  `bin/rails roman:purge_pdfs CONFIRM=1`.
 - **Note de stratégie du pipeline :** `docs/STRATEGIE_PIPELINE_RAG.md`.
 
 ---

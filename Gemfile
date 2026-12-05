@@ -51,6 +51,8 @@ gem "ruby_llm"
 gem "neighbor"
 # Roman 2.0 : extraction du texte des PDF (pipeline d'ingestion RAG + Knowledge Graph)
 gem "pdf-reader", "~> 2.12"
+# Roman 2.0 : stockage des couvertures extraites des PDF (service Active Storage « covers », config/storage.yml)
+gem "cloudinary", "~> 2.4"
 
 
 group :development, :test do

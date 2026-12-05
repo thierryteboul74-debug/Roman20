@@ -1,5 +1,6 @@
 # Roman 2.0 : exécute le pipeline complet pour un PDF importé (aucune intervention manuelle).
-# Relançable : le pipeline reprend là où il s'était arrêté, sans repayer ce qui est déjà fait.
+# Le PDF déposé n'est qu'un fichier TEMPORAIRE : il est supprimé à la fin, réussite ou échec. Une fois le texte
+# extrait, une reprise se fait sans lui (Roman::ResumeCorpusJob) ; avant, il faut réimporter le PDF.
 #   limit    : nombre maximal d'extractions du graphe (essai partiel) ; nil = traitement complet
 #   activate : "auto" (activé si le livre n'a pas de graphe actif) ou "always" (remplace le graphe actif)
 #   reprocess : true = nouvelle version de corpus si l'existante vient d'un pipeline antérieur
@@ -18,8 +19,8 @@ module Roman
       # Fiche du livre : description tirée du synopsis, puis passage à l'état « prêt » si la fiche est complète.
       Roman::Catalog::BookSheet.after_pipeline!(book) if result.status == :ready
     ensure
-      # Le PDF déposé a été copié dans la version de corpus : le fichier temporaire de l'écran d'import est supprimé.
-      blob.purge_later if blob && !blob.attachments.exists?
+      # PDF non conservé : seul le résultat des traitements reste en base.
+      blob&.purge_later
     end
   end
 end

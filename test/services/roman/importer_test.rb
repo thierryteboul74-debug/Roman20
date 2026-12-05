@@ -6,7 +6,7 @@ class Roman::ImporterTest < ActiveSupport::TestCase
     book = roman_book!
     corpus = Roman::Ingestion::Importer.call(book: book, pdf_path: tiny_pdf_path)
     assert_equal "embedding", corpus.status
-    assert corpus.pdf.attached?
+    assert_empty ActiveStorage::Attachment.where(record: corpus), "PDF non conservé"
     assert_equal %w[I II], corpus.chapters.order(:position).pluck(:title)
     counts = corpus.chunks.group(:level).count
     assert_equal %w[macro meso micro], counts.keys.sort

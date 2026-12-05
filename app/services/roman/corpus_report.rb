@@ -38,8 +38,7 @@ module Roman
 
     def steps
       @steps ||= [
-        Step.new(key: "pdf", status: corpus.pdf.attached? ? :done : :pending,
-                 summary: corpus.pdf.attached? ? "#{corpus.source_filename} · #{human_size(corpus.pdf.byte_size)}" : "PDF non conservé (livre importé)"),
+        Step.new(key: "pdf", status: :done, summary: "#{corpus.source_filename} · PDF non conservé"),
         Step.new(key: "nettoyage", status: corpus.content.present? ? :done : corpus_status_step,
                  summary: corpus.content.present? ? "#{number(corpus.content.length)} caractères de texte nettoyé" : "en attente"),
         Step.new(key: "structure", status: chapters_count.positive? ? :done : corpus_status_step,

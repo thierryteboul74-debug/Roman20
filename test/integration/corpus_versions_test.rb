@@ -91,13 +91,22 @@ class CorpusVersionsTest < ActionDispatch::IntegrationTest
     assert_redirected_to new_book_corpus_version_path(@book)
   end
 
-  test "le job exécute le pipeline et supprime le fichier déposé une fois copié" do
+  test "le job exécute le pipeline puis supprime le PDF déposé : seul le résultat est conservé" do
     blob = ActiveStorage::Blob.create_and_upload!(io: File.open(tiny_pdf_path), filename: "tour.pdf")
-    Roman::ProcessBookJob.perform_now(@book.id, blob.id, nil, "auto")
+    perform_enqueued_jobs { Roman::ProcessBookJob.perform_now(@book.id, blob.id, nil, "auto") }
     corpus = @book.corpus_versions.last
     assert_equal "sealed", corpus.status
-    assert corpus.pdf.attached?
     assert_equal "active", corpus.graph_versions.last.activation_state
+    refute ActiveStorage::Blob.exists?(blob.id)
+    assert_empty ActiveStorage::Attachment.where(record: corpus)
+  end
+
+  test "échec du traitement : le PDF déposé est supprimé aussi" do
+    blob = ActiveStorage::Blob.create_and_upload!(io: StringIO.new("pas un PDF"), filename: "faux.pdf")
+    perform_enqueued_jobs do
+      assert_raises(StandardError) { Roman::ProcessBookJob.perform_now(@book.id, blob.id, nil, "auto") }
+    end
+    refute ActiveStorage::Blob.exists?(blob.id)
   end
 
   test "PDF déjà traité : aucun nouveau traitement, chaque étape s'affiche" do
@@ -124,33 +133,29 @@ class CorpusVersionsTest < ActionDispatch::IntegrationTest
     assert_response :success
   end
 
-  test "livre importé sans PDF (version scellée) : le PDF déposé est rattaché sans modifier le corpus" do
+  test "PDF déjà traité redéposé : aucun traitement et aucun fichier conservé" do
     Roman::Pipeline.process!(book: @book, pdf_path: tiny_pdf_path)
     corpus = @book.corpus_versions.last
-    corpus.pdf_attachment.delete # simule roman:import, qui ne transfère pas le PDF
-    updated_at = corpus.reload.updated_at
-    refute corpus.pdf.attached?
-
-    post book_corpus_versions_path(@book), params: { pdf: upload }
+    assert_no_difference -> { ActiveStorage::Blob.count } do
+      assert_no_enqueued_jobs { post book_corpus_versions_path(@book), params: { pdf: upload } }
+    end
     assert_redirected_to book_corpus_version_path(@book, corpus)
-    assert corpus.reload.pdf.attached?
-    assert_equal updated_at, corpus.updated_at
-    assert_equal "sealed", corpus.status
-
-    get book_corpus_version_path(@book, corpus, step: "nettoyage")
-    assert_response :success
-    assert_match "Phileas", response.body
+    get book_corpus_version_path(@book, corpus, step: "pdf")
+    assert_match "le PDF n'est gardé que le temps du traitement", response.body
   end
 
-  test "corpus d'un pipeline antérieur : bannière, analyse en mode retraitement, lancement qui remplace le graphe" do
-    sha = Digest::SHA256.file(tiny_pdf_path).hexdigest
-    corpus = sealed_corpus!(@book, sha: sha)
-    ActiveStorage::Attachment.insert!({ name: "pdf", record_type: "CorpusVersion", record_id: corpus.id, created_at: Time.current,
-                                        blob_id: ActiveStorage::Blob.create_and_upload!(io: File.open(tiny_pdf_path), filename: "tour.pdf").id })
+  test "corpus d'un pipeline antérieur : bannière, PDF redéposé, analyse en mode retraitement, lancement qui remplace le graphe" do
+    corpus = sealed_corpus!(@book, sha: Digest::SHA256.file(tiny_pdf_path).hexdigest)
 
     get book_corpus_version_path(@book, corpus)
     assert_match "version antérieure du pipeline", response.body
-    blob = corpus.reload.pdf.blob
+    assert_select "a[href=?]", new_book_corpus_version_path(@book, reprocess: 1)
+
+    get new_book_corpus_version_path(@book, reprocess: 1)
+    assert_select "input[name=reprocess][value='1']"
+    post book_corpus_versions_path(@book), params: { pdf: upload, reprocess: "1" }
+    blob = ActiveStorage::Blob.order(:id).last
+    assert_redirected_to preview_book_corpus_versions_path(@book, blob: blob.signed_id, reprocess: "1")
 
     get preview_book_corpus_versions_path(@book, blob: blob.signed_id, reprocess: 1)
     assert_response :success
@@ -162,11 +167,12 @@ class CorpusVersionsTest < ActionDispatch::IntegrationTest
     end
   end
 
-  test "étape nettoyage : indique si le nettoyage actuel redonne le texte du corpus" do
+  test "étape nettoyage : texte nettoyé conservé, sans comparaison (PDF non conservé)" do
     Roman::Pipeline.process!(book: @book, pdf_path: tiny_pdf_path)
     corpus = @book.corpus_versions.last
     get book_corpus_version_path(@book, corpus, step: "nettoyage")
-    assert_match "aucun retraitement nécessaire", response.body
+    assert_match "PDF source n'est pas conservé", response.body
+    assert_match "Phileas", response.body
     get book_corpus_version_path(@book, corpus)
     assert_no_match "version antérieure du pipeline", response.body
   end
@@ -176,9 +182,21 @@ class CorpusVersionsTest < ActionDispatch::IntegrationTest
     corpus = @book.corpus_versions.last
     assert Roman::CorpusReport.new(corpus).steps.find { |s| s.key == "graphe" }.status != :done
 
-    assert_enqueued_with(job: Roman::ProcessBookJob, args: [@book.id, corpus.pdf.blob.id, nil, "auto", false]) do
+    assert_enqueued_with(job: Roman::ResumeCorpusJob, args: [corpus.id, nil]) do
       post resume_book_corpus_version_path(@book, corpus)
     end
+    # Reprise SANS le PDF : les étapes manquantes sont faites à partir de la base
+    perform_enqueued_jobs
+    assert_equal "finalized", corpus.graph_versions.last.reload.status
+    assert_equal "active", corpus.graph_versions.last.activation_state
+  end
+
+  test "texte jamais extrait : pas de reprise possible, il faut réimporter le PDF" do
+    corpus = CorpusVersion.start_ingestion!(book: @book, source_filename: "tour.pdf", source_sha256: "a" * 64)
+    corpus.update!(status: "failed", error_message: "PDF illisible")
+    assert_no_enqueued_jobs { post resume_book_corpus_version_path(@book, corpus) }
+    assert_redirected_to book_corpus_version_path(@book, corpus)
+    assert_match "réimporte le PDF", flash[:alert]
   end
 
   test "un livre d'un autre utilisateur est introuvable" do

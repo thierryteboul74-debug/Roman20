@@ -64,6 +64,8 @@ class Roman::Catalog::PdfCoverTest < ActiveSupport::TestCase
     # Relance forcée, toujours rien chez Open Library : la couverture du PDF et sa provenance restent
     Roman::Catalog::Enricher.call(@book, finder: FakeFinder.new(NOTHING), force: true)
     assert_equal "pdf:page1", @book.reload.metadata.dig("provenance", "image")
+    perform_enqueued_jobs
+    assert @book.reload.pdf_cover.attached?, "couverture affichée : conservée"
   end
 
   test "Open Library a une couverture valable : elle reste prioritaire sur celle du PDF" do
@@ -76,6 +78,9 @@ class Roman::Catalog::PdfCoverTest < ActiveSupport::TestCase
     assert_equal "https://covers.openlibrary.org/b/id/1-L.jpg", @book.image
     assert_equal 1946, @book.publication_year
     assert_equal "open_library:/books/OL1M", @book.metadata.dig("provenance", "image")
+    # Couverture du PDF inutile : elle n'est pas gardée (Cloudinary ne contient que les couvertures affichées)
+    perform_enqueued_jobs
+    refute @book.reload.pdf_cover.attached?
   end
 
   test "Open Library injoignable : l'illustration du PDF devient la couverture" do
@@ -92,6 +97,7 @@ class Roman::Catalog::PdfCoverTest < ActiveSupport::TestCase
     book = Roman::PdfBookImport.call(user: @user, file: file).book
     assert book.pdf_cover.attached?
     assert_equal "image/jpeg", book.pdf_cover.content_type
+    assert_equal "covers", book.pdf_cover.blob.service_name, "service dédié aux couvertures (Cloudinary en production)"
     assert_nil book.image # pas encore affichée : Open Library d'abord
   end
 end

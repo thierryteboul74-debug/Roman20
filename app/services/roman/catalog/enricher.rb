@@ -49,10 +49,16 @@ module Roman
                                                                                 end),
                                 title_page_text: import["title_page_text"], language: import["language"])
         apply(result)
+        discard_unused_pdf_cover
         BookSheet.refresh_readiness!(@book)
       end
 
       private
+
+      # La couverture extraite du PDF ne sert que de repli : si une autre a été retenue, elle n'est pas gardée.
+      def discard_unused_pdf_cover
+        @book.pdf_cover.purge_later if @book.pdf_cover.attached? && !PdfCover.current?(@book)
+      end
 
       def apply(result)
         identity, edition, cover = result.values_at("identity", "edition", "cover")

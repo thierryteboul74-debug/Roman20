@@ -10,7 +10,7 @@
 </p>
       </div>
       <% if @report.resumable? %>
-        <% if @corpus.pdf.attached? %>
+        <% if @corpus.text_ingested? %>
           <%= form_with url: resume_book_corpus_version_path(@book, @corpus), class: "d-flex gap-2 align-items-center",
                         data: { turbo_confirm: "Reprendre le traitement ? Seules les étapes manquantes sont payées." } do %>
             <%= number_field_tag :limit, nil, min: 1, max: 1000, placeholder: "toutes", class: "form-control form-control-sm", style: "width: 6rem",
@@ -18,7 +18,7 @@
             <%= submit_tag "Reprendre le traitement", class: "btn btn-warning" %>
           <% end %>
         <% else %>
-          <div class="rds-callout small">Traitement inachevé : dépose à nouveau le PDF pour le reprendre.</div>
+          <div class="rds-callout small">Le texte du PDF n'a pas pu être extrait : <%= link_to "réimporter le PDF", new_book_corpus_version_path(@book) %>.</div>
         <% end %>
       <% end %>
     </div>
@@ -27,12 +27,12 @@
     <% if newer %>
       <div class="rds-callout mb-4">Une version plus récente de ce corpus existe :
         <%= link_to "version #{newer.version}", book_corpus_version_path(@book, newer) %> (<%= newer.status %>).</div>
-    <% elsif @corpus.status == "sealed" && @corpus.outdated_pipeline? && @corpus.pdf.attached? %>
+    <% elsif @corpus.status == "sealed" && @corpus.outdated_pipeline? %>
       <div class="rds-callout d-flex justify-content-between align-items-center flex-wrap gap-2 mb-4">
         <span>Ce corpus a été produit par une version antérieure du pipeline
           (nettoyage <code><%= @corpus.cleaning_version || "antérieur à /4" %></code>, actuel <code><%= RomanPipeline::DocumentPipeline::CLEANING_VERSION %></code>).
-          <%= link_to "Comparer le nettoyage", book_corpus_version_path(@book, @corpus, step: "nettoyage") %> avant de décider.</span>
-        <%= link_to "Retraiter avec le pipeline actuel", preview_book_corpus_versions_path(@book, blob: @corpus.pdf.blob.signed_id, reprocess: 1),
+          Le PDF n'étant pas conservé, il faut le redéposer pour retraiter.</span>
+        <%= link_to "Retraiter avec le pipeline actuel", new_book_corpus_version_path(@book, reprocess: 1),
                     class: "btn btn-sm btn-outline-primary" %>
       </div>
     <% end %>

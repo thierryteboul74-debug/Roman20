@@ -56,7 +56,7 @@ module Roman
     end
 
     def resumable?
-      @corpus.present? && @corpus.status != "failed" && @corpus.pdf.attached? && %i[paused failed].include?(status)
+      @corpus.present? && @corpus.text_ingested? && %i[paused failed].include?(status)
     end
 
     def problem_message
