@@ -63,11 +63,11 @@
       <% resolved = @details[:questions].pluck(:question) %>
       <% @details[:questions].each do |question| %>
         <%= render "explorations/question", book: @book, question: question[:question],
-                   chat_id: (question[:chat_id] if question[:chat_id].in?(@rag_chat_ids)) %>
+                   chat_id: (question[:chat_id] if question[:chat_id].in?(@chat_ids)) %>
       <% end %>
       <% (entity_questions(@entity, partner) - resolved).each do |question| %>
-        <%= button_to question, book_rag_chats_path(@book), params: { question: question },
-                      class: "rag-examples__question", form: { data: { turbo_frame: "_top" } } %>
+        <%= button_to question, book_chats_path(@book), params: { question: question },
+                      class: "graph-question", form: { data: { turbo_frame: "_top" } } %>
       <% end %>
     </article>
   <% end %>

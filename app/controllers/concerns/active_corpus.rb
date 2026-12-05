@@ -1,13 +1,22 @@
-# Roman 2.0 : pages de lecture du corpus d'un livre (chapitres, graphe, chat RAG).
+# Roman 2.0 : pages de lecture du corpus d'un livre (chapitres, graphe, carte d'exploration, fiches d'entités),
+# réservées aux administrateurs (CorpusExplorationPolicy).
 # Charge @book, @graph (le graphe ACTIF) et @corpus (sa version de corpus) ; sans graphe actif, retour à la page du livre.
 module ActiveCorpus
   extend ActiveSupport::Concern
 
   included do
+    before_action :authorize_corpus_exploration
     before_action :set_active_corpus
   end
 
   private
+
+  def authorize_corpus_exploration = authorize(:corpus_exploration, :show?)
+
+  # Parmi les questions déjà posées, celles dont la conversation du chat du livre existe encore.
+  def reader_chat_ids(questions)
+    current_user.chats.where(book: @book, mode: "discussion", id: questions.pluck(:chat_id).compact).ids
+  end
 
   def set_active_corpus
     @book = Book.find(params[:book_id])

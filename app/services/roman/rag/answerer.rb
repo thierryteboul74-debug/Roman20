@@ -66,7 +66,7 @@ module Roman
 
       # fresh: true (bouton « Régénérer ») : recalcule même si une réponse équivalente est conservée.
       # question_message / answer_message : messages déjà enregistrés par l'appelant (chat des lecteurs) ;
-      # sans eux, question et réponse sont ajoutées à la conversation (Sandpit).
+      # sans eux, question et réponse sont ajoutées à la conversation.
       # on_chunk : reçoit le texte de la réponse au fil de la génération (affichage en flux).
       def call(question, fresh: false, question_message: nil, answer_message: nil, on_chunk: nil)
         graph = @chat.book.active_graph_version or raise NoActiveGraph, "aucun graphe actif pour ce livre"

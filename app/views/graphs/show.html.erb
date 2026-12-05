@@ -13,8 +13,7 @@
        data-exploration-url-value="<%= api_v1_work_exploration_path(@book) %>"
        data-graph-fact-url-value="<%= book_fact_path(@book, "RELATION_ID") %>"
        data-graph-data-url-value="<%= api_v1_work_graph_path(@book) %>"
-       data-graph-entity-url-value="<%= book_entity_path(@book, "ENTITY_ID") %>"
-       <% if @focus %>data-graph-focus-value="<%= @focus.to_json %>"<% end %>>
+       data-graph-entity-url-value="<%= book_entity_path(@book, "ENTITY_ID") %>">
     <aside class="graph__sheet">
       <%= turbo_frame_tag "entity_sheet", data: { graph_target: "sheet",
                                                   action: "turbo:frame-missing->graph#leave" } %>
@@ -43,16 +42,6 @@
           <button type="button" data-action="graph#reset">Réinitialiser</button>
         </div>
       </header>
-      <% if @turn %>
-        <p class="graph__focus" data-graph-target="focus">
-          <span>
-            <% if @focus[:nodes].any? %>En surbrillance : les entités et les faits cités dans la réponse à
-            <% else %>Le graphe a changé depuis cette réponse, qui ne peut plus y être montrée :<% end %>
-            <%= link_to "« #{@turn.question.content.truncate(90)} »", book_rag_chat_path(@book, @turn.answer.chat_id) %>
-          </span>
-          <button type="button" class="btn-close" aria-label="Retirer la surbrillance" data-action="graph#clearFocus"></button>
-        </p>
-      <% end %>
       <%= render "graphs/strip", chapters: @chapters, summary_ids: @summary_ids, book: @book %>
       <%= render "graphs/filters" %>
       <svg class="graph__svg" data-graph-target="svg"

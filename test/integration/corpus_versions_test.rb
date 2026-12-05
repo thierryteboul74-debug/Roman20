@@ -7,7 +7,7 @@ class CorpusVersionsTest < ActionDispatch::IntegrationTest
   include ActiveJob::TestHelper
 
   setup do
-    @user = User.create!(email: "import-#{SecureRandom.hex(3)}@example.com", password: "password123")
+    @user = User.create!(email: "import-#{SecureRandom.hex(3)}@example.com", password: "password123", admin: true)
     @book = roman_book!
     @user.books << @book
     sign_in @user

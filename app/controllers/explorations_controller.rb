@@ -7,6 +7,6 @@ class ExplorationsController < ApplicationController
   def show
     @map = Roman::ExplorationMap.new(current_user, @book, @graph).call
     @questions = @map[:questions].uniq { |question| question[:question] }.first(8)
-    @rag_chat_ids = current_user.chats.rag.where(id: @questions.pluck(:chat_id)).ids
+    @chat_ids = reader_chat_ids(@questions)
   end
 end

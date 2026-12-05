@@ -1,5 +1,8 @@
 # Roman 2.0 : fait du graphe de connaissances et citations qui le prouvent, dans le tiroir des sources (turbo-frame).
+# Réservé aux administrateurs (CorpusExplorationPolicy).
 class FactsController < ApplicationController
+  before_action -> { authorize :corpus_exploration, :show? }
+
   # GET /books/:book_id/facts/:id
   def show
     @book = Book.find(params[:book_id])

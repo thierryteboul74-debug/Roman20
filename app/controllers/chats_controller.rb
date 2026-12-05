@@ -13,7 +13,8 @@ class ChatsController < ApplicationController
   def show
     @book = @chat.book
     @messages = @chat.messages.order(:created_at)
-    @message = Message.new
+    # ?question=… : question proposée depuis le graphe, pré-remplie ; c'est le lecteur qui décide de l'envoyer
+    @message = Message.new(content: params[:question].to_s.strip.first(500).presence)
     @questions = @chat.current_suggestions
     # Colonne de gauche : les conversations du même livre et du même type (avec au moins un message)
     @sidebar_chats = current_user.chats.where(book: @book, mode: @chat.mode)
@@ -26,6 +27,7 @@ class ChatsController < ApplicationController
 
   # POST /books/:book_id/chats
   # Sans paramètre : conversation classique. Avec mode=alternative : histoire « Et si… ».
+  # question (depuis le graphe) : pré-remplie dans la conversation classique, jamais envoyée automatiquement.
   def create
     current_user.books << @book unless current_user.books.include?(@book)
 
@@ -47,7 +49,8 @@ class ChatsController < ApplicationController
     prepare_starters if @chat.alternative? && @chat.suggestions_enabled && @chat.setup["starters"].blank?
 
     if @chat.save
-      redirect_to book_chat_path(@book, @chat)
+      question = params[:question].to_s.strip.presence if mode == "discussion"
+      redirect_to book_chat_path(@book, @chat, question: question)
     else
       redirect_to book_chats_path(@book), alert: "Impossible de créer la conversation."
     end

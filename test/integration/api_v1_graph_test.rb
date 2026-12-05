@@ -8,7 +8,7 @@ class Roman::ApiV1GraphTest < ActionDispatch::IntegrationTest
     @book = roman_book!
     Roman::Pipeline.process!(book: @book, pdf_path: tiny_pdf_path)
     @graph = @book.active_graph_version
-    @user = User.create!(email: "graphe-#{SecureRandom.hex(3)}@example.com", password: "password123")
+    @user = User.create!(email: "graphe-#{SecureRandom.hex(3)}@example.com", password: "password123", admin: true)
     sign_in @user
   end
 

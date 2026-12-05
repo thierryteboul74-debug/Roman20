@@ -1,5 +1,5 @@
 # Réponse de l'assistant dans le chat des lecteurs (/books/:id/chats), affichée en flux.
-#  - Discussion : même mécanisme que Sandpit (Roman::Rag::Answerer) : recherche hybride, rerank, contexte RAG
+#  - Discussion : Roman::Rag::Answerer : recherche hybride, rerank, contexte RAG
 #    et faits du graphe de connaissances du livre de la conversation. Le modèle ne répond qu'à partir de ce
 #    corpus ; sans graphe actif (livre pas encore prêt), aucune réponse n'est inventée.
 #  - Histoire alternative (« Et si… ») : seule exception créative, prompt de conteur (inchangé).
@@ -90,7 +90,7 @@ class ChatResponseJob < ApplicationJob
 
   private
 
-  # Discussion : réponse fondée uniquement sur le corpus du livre (RAG + graphe), comme dans Sandpit.
+  # Discussion : réponse fondée uniquement sur le corpus du livre (RAG + graphe).
   # Les messages déjà créés (question du lecteur, réponse vide) sont remplis par l'Answerer.
   def answer_from_corpus(question)
     unless @book.active_graph_version
@@ -98,8 +98,11 @@ class ChatResponseJob < ApplicationJob
       return nil
     end
 
-    Roman::Rag::Answerer.new(@chat).call(question.content, question_message: question, answer_message: @assistant,
-                                                           on_chunk: ->(text) { stream(text) })
+    answerer = Roman::Rag::Answerer.new(@chat)
+    answerer.call(question.content, question_message: question, answer_message: @assistant,
+                                    on_chunk: ->(text) { stream(text) })
+    # Journal d'exploration : la question apparaît dans « Mon exploration » et sur les fiches du graphe
+    Roman::Rag::QuestionJournal.record(question.content, @assistant, answerer)
     @assistant.reload.content
   end
 

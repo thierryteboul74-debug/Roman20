@@ -1,5 +1,8 @@
 # Roman 2.0 : texte intégral d'un passage du livre, affiché dans le tiroir des sources (turbo-frame).
+# Réservé aux administrateurs (CorpusExplorationPolicy).
 class PassagesController < ApplicationController
+  before_action -> { authorize :corpus_exploration, :show? }
+
   # GET /books/:book_id/passages/:id (?evidence=ID : surligne la citation qui prouve un fait du graphe)
   def show
     @book = Book.find(params[:book_id])

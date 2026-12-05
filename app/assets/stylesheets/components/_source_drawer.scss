@@ -36,3 +36,17 @@
   line-height: 1.75;
   white-space: pre-wrap;
 }
+
+// Citation qui prouve un fait du graphe (app/views/facts)
+.source-quote {
+  margin: 1rem 0;
+  padding: 0.5rem 1rem;
+  border-left: 3px solid $prune;
+  background: $sand;
+  font-size: 1rem;
+  footer {
+    margin-top: 0.25rem;
+    color: $muted;
+    font-size: 0.85rem;
+  }
+}

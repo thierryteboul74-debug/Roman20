@@ -8,7 +8,7 @@ class Roman::ChaptersTest < ActionDispatch::IntegrationTest
     @book = roman_book!
     Roman::Pipeline.process!(book: @book, pdf_path: tiny_pdf_path)
     @corpus = @book.active_graph_version.corpus_version
-    sign_in User.create!(email: "chapitres-#{SecureRandom.hex(3)}@example.com", password: "password123")
+    sign_in User.create!(email: "chapitres-#{SecureRandom.hex(3)}@example.com", password: "password123", admin: true)
   end
 
   test "sans session : redirection vers la connexion" do
@@ -57,6 +57,18 @@ class Roman::ChaptersTest < ActionDispatch::IntegrationTest
     other.activate!
     get book_summary_path(other.book, @corpus.corpus_summaries.first)
     assert_response :not_found
+  end
+
+  test "réservé aux administrateurs : chapitres et tiroir des sources refusés" do
+    sign_in User.create!(email: "lecteur-#{SecureRandom.hex(3)}@example.com", password: "password123")
+    get book_chapters_path(@book)
+    assert_redirected_to root_path
+    get book_passage_path(@book, @corpus.chunks.first)
+    assert_redirected_to root_path
+    get book_summary_path(@book, @corpus.corpus_summaries.first)
+    assert_redirected_to root_path
+    get book_path(@book)
+    assert_select "a[href=?]", book_chapters_path(@book), count: 0
   end
 
   test "livre sans graphe actif : retour à la page du livre, qui ne propose pas les résumés" do

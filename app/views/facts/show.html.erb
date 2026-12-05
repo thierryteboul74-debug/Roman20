@@ -5,7 +5,7 @@
     <h2 class="source-title">Fait du graphe</h2>
     <p><strong><%= @fact.subject_entity.name %></strong> — <%= @fact.predicate.label %> → <strong><%= @fact.object_entity.name %></strong></p>
     <p class="text-muted">
-      Confiance <%= @fact.confidence_score.round %>/100 · <%= RagChatsHelper::ASSERTIONS.fetch(@fact.assertion_type) %>
+      Confiance <%= @fact.confidence_score.round %>/100 · <%= GraphsHelper::ASSERTIONS.fetch(@fact.assertion_type) %>
     </p>
     <% @fact.relation_evidences.sort_by { |evidence| evidence.chunk.start_char }.each do |evidence| %>
       <blockquote class="source-quote">

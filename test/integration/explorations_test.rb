@@ -9,7 +9,7 @@ class Roman::ExplorationsTest < ActionDispatch::IntegrationTest
     Roman::Pipeline.process!(book: @book, pdf_path: tiny_pdf_path)
     @graph = @book.active_graph_version
     @fogg = @graph.entities.find_by!(name: "Phileas Fogg")
-    @user = User.create!(email: "carte-#{SecureRandom.hex(3)}@example.com", password: "password123")
+    @user = User.create!(email: "carte-#{SecureRandom.hex(3)}@example.com", password: "password123", admin: true)
     sign_in @user
   end
 
@@ -44,18 +44,16 @@ class Roman::ExplorationsTest < ActionDispatch::IntegrationTest
     assert_response :success
   end
 
-  test "mes questions : rouvrir la conversation du chat RAG, ou reposer celle d'un autre chat" do
-    chat = ask("Qui est Passepartout ?", mode: "rag")
-    ask("Qui est Fix ?", mode: "discussion")
+  test "mes questions : rouvrir leur conversation du chat du livre" do
+    chat = ask("Qui est Passepartout ?", mode: "discussion")
     map
-    assert_select "a.rag-examples__question[href=?]", book_rag_chat_path(@book, chat), text: /Passepartout/
-    assert_select "form button.rag-examples__question", text: /Fix/
+    assert_select "a.graph-question[href=?]", book_chat_path(@book, chat), text: /Passepartout/
   end
 
   test "carte strictement personnelle" do
-    ask("Qui est Passepartout ?", mode: "rag")
-    sign_in User.create!(email: "voisin-#{SecureRandom.hex(3)}@example.com", password: "password123")
+    ask("Qui est Passepartout ?", mode: "discussion")
+    sign_in User.create!(email: "voisin-#{SecureRandom.hex(3)}@example.com", password: "password123", admin: true)
     assert_empty map["visited"]
-    assert_select ".rag-examples__question", 0
+    assert_select ".graph-question", 0
   end
 end

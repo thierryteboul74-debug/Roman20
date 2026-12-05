@@ -6,7 +6,7 @@ class Roman::ApiV1ExplorationTest < ActionDispatch::IntegrationTest
 
   setup do
     @book = roman_book!
-    @user = User.create!(email: "explo-#{SecureRandom.hex(3)}@example.com", password: "password123")
+    @user = User.create!(email: "explo-#{SecureRandom.hex(3)}@example.com", password: "password123", admin: true)
     Roman::Pipeline.process!(book: @book, pdf_path: tiny_pdf_path)
     @graph = @book.active_graph_version
     @fogg = @graph.entities.find_by!(name: "Phileas Fogg")
@@ -15,7 +15,7 @@ class Roman::ApiV1ExplorationTest < ActionDispatch::IntegrationTest
   end
 
   def ask(question)
-    answerer = Roman::Rag::Answerer.new(@user.chats.create!(book: @book, title: "Test", mode: "rag"))
+    answerer = Roman::Rag::Answerer.new(@user.chats.create!(book: @book, title: "Test", mode: "discussion"))
     Roman::Rag::QuestionJournal.record(question, answerer.call(question), answerer)
   end
 
@@ -61,7 +61,7 @@ class Roman::ApiV1ExplorationTest < ActionDispatch::IntegrationTest
 
   test "exploration strictement personnelle : un autre lecteur ne voit rien" do
     explore({ kind: "entity_opened", entity_id: @fogg.id })
-    data = map(user: User.create!(email: "voisin-#{SecureRandom.hex(3)}@example.com", password: "password123"))
+    data = map(user: User.create!(email: "voisin-#{SecureRandom.hex(3)}@example.com", password: "password123", admin: true))
     assert_empty data["visited"]
     assert_equal 0, data["events"]
   end

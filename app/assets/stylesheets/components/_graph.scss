@@ -464,3 +464,19 @@ $entity-colors: (
     font-size: 0.8125rem;
   }
 }
+
+// Question proposée sur une fiche ou dans « Mon exploration » : ouvre le chat du livre
+.graph-question {
+  @include surface-card;
+  @include focus-ring;
+  display: block;
+  width: 100%;
+  margin-bottom: 0.4rem;
+  padding: 0.6rem 1rem;
+  color: $ink;
+  text-align: left;
+  text-decoration: none;
+  &:hover {
+    background: $sand;
+  }
+}

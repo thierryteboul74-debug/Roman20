@@ -36,7 +36,7 @@
         <h3>Mes questions</h3>
         <% @questions.each do |question| %>
           <%= render "explorations/question", book: @book, question: question[:question],
-                     chat_id: (question[:chat_id] if question[:chat_id].in?(@rag_chat_ids)) %>
+                     chat_id: (question[:chat_id] if question[:chat_id].in?(@chat_ids)) %>
         <% end %>
       <% end %>
     </section>

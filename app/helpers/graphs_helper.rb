@@ -2,6 +2,9 @@
 module GraphsHelper
   ENTITY_TYPES = { "character" => "Personnages", "location" => "Lieux", "organization" => "Organisations",
                    "object" => "Objets", "other" => "Autres" }.freeze
+  # Nature d'un fait du graphe (relations.assertion_type), dans les mots du lecteur.
+  ASSERTIONS = { "explicit" => "écrit dans le texte", "inferred" => "déduit du texte",
+                 "interpreted" => "interprété" }.freeze
 
   # Questions proposées pour une entité, selon son type (on ne demande pas « Qui est Suez ? »).
   # Guillemets et tournures neutres : pas d'accord ni d'article à deviner (« à Suez », « en Inde »…).
