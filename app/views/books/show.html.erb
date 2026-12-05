@@ -84,13 +84,13 @@
   <% end %>
 
 
-  <div class="book-danger">
-    <%# button_to crée un petit formulaire qui envoie DELETE /books/:id %>
-    <%= button_to book_path(@book),
-          method: :delete,
-          class: "btn btn-quiet-danger",
-          data: { turbo_confirm: "Supprimer ce livre ?" } do %>
-      <i class="fa-regular fa-trash-can"></i> Supprimer ce livre
-    <% end %>
-</div>
+  <%# Supprimer définitivement (admin) : retire le livre du Catalogue et l'efface de la base, pour tous les lecteurs.
+      Ne pas confondre avec « retirer de ma bibliothèque ». La page de confirmation liste ce qui sera effacé. %>
+  <% if policy(@book).destroy? %>
+    <div class="book-danger">
+      <%= link_to confirm_destroy_book_path(@book), class: "btn btn-quiet-danger" do %>
+        <i class="fa-regular fa-trash-can"></i> Supprimer définitivement…
+      <% end %>
+    </div>
+  <% end %>
 </div>

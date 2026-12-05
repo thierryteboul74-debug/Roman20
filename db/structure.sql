@@ -67,6 +67,17 @@ END $$;
 
 
 --
+-- Name: roman_book_purge_active(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.roman_book_purge_active() RETURNS boolean
+    LANGUAGE sql STABLE
+    AS $$
+  SELECT coalesce(current_setting('roman.allow_book_purge', true), '') = 'on'
+$$;
+
+
+--
 -- Name: roman_forbid_truncate(); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -135,6 +146,7 @@ DECLARE
   v_cv bigint;
   v_status text;
 BEGIN
+  IF TG_OP = 'DELETE' AND roman_book_purge_active() THEN RETURN OLD; END IF; -- purge admin d'un livre
   IF TG_OP = 'UPDATE' AND NEW.corpus_version_id IS DISTINCT FROM OLD.corpus_version_id THEN
     RAISE EXCEPTION USING ERRCODE = '23000',
       MESSAGE = format('roman: %s.corpus_version_id est immuable', TG_TABLE_NAME);
@@ -162,6 +174,7 @@ CREATE FUNCTION public.roman_guard_corpus_summary() RETURNS trigger
 DECLARE
   v_status text;
 BEGIN
+  IF TG_OP = 'DELETE' AND roman_book_purge_active() THEN RETURN OLD; END IF; -- purge admin d'un livre
   IF TG_OP <> 'INSERT' THEN
     RAISE EXCEPTION USING ERRCODE = '23000',
       MESSAGE = format('roman: corpus_summaries est en insertion seule (%s interdit)', TG_OP);
@@ -183,6 +196,7 @@ CREATE FUNCTION public.roman_guard_corpus_version() RETURNS trigger
     LANGUAGE plpgsql
     AS $$
 BEGIN
+  IF TG_OP = 'DELETE' AND roman_book_purge_active() THEN RETURN OLD; END IF; -- purge admin d'un livre
   IF TG_OP = 'INSERT' THEN
     IF NEW.status <> 'importing' THEN
       RAISE EXCEPTION USING ERRCODE = '23000', MESSAGE = 'roman: une version de corpus naît au statut importing';
@@ -258,6 +272,7 @@ DECLARE
   v_gv bigint;
   v_status text;
 BEGIN
+  IF TG_OP = 'DELETE' AND roman_book_purge_active() THEN RETURN OLD; END IF; -- purge admin d'un livre
   IF TG_OP = 'UPDATE' AND NEW.graph_version_id IS DISTINCT FROM OLD.graph_version_id THEN
     RAISE EXCEPTION USING ERRCODE = '23000',
       MESSAGE = format('roman: %s.graph_version_id est immuable (%s -> %s)', TG_TABLE_NAME, OLD.graph_version_id, NEW.graph_version_id);
@@ -286,6 +301,7 @@ DECLARE
   v_corpus_status text;
   c_activation CONSTANT text[] := ARRAY['activation_state', 'activated_at', 'deactivated_at', 'updated_at'];
 BEGIN
+  IF TG_OP = 'DELETE' AND roman_book_purge_active() THEN RETURN OLD; END IF; -- purge admin d'un livre
   IF TG_OP = 'INSERT' THEN
     SELECT status INTO v_corpus_status FROM corpus_versions WHERE id = NEW.corpus_version_id FOR SHARE;
     IF v_corpus_status IS DISTINCT FROM 'sealed' THEN
@@ -347,6 +363,7 @@ CREATE FUNCTION public.roman_guard_llm_call() RETURNS trigger
     LANGUAGE plpgsql
     AS $$
 BEGIN
+  IF TG_OP = 'DELETE' AND roman_book_purge_active() THEN RETURN OLD; END IF; -- purge admin d'un livre
   IF TG_OP = 'INSERT' THEN
     IF NEW.status <> 'in_flight' THEN
       RAISE EXCEPTION USING ERRCODE = '23000', MESSAGE = 'roman: un llm_call naît au statut in_flight';
@@ -376,6 +393,7 @@ CREATE FUNCTION public.roman_guard_pipeline_run() RETURNS trigger
     LANGUAGE plpgsql
     AS $$
 BEGIN
+  IF TG_OP = 'DELETE' AND roman_book_purge_active() THEN RETURN OLD; END IF; -- purge admin d'un livre
   IF TG_OP = 'INSERT' THEN
     IF NEW.status <> 'running' THEN
       RAISE EXCEPTION USING ERRCODE = '23000', MESSAGE = 'roman: un run naît au statut running';
@@ -414,6 +432,7 @@ DECLARE
   c_mutable CONSTANT text[] := ARRAY['status', 'actual_usd', 'input_tokens', 'output_tokens', 'cache_read_tokens',
                                      'cache_write_tokens', 'provider_request_id', 'error_code', 'settled_at', 'updated_at'];
 BEGIN
+  IF TG_OP = 'DELETE' AND roman_book_purge_active() THEN RETURN OLD; END IF; -- purge admin d'un livre
   IF TG_OP = 'DELETE' THEN
     RAISE EXCEPTION USING ERRCODE = '23000', MESSAGE = format('roman: suppression de la dépense %s interdite', OLD.id);
   END IF;
@@ -4891,6 +4910,7 @@ ALTER TABLE ONLY public.relations
 SET search_path TO "$user", public;
 
 INSERT INTO "schema_migrations" (version) VALUES
+('20261205120000'),
 ('20261204120000'),
 ('20261204100106'),
 ('20261203130424'),
