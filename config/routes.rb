@@ -30,6 +30,7 @@ Rails.application.routes.draw do
     member do
       get :analysis
       get :analysis_progress
+      get :confirm_destroy # avertissements avant la suppression définitive (admin)
     end
 
     # Roman 2.0 : contrôle de l'import d'un PDF

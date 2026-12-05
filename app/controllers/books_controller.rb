@@ -1,6 +1,8 @@
 class BooksController < ApplicationController
   # Avant show et destroy, on va chercher le livre une seule fois
-  before_action :set_book, only: %i[show destroy analysis analysis_progress]
+  before_action :set_book, only: %i[show analysis analysis_progress]
+  # Suppression définitive : un admin peut viser n'importe quel livre, même en cours d'import
+  before_action :set_book_for_deletion, only: %i[confirm_destroy destroy]
 
   # GET /books : affiche la bibliothèque
   def index
@@ -62,19 +64,25 @@ class BooksController < ApplicationController
            locals: { analyses: Roman::ReaderAnalysis.in_progress(current_user) }
   end
 
-  # DELETE /books/:id : supprime le livre
+  # GET /books/:id/confirm_destroy : ce que la suppression définitive va effacer, avant de la confirmer (admin)
+  def confirm_destroy
+    @purge = Roman::BookPurge.new(@book)
+    @inventory = @purge.inventory
+  end
+
+  # DELETE /books/:id : supprime DÉFINITIVEMENT le livre du Catalogue et de la base, pour tous les lecteurs
+  # (admin). Il faut avoir retapé le titre exact sur la page de confirmation.
   def destroy
-    # Roman 2.0 : un livre qui a un corpus (PDF traité)
-    # ne peut pas être supprimé
-    if @book.destroy
-      redirect_to books_path,
-                  notice: "Le livre a bien été supprimé.",
-                  status: :see_other
-    else
-      redirect_to book_path(@book),
-                  alert: "Ce livre a un corpus Roman 2.0 : il ne peut pas être supprimé.",
-                  status: :see_other
+    unless params[:confirmation_title].to_s.squish == @book.title.to_s.squish
+      return redirect_to confirm_destroy_book_path(@book),
+                         alert: "Le titre saisi ne correspond pas : le livre n'a pas été supprimé.",
+                         status: :see_other
     end
+
+    Roman::BookPurge.call(@book)
+    redirect_to books_path, notice: "« #{@book.title} » a été supprimé définitivement.", status: :see_other
+  rescue Roman::BookPurge::Refused => e
+    redirect_to confirm_destroy_book_path(@book), alert: e.message, status: :see_other
   end
 
   private
@@ -82,5 +90,10 @@ class BooksController < ApplicationController
   # Retrouve le livre grâce à l'id présent dans l'URL (un livre en cours d'import : son importateur seulement)
   def set_book
     @book = Book.visible_to(current_user).find(params[:id])
+  end
+
+  def set_book_for_deletion
+    @book = Book.find(params[:id])
+    authorize @book, :destroy?
   end
 end

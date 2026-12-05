@@ -1,0 +1,61 @@
+<%# Avertissements avant la suppression définitive d'un livre (admin) : GET /books/:id/confirm_destroy %>
+<%# @book, @purge et @inventory viennent de BooksController#confirm_destroy %>
+<% content_for :title, "Supprimer « #{@book.title} »" %>
+<% roman_design_assets %>
+<div class="rds">
+  <div class="rds-frame">
+    <%= link_to "← Retour au livre", book_path(@book), class: "rds-back" %>
+    <div class="rds-head">
+      <div>
+        <h1 class="rds-title">Supprimer définitivement <span class="rds-kicker">« <%= @book.title %> »</span></h1>
+        <p class="rds-lead">Le livre quitte le Catalogue et tout ce qui en dépend est effacé de la base, <strong>pour tous les lecteurs</strong>.
+          <strong>Cette action est irréversible.</strong></p>
+      </div>
+    </div>
+
+    <div class="rds-callout mb-4">
+      Supprimer n'est pas retirer : retirer un livre de sa bibliothèque ne concerne qu'un lecteur et le laisse dans le Catalogue.
+      Ici, le livre disparaît pour tout le monde. Le même PDF pourra être réimporté et retraité (nouveaux appels IA payants).
+    </div>
+
+    <div class="rds-section-title">Ce qui sera effacé</div>
+    <div class="row g-3 mb-4">
+      <% [
+           [@inventory[:readers], "lecteur(s) l'ont dans leur bibliothèque"],
+           [@inventory[:chats], "conversation(s), tous lecteurs confondus"],
+           [@inventory[:messages], "message(s)"],
+           [@inventory[:explorations], "geste(s) d'exploration"],
+           [@inventory[:corpus_versions], "version(s) du corpus"],
+           [@inventory[:chunks], "passage(s) indexé(s)"],
+           [@inventory[:graph_versions], "version(s) du graphe"],
+           [@inventory[:entities], "entité(s) du graphe"],
+           [@inventory[:pipeline_runs], "traitement(s) et #{roman_number(@inventory[:llm_calls])} appel(s) IA"]
+         ].each do |count, label| %>
+        <div class="col-6 col-md-4"><div class="rds-stat"><div class="rds-stat-value"><%= roman_number(count) %></div><div class="rds-stat-label"><%= label %></div></div></div>
+      <% end %>
+    </div>
+    <p class="small text-muted mb-4">
+      Coût IA déjà dépensé pour traiter ce livre : <strong><%= roman_usd(@inventory[:pipeline_cost_usd]) %></strong>.
+      Il reste comptabilisé dans le budget ; le détail des dépenses supprimées est noté dans le budget.
+    </p>
+
+    <% if (reason = @purge.refusal_reason) %>
+      <div class="alert alert-warning" role="alert"><%= reason %></div>
+    <% else %>
+      <%= form_with url: book_path(@book), method: :delete, data: { controller: "confirm-title", confirm_title_expected_value: @book.title.squish } do |f| %>
+        <%= f.label :confirmation_title, class: "form-label" do %>
+          Pour confirmer, saisis le titre exact du livre : <strong><%= @book.title %></strong>
+        <% end %>
+        <%= f.text_field :confirmation_title, class: "form-control mb-3", autocomplete: "off", required: true,
+                         data: { confirm_title_target: "input", action: "input->confirm-title#check" } %>
+        <div class="d-flex gap-2">
+          <%= f.button type: "submit", class: "btn btn-quiet-danger", disabled: true,
+                       data: { confirm_title_target: "submit", turbo_submits_with: "Suppression…" } do %>
+            <i class="fa-regular fa-trash-can"></i> Supprimer définitivement
+          <% end %>
+          <%= link_to "Annuler", book_path(@book), class: "btn btn-outline-primary" %>
+        </div>
+      <% end %>
+    <% end %>
+  </div>
+</div>
