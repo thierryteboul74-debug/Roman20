@@ -6,6 +6,7 @@ require Rails.root.join("lib/roman_pipeline/document_pipeline").to_s
 # Retraitement (reprocess: true) : la version existante n'est réutilisée que si elle a été produite par
 # le pipeline ACTUEL (extraction, nettoyage, découpage) ; sinon une nouvelle version est créée.
 # Atomique : tout l'import est dans une transaction (pas de version à moitié découpée).
+# Le PDF n'est pas recopié dans la version de corpus : seuls son nom et son SHA-256 sont enregistrés.
 module Roman
   module Ingestion
     class Importer
@@ -37,8 +38,6 @@ module Roman
         CorpusVersion.transaction do
           corpus = CorpusVersion.start_ingestion!(book: @book, source_filename: File.basename(@pdf_path),
                                                   source_sha256: sha)
-          corpus.pdf.attach(io: File.open(@pdf_path), filename: File.basename(@pdf_path),
-                            content_type: "application/pdf")
           corpus.update!(status: "chunking", content: document[:cleaned_text],
                          extractor_version: document[:extraction_version],
                          chunker_version: document[:segmentation_version],

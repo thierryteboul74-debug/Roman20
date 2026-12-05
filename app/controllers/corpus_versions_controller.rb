@@ -1,7 +1,8 @@
 # Roman 2.0 : CONTRÔLE de l'import d'un roman (PDF) et suivi de chaque étape du pipeline.
 #   new      -> dépôt du PDF
-#   create   -> PDF déjà traité : aucun nouveau traitement (on rattache le PDF s'il manquait) ;
-#               sinon : analyse gratuite (preview)
+#   create   -> PDF déjà traité : aucun nouveau traitement ; sinon (ou retraitement demandé d'un corpus produit
+#               par un pipeline antérieur, reprocess=1) : analyse gratuite (preview)
+# Le PDF n'est jamais conservé : déposé, il reste un fichier temporaire jusqu'à la fin du traitement.
 #   preview  -> pages, chapitres détectés, chunks, appels et coût ESTIMÉS ; choix complet / essai partiel
 #   launch   -> lance le traitement en arrière-plan (Roman::ProcessBookJob) : appels IA PAYANTS
 #   waiting  -> page d'attente (extraction du PDF) jusqu'à la création de la version, puis suivi
@@ -22,8 +23,10 @@ class CorpusVersionsController < ApplicationController
     @reports = @corpus_versions.to_h { |corpus| [corpus.id, Roman::CorpusReport.new(corpus)] }
   end
 
+  # ?reprocess=1 : redéposer le PDF d'un corpus produit par un pipeline antérieur, pour le retraiter.
   def new
     authorize CorpusVersion
+    @reprocess = params[:reprocess] == "1"
   end
 
   def create
@@ -35,10 +38,14 @@ class CorpusVersionsController < ApplicationController
 
     sha = Digest::SHA256.file(file.tempfile.path).hexdigest
     existing = @book.corpus_versions.where(source_sha256: sha).where.not(status: "failed").order(:version).last
-    blob = ActiveStorage::Blob.create_and_upload!(io: file, filename: file.original_filename, content_type: "application/pdf")
-    return already_processed(existing, blob) if existing
+    reprocess = params[:reprocess] == "1" && existing&.outdated_pipeline?
+    if existing && !reprocess
+      return redirect_to book_corpus_version_path(@book, existing),
+                         notice: "Ce PDF a déjà été traité (version #{existing.version}) : aucun nouveau traitement."
+    end
 
-    redirect_to preview_book_corpus_versions_path(@book, blob: blob.signed_id)
+    blob = ActiveStorage::Blob.create_and_upload!(io: file, filename: file.original_filename, content_type: "application/pdf")
+    redirect_to preview_book_corpus_versions_path(@book, blob: blob.signed_id, reprocess: ("1" if reprocess))
   end
 
   def preview
@@ -88,12 +95,15 @@ class CorpusVersionsController < ApplicationController
     render partial: "corpus_versions/progress_frame", locals: { progress: @progress }
   end
 
+  # Le PDF n'est pas conservé : la reprise part de la version de corpus (texte déjà extrait et découpé).
   def resume
     back = params[:from] == "analysis" ? analysis_book_path(@book) : book_corpus_version_path(@book, @corpus)
-    return redirect_to back, alert: "PDF source absent : reprise impossible." unless @corpus.pdf.attached?
+    unless @corpus.text_ingested?
+      return redirect_to back, alert: "Le texte du PDF n'a pas pu être extrait : réimporte le PDF pour recommencer."
+    end
 
     limit = params[:limit].presence&.to_i&.clamp(1, 1000)
-    Roman::ProcessBookJob.perform_later(@book.id, @corpus.pdf.blob.id, limit, "auto", false)
+    Roman::ResumeCorpusJob.perform_later(@corpus.id, limit)
     redirect_to back, notice: "Reprise lancée#{" (#{limit} extractions)" if limit}."
   end
 
@@ -111,30 +121,9 @@ class CorpusVersionsController < ApplicationController
     ActiveStorage::Blob.find_signed!(params.require(:blob))
   end
 
-  # Même PDF (même SHA-256) déjà traité pour ce livre : rien n'est relancé ni repayé.
-  def already_processed(corpus, blob)
-    if corpus.pdf.attached?
-      blob.purge
-    else
-      attach_without_touch(corpus, blob) # livre importé (roman:import) : on conserve désormais son PDF source
-    end
-    redirect_to book_corpus_version_path(@book, corpus),
-                notice: "Ce PDF a déjà été traité (version #{corpus.version}) : aucun nouveau traitement."
-  end
-
-  # `pdf.attach` met à jour corpus_versions.updated_at (touch), ce que le trigger d'immutabilité refuse
-  # sur une version scellée : on insère directement la ligne d'attachement, sans modifier le corpus.
-  def attach_without_touch(corpus, blob)
-    ActiveStorage::Attachment.insert!({ name: "pdf", record_type: corpus.class.polymorphic_name,
-                                        record_id: corpus.id, blob_id: blob.id, created_at: Time.current })
-  end
-
   # Données propres à l'étape affichée (calculées seulement pour elle).
   def load_step_data
     case @step
-    when "nettoyage"
-      @cleaning = Roman::CleaningPreview.for(@corpus)
-      @page = params[:page].to_i.clamp(1, [@cleaning.pages.size, 1].max) if @cleaning
     when "chunks"
       @chapters = @corpus.chapters.to_a
       @chapter = @chapters.find { |c| c.id == params[:chapter_id].to_i } || @chapters.find { |c| !c.preamble? } || @chapters.first

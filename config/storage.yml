@@ -25,3 +25,15 @@ local:
 #   service: Mirror
 #   primary: local
 #   mirrors: [ amazon, google, microsoft ]
+
+# Roman 2.0 : couvertures extraites des PDF (Book#pdf_cover), seuls fichiers conservés par l'application.
+# Cloudinary quand CLOUDINARY_URL est défini (production Heroku, dont le disque est effacé à chaque redémarrage) ;
+# disque local sinon. Les tests restent toujours en local.
+covers:
+<% if ENV["CLOUDINARY_URL"].present? && !Rails.env.test? %>
+  service: Cloudinary
+  folder: roman20/covers
+<% else %>
+  service: Disk
+  root: <%= Rails.root.join(Rails.env.test? ? "tmp/storage" : "storage") %>
+<% end %>
