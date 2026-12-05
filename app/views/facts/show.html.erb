@@ -1,0 +1,20 @@
+<%# Fait du graphe : s'affiche dans le tiroir des sources, ou en page entière si on ouvre le lien directement %>
+<div class="page page--narrow">
+  <%= link_to "← #{@book.title}", book_path(@book), class: "back-link" %>
+  <%= turbo_frame_tag "source_drawer" do %>
+    <h2 class="source-title">Fait du graphe</h2>
+    <p><strong><%= @fact.subject_entity.name %></strong> — <%= @fact.predicate.label %> → <strong><%= @fact.object_entity.name %></strong></p>
+    <p class="text-muted">
+      Confiance <%= @fact.confidence_score.round %>/100 · <%= GraphsHelper::ASSERTIONS.fetch(@fact.assertion_type) %>
+    </p>
+    <% @fact.relation_evidences.sort_by { |evidence| evidence.chunk.start_char }.each do |evidence| %>
+      <blockquote class="source-quote">
+        « <%= evidence.quote %> »
+        <footer>
+          <%= chapter_heading(evidence.chunk.chapter) %> ·
+          <%= link_to_source "Voir dans le texte", book_passage_path(@book, evidence.chunk, evidence: evidence.id) %>
+        </footer>
+      </blockquote>
+    <% end %>
+  <% end %>
+</div>

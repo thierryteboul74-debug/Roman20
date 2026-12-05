@@ -1,0 +1,15 @@
+<%# Résumé détaillé : s'affiche dans le tiroir des sources, ou en page entière si on ouvre le lien directement %>
+<div class="page page--narrow">
+  <%= link_to "← Chapitres et résumés", book_chapters_path(@book), class: "back-link" %>
+  <%= turbo_frame_tag "source_drawer" do %>
+    <h2 class="source-title">
+      <span class="citation citation--<%= summary_label(@summary).first %>"><%= summary_label(@summary) %></span>
+      <%= summary_heading(@summary) %>
+    </h2>
+    <% if @summary.chunk %><p class="text-muted"><%= passage_pages(@summary.chunk) %></p><% end %>
+    <%= render "summaries/body", summary: @summary %>
+    <% if @summary.chunk %>
+      <%= link_to_source "Lire le texte intégral de l'épisode", book_passage_path(@book, @summary.chunk) %>
+    <% end %>
+  <% end %>
+</div>

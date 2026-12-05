@@ -5,10 +5,12 @@
   <% if user_signed_in? %>
     <ul class="app-navbar__tabs">
       <li>
-        <%# is-active : l'onglet est mis en avant quand on est dans la bibliothèque, un livre ou une conversation %>
+        <%# is-active : l'onglet est mis en avant quand on est dans la bibliothèque, un livre, une conversation,
+            ou les pages de lecture du corpus (graphe, chapitres, tiroir des sources) %>
         <%= link_to books_path,
               class: class_names("app-navbar__tab",
-                                 "is-active": controller_name.in?(%w[books chats pages]) && action_name != "catalogue") do %>
+                                 "is-active": controller_name.in?(%w[books chats pages chapters passages summaries facts graphs entities explorations]) &&
+                                              action_name != "catalogue") do %>
           <i class="fa-solid fa-book" aria-hidden="true"></i><span>Bibliothèque</span>
         <% end %>
       </li>
@@ -31,15 +33,6 @@
         <%= link_to pipeline_path,
               class: class_names("app-navbar__tab", "is-active": controller_name.in?(%w[pipelines corpus_versions])) do %>
           <i class="fa-solid fa-gears" aria-hidden="true"></i><span>Pipeline</span>
-        <% end %>
-      </li>
-      <% end %>
-      <% if policy(:sandpit).show? %>
-      <li>
-        <%# Roman 2.0 : page provisoire de test du RAG + GraphRAG (à retirer avec la page sandpit) %>
-        <%= link_to sandpit_path,
-              class: class_names("app-navbar__tab", "is-active": controller_name == "sandpit") do %>
-          <i class="fa-solid fa-flask" aria-hidden="true"></i><span>Sandpit</span>
         <% end %>
       </li>
       <% end %>

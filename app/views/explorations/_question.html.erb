@@ -1,0 +1,12 @@
+<%# Question déjà posée : rouvre sa conversation du chat du livre (chat_id), ou ouvre une nouvelle conversation
+    avec la question pré-remplie (envoyée seulement si le lecteur le décide ; une réponse conservée est gratuite) %>
+<% if chat_id %>
+  <%= link_to book_chat_path(book, chat_id), class: "graph-question", data: { turbo_frame: "_top" } do %>
+    <%= question %> <span class="text-muted">· rouvrir</span>
+  <% end %>
+<% else %>
+  <%= button_to book_chats_path(book), params: { question: question }, class: "graph-question",
+                form: { data: { turbo_frame: "_top" } } do %>
+    <%= question %> <span class="text-muted">· déjà résolue</span>
+  <% end %>
+<% end %>

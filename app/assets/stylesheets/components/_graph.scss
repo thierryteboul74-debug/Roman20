@@ -1,0 +1,482 @@
+// Graphe d'un livre : fiche à gauche, graphe à droite (app/views/graphs, app/views/entities, graph_controller.js)
+$entity-colors: (
+  "character": $prune,
+  "location": #EADCC6,
+  "organization": #A0562B,
+  "object": #C9A27A,
+  "other": #B8AAA2
+);
+.graph {
+  display: grid;
+  grid-template-columns: minmax(280px, 380px) minmax(0, 1fr);
+  gap: 1rem;
+  min-height: calc(100vh - 190px);
+  &__sheet {
+    @include surface-card;
+    contain: size; // la hauteur vient du graphe : une longue fiche défile
+    padding: 1.25rem;
+    overflow-y: auto;
+  }
+  &__hint {
+    font-size: 0.9375rem;
+    p {
+      margin: 0.75rem 0;
+    }
+    ul {
+      padding-left: 1.1rem;
+    }
+  }
+  &__pane {
+    @include surface-card;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    overflow: hidden;
+  }
+  &__bar,
+  &__legend {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem 1rem;
+    padding: 0.6rem 1rem;
+    font-size: 0.875rem;
+  }
+  &__bar {
+    justify-content: space-between;
+    border-bottom: 1px solid $line;
+  }
+  &__legend {
+    border-top: 1px solid $line;
+  }
+  &__focus {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    margin: 0;
+    padding: 0.5rem 1rem;
+    background: $sand;
+    font-size: 0.875rem;
+  }
+  &__tools {
+    display: flex;
+    gap: 0.4rem;
+    button {
+      @include focus-ring;
+      min-width: 36px;
+      min-height: 36px;
+      padding: 0 0.8rem;
+      border: 1px solid $line;
+      border-radius: 18px;
+      background: $surface;
+      color: $ink;
+      &:hover {
+        background: $sand;
+      }
+    }
+  }
+  &__svg {
+    flex: 1;
+    width: 100%;
+    min-height: 420px;
+    cursor: grab;
+    touch-action: none;
+    user-select: none;
+    &:active {
+      cursor: grabbing;
+    }
+    text {
+      fill: $ink;
+      font-size: var(--graph-label, 12px);
+      paint-order: stroke;
+      stroke: $surface;
+      stroke-width: 3px;
+      pointer-events: none;
+    }
+  }
+  @media (max-width: 991.98px) {
+    grid-template-columns: minmax(0, 1fr);
+    &__sheet {
+      contain: none;
+    }
+    &__pane {
+      order: -1;
+    }
+    &__svg {
+      flex: none;
+      height: 60vh;
+    }
+  }
+}
+.graph-node {
+  cursor: pointer;
+  outline: none;
+  circle {
+    vector-effect: non-scaling-stroke;
+  }
+  text {
+    font-weight: 600;
+  }
+  &__dot {
+    stroke: #C9B49B;
+    stroke-width: 1.5px;
+  }
+  // Carte du lecteur : visité, à découvrir (anneau), pas encore exploré (atténué), étapes, questions posées
+  &__ring,
+  &__pin {
+    display: none;
+  }
+  &__ring {
+    fill: none;
+    stroke: #A0562B;
+    stroke-dasharray: 3 3;
+  }
+  .graph-node__step {
+    fill: #A0562B;
+  }
+  &__pin circle {
+    fill: #A0562B;
+    stroke: $surface;
+  }
+  .graph-node__pin text {
+    fill: #FFF;
+    font-size: 11px;
+    stroke: none;
+  }
+  &.is-frontier .graph-node__ring,
+  &.is-asked .graph-node__pin {
+    display: inline;
+  }
+  &.is-unseen .graph-node__dot {
+    opacity: 0.6;
+  }
+  &.is-visited .graph-node__dot {
+    stroke: $prune-dark;
+    stroke-width: 2.5px;
+  }
+  &.is-focus .graph-node__dot {
+    stroke: #E0A100;
+    stroke-width: 4px;
+    opacity: 1;
+  }
+  &:hover .graph-node__dot,
+  &:focus-visible .graph-node__dot,
+  &.is-selected .graph-node__dot {
+    stroke: #A0562B;
+    stroke-width: 4px;
+  }
+  @each $type, $color in $entity-colors {
+    &--#{$type} .graph-node__dot {
+      fill: $color;
+    }
+  }
+}
+.graph-trail {
+  fill: none;
+  stroke: #A0562B;
+  stroke-dasharray: 2 5;
+  stroke-linecap: round;
+  stroke-width: 1.5px;
+  vector-effect: non-scaling-stroke;
+  pointer-events: none;
+}
+// Beaucoup d'entités : noms des plus grandes seulement, sauf survol, sélection ou zoom
+.graph__svg.is-dense:not(.is-zoomed) .graph-node:not(.is-large):not(.is-selected):not(.is-focus):not(:hover):not(:focus-visible) > text {
+  display: none;
+}
+.graph-edge {
+  cursor: pointer;
+  line {
+    stroke: #8C7B76;
+    stroke-opacity: 0.6;
+    vector-effect: non-scaling-stroke;
+  }
+  text {
+    display: none;
+  }
+  &.is-unseen line {
+    stroke-opacity: 0.3;
+  }
+  &.is-trod line {
+    stroke: $prune-dark;
+    stroke-opacity: 0.9;
+  }
+  &.is-near line {
+    stroke: $prune;
+    stroke-opacity: 0.95;
+  }
+  &.is-dim line {
+    stroke-opacity: 0.15;
+  }
+  &.is-focus line {
+    stroke: #A0562B;
+    stroke-opacity: 1;
+    stroke-dasharray: 5 4;
+  }
+  &.is-focus:not(.is-dim) text {
+    display: block;
+  }
+  &:hover line {
+    stroke: $ink;
+    stroke-opacity: 0.9;
+  }
+  &:hover text {
+    display: block;
+  }
+  line.graph-edge__hit {
+    stroke: transparent;
+    stroke-width: 12px;
+  }
+}
+// « Mon exploration » : progression et légende de la carte
+.exploration {
+  margin-top: 1.5rem;
+  padding-top: 1.25rem;
+  border-top: 1px solid $line;
+  input,
+  progress {
+    accent-color: $prune;
+  }
+  h3 {
+    margin: 1.25rem 0 0.5rem;
+    font-size: 1rem;
+    font-weight: 700;
+  }
+  &__stats {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 0.25rem 1rem;
+    margin: 0.75rem 0;
+    dt {
+      font-weight: 400;
+    }
+    dd {
+      display: grid;
+      grid-template-columns: 4.5rem 1fr;
+      align-items: center;
+      margin: 0;
+    }
+    progress {
+      width: 100%;
+      height: 8px;
+    }
+  }
+  .exploration__legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem 1rem;
+    padding: 0;
+    color: $muted;
+    font-size: 0.8125rem;
+    list-style: none;
+  }
+}
+.map-mark {
+  display: inline-block;
+  width: 0.8rem;
+  height: 0.8rem;
+  border-radius: 50%;
+  font-style: normal;
+  vertical-align: -1px;
+  &--visited {
+    background: $prune;
+  }
+  &--frontier {
+    border: 2px dashed #A0562B;
+  }
+  &--unseen {
+    background: rgba($prune, 0.6);
+  }
+  &--trod {
+    height: 3px;
+    border-radius: 2px;
+    background: $prune-dark;
+    vertical-align: middle;
+  }
+  &--asked {
+    background: #A0562B;
+    color: #FFF;
+    font-size: 0.65rem;
+    font-weight: 700;
+    line-height: 0.8rem;
+    text-align: center;
+  }
+}
+.entity-dot {
+  display: inline-block;
+  width: 0.75rem;
+  height: 0.75rem;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1px rgba($ink, 0.2);
+  @each $type, $color in $entity-colors {
+    &--#{$type} {
+      background: $color;
+    }
+  }
+}
+.entity-sheet {
+  font-size: 0.9375rem;
+  &__head {
+    display: flex;
+    justify-content: space-between;
+    gap: 1rem;
+  }
+  &__actions {
+    display: flex;
+    gap: 0.5rem;
+    margin-bottom: 1rem;
+  }
+  h3 {
+    margin: 1.25rem 0 0.5rem;
+    font-size: 1rem;
+    font-weight: 700;
+  }
+  &__links {
+    display: grid;
+    gap: 0.6rem;
+    padding: 0;
+    list-style: none;
+    a {
+      display: block;
+      color: $muted;
+      font-size: 0.875rem;
+    }
+  }
+}
+// Une barre par chapitre, hauteur = nombre de mentions
+.presence {
+  display: flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 32px;
+  margin-bottom: 0.4rem;
+  span {
+    flex: 1;
+    border-radius: 2px 2px 0 0;
+    background: $prune;
+    cursor: pointer;
+    &.is-chosen {
+      background: #A0562B;
+    }
+  }
+}
+// Filtres, repliés au-dessus du graphe
+.graph-filters {
+  padding: 0.5rem 1rem;
+  border-bottom: 1px solid $line;
+  font-size: 0.875rem;
+  summary {
+    color: $prune;
+    font-weight: 600;
+  }
+  &__body {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+    gap: 0.5rem 1.5rem;
+    padding: 0.5rem 0;
+  }
+  fieldset {
+    display: flex;
+    flex-wrap: wrap;
+    grid-column: 1 / -1;
+    gap: 0.25rem 1.25rem;
+  }
+  legend {
+    margin: 0;
+    font-size: inherit;
+    font-weight: 600;
+  }
+  input {
+    accent-color: $prune;
+  }
+  &__range {
+    display: grid;
+  }
+}
+// Frise du livre : une barre par chapitre
+.book-strip {
+  padding: 0.5rem 1rem;
+  border-bottom: 1px solid $line;
+  font-size: 0.875rem;
+  &__head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.25rem 1rem;
+    min-height: 36px;
+  }
+  &__bookmark {
+    margin-left: auto;
+    input {
+      accent-color: $prune;
+    }
+  }
+  &__bars {
+    display: flex;
+    gap: 2px;
+    height: 51px;
+  }
+  &__bar {
+    @include focus-ring;
+    display: flex;
+    flex: 1;
+    align-items: flex-end;
+    min-width: 0;
+    padding: 0 0 5px;
+    border: 0;
+    background: none;
+    position: relative;
+    // Part du chapitre déjà explorée par le lecteur (book_strip_controller.js)
+    &::after {
+      content: "";
+      position: absolute;
+      right: 0;
+      bottom: 0;
+      left: 0;
+      height: 3px;
+      background: #A0562B;
+      opacity: var(--coverage, 0);
+    }
+    span {
+      width: 100%;
+      border-radius: 3px 3px 0 0;
+      background: $prune;
+      opacity: 0.5;
+    }
+    &.is-faded span {
+      opacity: 0.2;
+    }
+    &.is-chosen span {
+      background: #A0562B;
+      opacity: 1;
+    }
+    &:hover span {
+      opacity: 1;
+    }
+    &.is-preamble span {
+      background: repeating-linear-gradient(45deg, $muted 0 2px, transparent 2px 5px);
+    }
+  }
+  &__help {
+    margin: 0.25rem 0 0;
+    color: $muted;
+    font-size: 0.8125rem;
+  }
+}
+
+// Question proposée sur une fiche ou dans « Mon exploration » : ouvre le chat du livre
+.graph-question {
+  @include surface-card;
+  @include focus-ring;
+  display: block;
+  width: 100%;
+  margin-bottom: 0.4rem;
+  padding: 0.6rem 1rem;
+  color: $ink;
+  text-align: left;
+  text-decoration: none;
+  &:hover {
+    background: $sand;
+  }
+}

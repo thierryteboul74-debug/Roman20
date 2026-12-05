@@ -1,6 +1,6 @@
 require "test_helper"
 
-# Chat des lecteurs (/books/:id/chats) : la réponse passe par le même mécanisme que Sandpit
+# Chat des lecteurs (/books/:id/chats) : la réponse passe par Roman::Rag::Answerer
 # (recherche hybride, rerank, contexte RAG + graphe de connaissances), sans appel IA réel.
 class ChatResponseJobTest < ActiveSupport::TestCase
   setup do
@@ -44,6 +44,15 @@ class ChatResponseJobTest < ActiveSupport::TestCase
     assert Chunk.where(id: sources.where.not(chunk_id: nil).select(:chunk_id)).all? { |c| c.corpus_version_id == corpus.id },
            "seulement des passages du livre de la conversation"
     assert_equal "computed", AnswerRecordUse.find_by!(message_id: answer.id).kind
+  end
+
+  test "la question rejoint le journal d'exploration : « Mon exploration » et fiches du graphe" do
+    chat = new_chat
+    answer = ask(chat, "Qui est Passepartout ?")
+    event = ExplorationEvent.find_by!(chat: chat, kind: "question_asked")
+    assert_equal [answer.id, "Qui est Passepartout ?"], [event.message_id, event.payload["question"]]
+    passepartout = @book.active_graph_version.entities.find_by!(name: "Passepartout")
+    assert_includes event.payload["entity_ids"], passepartout.id
   end
 
   test "question de suivi : l'historique de la conversation est transmis, sans la réponse en cours" do

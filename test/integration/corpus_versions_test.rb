@@ -7,7 +7,7 @@ class CorpusVersionsTest < ActionDispatch::IntegrationTest
   include ActiveJob::TestHelper
 
   setup do
-    @user = User.create!(email: "import-#{SecureRandom.hex(3)}@example.com", password: "password123")
+    @user = User.create!(email: "import-#{SecureRandom.hex(3)}@example.com", password: "password123", admin: true)
     @book = roman_book!
     @user.books << @book
     sign_in @user
@@ -119,6 +119,7 @@ class CorpusVersionsTest < ActionDispatch::IntegrationTest
     end
     get book_corpus_version_path(@book, corpus, step: "graphe")
     assert_match "Phileas Fogg", response.body
+    assert_select "a[href=?]", book_graph_path(@book), text: /Explorer ce graphe/
     get pipeline_path
     assert_response :success
   end

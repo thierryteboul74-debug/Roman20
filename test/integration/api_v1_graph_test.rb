@@ -1,6 +1,6 @@
 require "test_helper"
 
-# API d'exploration progressive du graphe (page sandpit, utilisateurs connectés).
+# Données du graphe : API JSON lue par graph_controller.js, et fiche et frise de Roman::GraphExplorer.
 class Roman::ApiV1GraphTest < ActionDispatch::IntegrationTest
   include Devise::Test::IntegrationHelpers
 
@@ -8,7 +8,16 @@ class Roman::ApiV1GraphTest < ActionDispatch::IntegrationTest
     @book = roman_book!
     Roman::Pipeline.process!(book: @book, pdf_path: tiny_pdf_path)
     @graph = @book.active_graph_version
-    sign_in User.create!(email: "graphe-#{SecureRandom.hex(3)}@example.com", password: "password123")
+    @user = User.create!(email: "graphe-#{SecureRandom.hex(3)}@example.com", password: "password123", admin: true)
+    sign_in @user
+  end
+
+  def explorer(**params) = Roman::GraphExplorer.new(@graph, user: @user, params: params)
+
+  test "sans session : 401 en JSON, aucune redirection" do
+    sign_out @user
+    get "/api/v1/works/#{@book.id}/graph"
+    assert_response :unauthorized
   end
 
   test "vue initiale : filtre par type, nombre de nœuds et de liens limités" do
@@ -24,8 +33,7 @@ class Roman::ApiV1GraphTest < ActionDispatch::IntegrationTest
 
   test "voisinage d'une entité : détails, alias, chapitres, liens avec citations" do
     fogg = @graph.entities.find_by!(name: "Phileas Fogg")
-    get "/api/v1/works/#{@book.id}/graph/entities/#{fogg.id}", params: { limit: 2, types: "location" }
-    body = response.parsed_body
+    body = explorer(limit: 2, types: "location").entity(fogg.id).as_json
     assert_equal "Phileas Fogg", body["entity"]["name"]
     assert body["entity"]["aliases"].any?
     chapters = body["entity"]["chapters"]
@@ -38,8 +46,7 @@ class Roman::ApiV1GraphTest < ActionDispatch::IntegrationTest
   end
 
   test "frise du livre : une entrée par chapitre, dans l'ordre" do
-    get "/api/v1/works/#{@book.id}/graph/timeline"
-    chapters = response.parsed_body["chapters"]
+    chapters = explorer.timeline.as_json["chapters"]
     assert_equal @book.corpus_versions.sole.chapters.order(:position).pluck(:position), chapters.map { |c| c["position"] }
     assert chapters.any? { |c| c["entities"].positive? && c["relations"].positive? }
     assert_equal [false], chapters.map { |c| c["preamble"] }.uniq, "le mini-PDF n'a pas de préambule"

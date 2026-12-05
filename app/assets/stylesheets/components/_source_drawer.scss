@@ -1,0 +1,52 @@
+// Tiroir des sources, à droite de l'écran (app/views/shared/_source_drawer.html.erb)
+.source-drawer {
+  width: 100%;
+  max-width: 640px;
+  height: 100dvh;
+  max-height: none;
+  margin: 0 0 0 auto;
+  padding: 0;
+  border: 0;
+  border-left: 1px solid $line;
+  background: $surface;
+  color: $ink;
+  overflow-y: auto;
+  &::backdrop {
+    background: rgba($ink, 0.35);
+  }
+  &__panel {
+    min-height: 100%;
+    padding: 1.25rem 1.5rem 2rem;
+  }
+  &__close {
+    position: sticky;
+    top: 1.25rem;
+    float: right;
+    margin-left: 1rem;
+    background: $surface;
+  }
+}
+.source-title {
+  font-family: $headers-font;
+  font-size: 1.35rem;
+  font-weight: 700;
+}
+.source-text {
+  font-size: 1.0625rem;
+  line-height: 1.75;
+  white-space: pre-wrap;
+}
+
+// Citation qui prouve un fait du graphe (app/views/facts)
+.source-quote {
+  margin: 1rem 0;
+  padding: 0.5rem 1rem;
+  border-left: 3px solid $prune;
+  background: $sand;
+  font-size: 1rem;
+  footer {
+    margin-top: 0.25rem;
+    color: $muted;
+    font-size: 0.85rem;
+  }
+}

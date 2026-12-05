@@ -1,0 +1,29 @@
+<%# Un chapitre dépliable : résumé, puis épisodes. Variables : chapter, summary (ou nil), episodes %>
+<details class="chapter-item" id="<%= dom_id(chapter) %>">
+  <summary class="chapter-item__head">
+    <span class="chapter-item__title"><%= chapter_heading(chapter) %></span>
+    <% if summary %><span class="citation citation--C"><%= summary_label(summary) %></span><% end %>
+    <span class="chapter-item__count"><%= pluralize(episodes.size, "épisode") %></span>
+    <% if summary %>
+      <span class="chapter-item__excerpt"><%= truncate(summary.content, length: 180, separator: " ", omission: "…") %></span>
+    <% end %>
+  </summary>
+
+  <% if summary %>
+    <%= render "summaries/body", summary: summary %>
+  <% else %>
+    <p class="text-muted">Pas de résumé pour ce chapitre.</p>
+  <% end %>
+
+  <% if episodes.any? %>
+    <h2 class="chapter-item__subtitle">Épisodes</h2>
+    <% episodes.each do |episode| %>
+      <p class="chapter-episode">
+        <%= link_to_source summary_label(episode), book_summary_path(@book, episode),
+                           class: "citation citation--M", title: "Voir le détail de l'épisode" %>
+        <span class="text-muted"><%= passage_pages(episode.chunk) %></span>
+        <%= episode.content %>
+      </p>
+    <% end %>
+  <% end %>
+</details>

@@ -4,7 +4,7 @@ Ce guide installe sur votre machine l'application telle qu'elle est sur `master`
 (Heroku), avec les mêmes livres déjà traités :
 - le pipeline (import de PDF, découpage, embeddings, résumés, Knowledge Graph) ;
 - le chatbot RAG + GraphRAG ;
-- les pages `/pipeline` et `/sandpit`.
+- l'écran `/pipeline` et les pages de lecture d'un livre (graphe, chapitres et résumés), réservés aux administrateurs.
 
 **Durée :** 20 à 30 minutes. **Coût :** aucun appel IA payant n'est nécessaire. Les livres déjà traités
 sont importés depuis un fichier d'export, et non retraités.
@@ -168,10 +168,10 @@ Connectez-vous sur http://localhost:3000 avec `lucas@example.com` / `password123
 valent qu'en local : ils sont différents en production. Ouvrez ensuite :
 - la **Bibliothèque** ;
 - **/pipeline** : livres, état de chaque étape, import d'un PDF ;
-- **/sandpit** : chat, graphe avec carte d'exploration, frise des chapitres et résumés.
+- la page d'un livre déjà traité : « Discuter avec Roman 2.0 » (chat RAG + KG), et pour un administrateur
+  « Explorer le graphe » (avec la carte d'exploration) et « Chapitres et résumés ».
 
-L'interface Sandpit est déjà compilée dans `public/sandpit_assets/`. Node n'est utile que si vous
-modifiez `frontend/` : `cd frontend && npm install && npm run build`.
+Toute l'interface est en Rails (Hotwire, importmap) : Node n'est pas nécessaire.
 
 ---
 
