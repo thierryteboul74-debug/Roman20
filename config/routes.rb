@@ -55,6 +55,32 @@ Rails.application.routes.draw do
     # catalogue GET    /books/catalogue
     # analysis  GET    /books/:id/analysis
 
+    # Roman 2.0 : lecture du corpus (livres qui ont un graphe actif)
+    resources :chapters, only: [:index]  # synopsis, résumés des chapitres et de leurs épisodes
+    resources :passages, only: [:show]   # texte intégral d'un passage (tiroir des sources)
+    resources :summaries, only: [:show]  # résumé détaillé (tiroir des sources)
+    resources :facts, only: [:show]      # fait du graphe et ses citations (tiroir des sources)
+
+    # Roman 2.0 : graphe des personnages et des lieux (données JSON : api/v1/works/:id/graph)
+    resource :graph, only: [:show]
+    resource :exploration, only: [:show] # carte du lecteur (turbo-frame à côté du graphe)
+    resources :entities, only: [:show]   # fiche d'une entité (turbo-frame à côté du graphe)
+
+    # Roman 2.0 : chat RAG (réponses avec sources), séparé des conversations classiques (chats)
+    resources :rag_chats, only: [:index, :show, :create] do
+      member do
+        post :ask      # question de suivi dans la même conversation
+        get :pending   # attente de la réponse (turbo-frame rafraîchi)
+      end
+    end
+    resources :rag_answers, only: [] do # :id = message de l'assistant
+      member do
+        get :timeline    # chronologie [T] (tiroir des sources)
+        get :itinerary   # itinéraire [I] (tiroir des sources)
+        patch :feedback  # avis 👍 / 👎
+      end
+    end
+
     resources :chats, only: [:index, :show, :new, :create] do
       # index   GET  /books/:book_id/chats
       # show    GET  /books/:book_id/chats/:id
@@ -76,33 +102,14 @@ Rails.application.routes.draw do
     # create POST /chats/:chat_id/artefacts
   end
 
-  # Roman 2.0 : page SANDPIT provisoire
-  # Banc de test RAG + GraphRAG
-  get "sandpit", to: "sandpit#show"
-
-  # Roman 2.0 : tableau de bord du pipeline
-  # Livres de l'utilisateur et état de leur traitement
+  # Roman 2.0 : tableau de bord du pipeline (livres de l'utilisateur et état de leur traitement)
   get "pipeline", to: "pipelines#index"
-
+  # Roman 2.0 : données JSON de la page du graphe (utilisateurs connectés)
   namespace :api, defaults: { format: :json } do
     namespace :v1 do
-      resources :works, only: [:index, :show] do
-        member do
-          get :suggestions
-          get :chapters
-          get "chunks/:chunk_id", action: :chunk, as: :chunk
-          post :ask
-          get "answers/:message_id", action: :answer, as: :answer
-          post :feedback
-        end
-
-        # Carte du lecteur (GET) et lot de gestes (POST)
-        resource :exploration, only: %i[show create]
-
-        resource :graph, only: :show do
-          get :timeline
-          get "entities/:id", action: :entity, as: :entity
-        end
+      resources :works, only: [] do
+        resource :graph, only: [:show]         # entités et liens à dessiner
+        resource :exploration, only: [:create] # lot de gestes du lecteur
       end
     end
   end

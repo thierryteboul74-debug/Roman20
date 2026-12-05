@@ -1,0 +1,78 @@
+// Chapitres et résumés d'un livre (app/views/chapters, app/views/summaries/_body)
+.chapter-list {
+  display: grid;
+  gap: 0.75rem;
+}
+.chapter-item {
+  @include surface-card;
+  padding: 1rem 1.25rem;
+  &__head {
+    cursor: pointer;
+    border-radius: 8px;
+    @include focus-ring;
+  }
+  &__title {
+    margin-right: 0.35rem;
+    font-family: $headers-font;
+    font-size: 1.15rem;
+    font-weight: 700;
+  }
+  &__count {
+    margin-left: 0.35rem;
+    color: $muted;
+    font-size: 0.875rem;
+  }
+  &__excerpt {
+    display: block;
+    margin-top: 0.25rem;
+    color: $muted;
+    font-size: 0.875rem;
+  }
+  // Déplié : le résumé complet remplace l'extrait
+  &[open] &__excerpt {
+    display: none;
+  }
+  &__subtitle {
+    margin: 1.25rem 0 0.5rem;
+    font-family: $headers-font;
+    font-size: 1.05rem;
+    font-weight: 700;
+  }
+}
+.chapter-episode {
+  margin: 0;
+  padding: 0.6rem 0;
+  border-top: 1px dashed $line;
+  font-size: 0.9375rem;
+}
+.summary-body {
+  margin-top: 0.75rem;
+  line-height: 1.65;
+  &__fact,
+  &__list {
+    margin-bottom: 0.5rem;
+    font-size: 0.9375rem;
+  }
+}
+// Libellé de source : <span class="citation citation--C">C12</span>
+.citation {
+  display: inline-block;
+  padding: 0 0.4rem;
+  border: 1px solid currentColor;
+  border-radius: 6px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-decoration: none;
+  @include focus-ring;
+  &--R { color: #6B3A5E; } // synopsis
+  &--C { color: #4D7744; } // chapitre
+  &--M { color: #7A6A1F; } // épisode
+  &--S { color: #2F5D8A; } // passage
+  &--F { color: #A0562B; } // fait du graphe
+  &--T { color: #B0462D; } // chronologie
+  &--I { color: #8A3B58; } // itinéraire
+  &--missing { color: $muted; opacity: 0.6; } // source non transmise au modèle
+}
+a.citation:hover {
+  background: $sand;
+}

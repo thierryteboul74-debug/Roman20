@@ -1,0 +1,29 @@
+<%# Conversation du chat RAG, échange le plus récent en premier : GET /books/:book_id/rag_chats/:id %>
+<% content_for :title, @chat.title %>
+<% pending = @chat.pending_question %>
+<% failed = @chat.failed_question %>
+<div class="page page--narrow">
+  <%= link_to book_rag_chats_path(@book), class: "back-link" do %>
+    <i class="fa-solid fa-arrow-left"></i> Nouvelle question sur « <%= @book.title %> »
+  <% end %>
+
+  <% if failed %><div class="message message--error rag-failed" role="alert"><%= failed["message"] %></div><% end %>
+  <%= render "rag_chats/form", url: ask_book_rag_chat_path(@book, @chat), busy: pending.present?, failed: failed,
+                               placeholder: "Poursuivre cette conversation…" %>
+  <p class="rag-hint">Une question de suivi tient compte des échanges ci-dessous : sa réponse est toujours recalculée. <%= ai_budget_text %>.</p>
+
+  <div class="rag-turns">
+    <% if pending %>
+      <article class="rag-turn">
+        <h2 class="rag-turn__question"><%= pending["question"] %></h2>
+        <%# Contrôleur frame-refresh : recharge la page quand la réponse est prête %>
+        <%= turbo_frame_tag "rag_pending", data: { controller: "frame-refresh", frame_refresh_interval_value: 2000,
+                                                   frame_refresh_url_value: pending_book_rag_chat_path(@book, @chat) } do %>
+          <%= render "rag_chats/waiting" %>
+        <% end %>
+      </article>
+    <% end %>
+    <%= render partial: "rag_chats/turn", collection: @turns, locals: { book: @book } %>
+  </div>
+</div>
+<%= render "shared/source_drawer" %>

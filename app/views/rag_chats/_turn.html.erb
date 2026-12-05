@@ -1,0 +1,20 @@
+<%# Un échange : question, réponse avec citations, avis, sources. Variables : turn (RagTurn), book %>
+<article class="rag-turn" id="<%= dom_id(turn.answer) %>">
+  <h2 class="rag-turn__question"><%= turn.question.content %></h2>
+  <% if turn.use&.reused? %>
+    <span class="chip" title="<%= reused_answer_title(turn.use) %>">Réponse conservée</span>
+  <% end %>
+  <div class="rag-turn__answer"><%= rag_answer_html(book, turn) %></div>
+
+  <% if turn.use %>
+    <div class="rag-turn__actions">
+      <%= render "rag_answers/feedback", book: book, use: turn.use %>
+      <% if turn.graph_focus[:entity_ids].any? %>
+        <%= link_to "Voir dans le graphe", book_graph_path(book, answer: turn.answer), class: "btn btn-link btn-sm" %>
+      <% end %>
+      <%= button_to "Régénérer", book_rag_chats_path(book), params: { question: turn.question.content, fresh: "1" },
+                    class: "btn btn-link btn-sm", title: "Nouveau calcul (payant) dans une nouvelle conversation" %>
+    </div>
+    <%= render "rag_chats/context", turn: turn, book: book %>
+  <% end %>
+</article>

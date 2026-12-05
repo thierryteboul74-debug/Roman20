@@ -1,0 +1,26 @@
+<%# Chapitres et résumés d'un livre : GET /books/:book_id/chapters %>
+<% content_for :title, "#{@book.title} : chapitres et résumés" %>
+<div class="page">
+  <%= link_to book_path(@book), class: "back-link" do %>
+    <i class="fa-solid fa-arrow-left"></i> <%= @book.title %>
+  <% end %>
+  <h1 class="page-title">Chapitres et résumés</h1>
+
+  <div class="chapter-list">
+    <% if @synopsis %>
+      <details class="chapter-item">
+        <summary class="chapter-item__head">
+          <span class="chapter-item__title">Synopsis du roman</span>
+          <span class="citation citation--R">R</span>
+        </summary>
+        <%= render "summaries/body", summary: @synopsis %>
+      </details>
+    <% end %>
+
+    <% @chapters.each do |chapter| %>
+      <%= render "chapters/chapter", chapter: chapter, summary: @summaries[chapter.id],
+                                     episodes: @episodes.fetch(chapter.id, []) %>
+    <% end %>
+  </div>
+</div>
+<%= render "shared/source_drawer" %>

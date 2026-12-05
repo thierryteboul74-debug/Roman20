@@ -1,0 +1,39 @@
+<%# Contenu d'un résumé : texte, puis repères structurés (lieux, déplacements, événements…). Variable : summary %>
+<%# L'itinéraire généré du synopsis n'est pas affiché : jugé peu fiable (voir CorpusSummary#context_text) %>
+<% data = summary.structured || {} %>
+<div class="summary-body">
+  <p><%= summary.content %></p>
+
+  <% { "Lieux" => [data["places_in_order"], " → "], "Déplacements" => [data["transports"], " ; "],
+       "Repères de temps" => [data["time_markers"], " ; "] }.each do |label, (items, separator)| %>
+    <% if items.present? %>
+      <p class="summary-body__fact"><strong><%= label %> :</strong> <%= items.join(separator) %></p>
+    <% end %>
+  <% end %>
+
+  <% if data["events"].present? %>
+    <ol class="summary-body__list">
+      <% data["events"].each do |event| %>
+        <li>
+          <%= event["description"] %>
+          <% details = [event["place"], event["transport"]].compact_blank %>
+          <% if details.any? %><span class="text-muted">(<%= details.join(", ") %>)</span><% end %>
+        </li>
+      <% end %>
+    </ol>
+  <% end %>
+
+  <%# Synopsis : personnages détaillés (les autres résumés n'ont qu'une liste de noms) %>
+  <% characters = Array(data["characters"]).grep(Hash) %>
+  <% if characters.any? %>
+    <ul class="summary-body__list">
+      <% characters.each do |character| %>
+        <li><strong><%= character["name"] %></strong> : <%= [character["role"], character["evolution"]].compact_blank.join(" — ") %></li>
+      <% end %>
+    </ul>
+  <% end %>
+
+  <% if data["themes"].present? %>
+    <p class="summary-body__fact"><strong>Thèmes :</strong> <%= data["themes"].join(" ; ") %></p>
+  <% end %>
+</div>

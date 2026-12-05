@@ -1,0 +1,8 @@
+<%# Réponse du turbo-frame d'attente. data-progress-finished : signal lu par frame_refresh_controller.js %>
+<%= turbo_frame_tag "rag_pending" do %>
+  <% if chat.pending_question %>
+    <%= render "rag_chats/waiting" %>
+  <% else %>
+    <span data-progress-finished>Réponse prête…</span>
+  <% end %>
+<% end %>

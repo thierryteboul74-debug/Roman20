@@ -1,0 +1,26 @@
+<%# Frise du livre : une barre par chapitre, hauteur = entités mentionnées. Choix des chapitres : book_strip_controller.js %>
+<% most = [chapters.pluck(:entities).max.to_i, 1].max %>
+<div class="book-strip">
+  <div class="book-strip__head">
+    <strong data-book-strip-target="label" aria-live="polite">Tout le livre</strong>
+    <%= link_to_source "Lire le résumé", "#", hidden: true, "data-book-strip-target": "summary" %>
+    <button type="button" class="btn btn-link btn-sm" hidden data-book-strip-target="clear" data-action="book-strip#clear">Tout le livre</button>
+    <label class="book-strip__bookmark" title="Ne montrer que ce que vous avez déjà lu">
+      <input type="checkbox" data-book-strip-target="bookmark" data-action="book-strip#toggleBookmark"> Marque-page
+    </label>
+  </div>
+  <div class="book-strip__bars">
+    <% chapters.each do |chapter| %>
+      <% title = chapter[:preamble] ? chapter[:title] : "Chapitre #{chapter[:title].delete_prefix('Chapitre ')}" %>
+      <button type="button" class="<%= class_names("book-strip__bar", "is-preamble": chapter[:preamble]) %>"
+              aria-pressed="false" aria-label="<%= title %>"
+              title="<%= title %> : <%= pluralize(chapter[:entities], "entité") %>, <%= pluralize(chapter[:relations], "relation") %>"
+              data-book-strip-target="bar" data-action="book-strip#pick" data-position="<%= chapter[:position] %>"
+              data-title="<%= title %>" data-preamble="<%= chapter[:preamble] %>"
+              <% if (id = summary_ids[chapter[:position]]) %>data-summary-url="<%= book_summary_path(book, id) %>"<% end %>>
+        <span style="height: <%= 10 + (34 * chapter[:entities] / most) %>px"></span>
+      </button>
+    <% end %>
+  </div>
+  <p class="book-strip__help" data-book-strip-target="help"></p>
+</div>

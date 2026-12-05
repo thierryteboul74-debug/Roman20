@@ -1,4 +1,6 @@
 class Chat < ApplicationRecord
+  include RagConversation
+
   DEFAULT_TITLE = "Une page blanche…".freeze
 
   # Les thèmes proposés pour guider l'utilisateur.
@@ -16,7 +18,8 @@ class Chat < ApplicationRecord
                        focus: "des scénarios « et si… ? » qui changent un élément de l'histoire" }
   }.freeze
 
-  MODES = %w[discussion alternative].freeze
+  # rag : chat Roman 2.0 avec sources (RagChatsController), séparé des conversations classiques
+  MODES = %w[discussion alternative rag].freeze
 
   # Les types d'altération de la catégorie « Et si… ».
   # rules : les consignes données à l'IA pour ce type ; example : un exemple de point de départ.

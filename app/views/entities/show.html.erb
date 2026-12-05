@@ -1,0 +1,74 @@
+<%# Fiche d'une entité : dans le turbo-frame à côté du graphe, ou en page entière si on ouvre le lien directement %>
+<% scope = @details[:scope] %>
+<% best = @details[:edges].first %>
+<% partner = best && @names[best[:source] == @entity[:id] ? best[:target] : best[:source]] %>
+<div class="page page--narrow">
+  <%= link_to "← Graphe", book_graph_path(@book), class: "back-link" %>
+  <%= turbo_frame_tag "entity_sheet" do %>
+    <article class="entity-sheet" data-graph-target="entity" data-entity-id="<%= @entity[:id] %>"
+             data-neighbours="<%= entity_neighbours(@details).to_json %>">
+      <header class="entity-sheet__head">
+        <div>
+          <h2 class="source-title"><i class="entity-dot entity-dot--<%= @entity[:type] %>"></i> <%= @entity[:name] %></h2>
+          <p class="text-muted">
+            <%= GraphsHelper::ENTITY_TYPES[@entity[:type]] %> · <%= pluralize(@entity[:mentions], "mention") %> ·
+            <%= pluralize(@entity[:degree], "relation") %><%= " dans les chapitres choisis" if scope %>
+          </p>
+        </div>
+        <button type="button" class="btn-close" aria-label="Fermer la fiche" data-action="graph#close"></button>
+      </header>
+      <div class="entity-sheet__actions">
+        <button type="button" class="btn btn-primary btn-sm" data-action="graph#expand">Développer</button>
+        <button type="button" class="btn btn-outline-primary btn-sm" data-action="graph#hide">Masquer</button>
+      </div>
+
+      <% if @entity[:description].present? %><p><%= @entity[:description] %></p><% end %>
+      <% aliases = @entity[:aliases].pluck(:alias) - [@entity[:name]] %>
+      <% if aliases.any? %><p><strong>Aussi appelé :</strong> <%= aliases.join(", ") %></p><% end %>
+
+      <% if (presence = entity_presence(@entity[:chapters])) %>
+        <% most = @entity[:chapters].pluck(:mentions).max %>
+        <h3>Présence au fil du roman</h3>
+        <%# Raccourci à la souris ; la frise du livre permet le même choix au clavier %>
+        <div class="presence" aria-hidden="true">
+          <% @entity[:chapters].reject { |chapter| chapter[:preamble] }.each do |chapter| %>
+            <span class="<%= "is-chosen" if scope && chapter[:position].between?(scope[:from], scope[:to]) %>"
+                  data-action="click->book-strip#pick" data-position="<%= chapter[:position] %>"
+                  title="Chapitre <%= chapter[:title] %> : <%= pluralize(chapter[:mentions], "mention") %>"
+                  style="height: <%= chapter[:mentions].zero? ? 2 : 4 + (26 * chapter[:mentions] / most) %>px"></span>
+          <% end %>
+        </div>
+        <p class="text-muted"><%= presence %></p>
+      <% end %>
+
+      <% if @details[:edges].any? %>
+        <h3>Meilleurs liens</h3>
+        <ul class="entity-sheet__links">
+          <% @details[:edges].each do |edge| %>
+            <li>
+              <%= @names[edge[:source]] || @entity[:name] %> — <strong><%= edge[:label] %></strong> → <%= @names[edge[:target]] || @entity[:name] %>
+              <% if (quote = edge[:quotes].first) %>
+                <%= link_to_source "« #{quote[:text].squish.truncate(110, separator: ' ', omission: '…')} »",
+                                   book_passage_path(@book, quote[:chunk_id], evidence: quote[:evidence_id]),
+                                   "data-action": "exploration#quote", "data-relation-id": edge[:id],
+                                   "data-chunk-id": quote[:chunk_id] %>
+              <% end %>
+            </li>
+          <% end %>
+        </ul>
+      <% end %>
+
+      <h3>Interroger le livre</h3>
+      <%# Questions déjà résolues d'abord : leur réponse est conservée, donc gratuite %>
+      <% resolved = @details[:questions].pluck(:question) %>
+      <% @details[:questions].each do |question| %>
+        <%= render "explorations/question", book: @book, question: question[:question],
+                   chat_id: (question[:chat_id] if question[:chat_id].in?(@rag_chat_ids)) %>
+      <% end %>
+      <% (entity_questions(@entity, partner) - resolved).each do |question| %>
+        <%= button_to question, book_rag_chats_path(@book), params: { question: question },
+                      class: "rag-examples__question", form: { data: { turbo_frame: "_top" } } %>
+      <% end %>
+    </article>
+  <% end %>
+</div>
