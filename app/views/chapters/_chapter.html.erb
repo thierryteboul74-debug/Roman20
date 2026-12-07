@@ -1,9 +1,13 @@
-<%# Un chapitre dépliable : résumé, puis épisodes. Variables : chapter, summary (ou nil), episodes %>
-<details class="chapter-item" id="<%= dom_id(chapter) %>">
+<%# Un chapitre ou une partie dépliable : résumé, puis épisodes. Variables : chapter, summary (ou nil), episodes %>
+<details class="<%= class_names("chapter-item", "is-part": chapter.part?, "is-child": chapter.parent_id.present?) %>" id="<%= dom_id(chapter) %>">
   <summary class="chapter-item__head">
     <span class="chapter-item__title"><%= chapter_heading(chapter) %></span>
     <% if summary %><span class="citation citation--C"><%= summary_label(summary) %></span><% end %>
-    <span class="chapter-item__count"><%= pluralize(episodes.size, "épisode") %></span>
+    <% if chapter.part? %>
+      <span class="chapter-item__count"><%= pluralize(chapter.children.size, "chapitre") %> · synthèse de partie</span>
+    <% else %>
+      <span class="chapter-item__count"><%= pluralize(episodes.size, "épisode") %></span>
+    <% end %>
     <% if summary %>
       <span class="chapter-item__excerpt"><%= truncate(summary.content, length: 180, separator: " ", omission: "…") %></span>
     <% end %>
@@ -12,7 +16,7 @@
   <% if summary %>
     <%= render "summaries/body", summary: summary %>
   <% else %>
-    <p class="text-muted">Pas de résumé pour ce chapitre.</p>
+    <p class="text-muted">Pas de résumé pour <%= chapter.part? ? "cette partie" : "ce chapitre" %>.</p>
   <% end %>
 
   <% if episodes.any? %>

@@ -1,0 +1,59 @@
+<%# Compagnon de lecture : avatar qui accompagne le lecteur sur tous les écrans, « au-dessus » des pages.
+    Rendu une seule fois par le layout et conservé d'une page à l'autre (data-turbo-permanent).
+    Sa place suit l'activité (companion_controller.js) :
+      - Chat : à côté de la dernière réponse (marge gauche ; sur petit écran, devant le nom de qui répond) ;
+      - ailleurs : en haut à droite (en bas à droite sur téléphone), toujours visible quel que soit le défilement.
+    États (components/_companion.scss) : neutral, thinking (une réponse se prépare), confused (pas d'éléments
+    dans le texte), joy (clic dans le graphe), surprise (une suite What If arrive), sleepy (longue inactivité).
+    Décoratif : ce qu'il exprime est déjà dit en toutes lettres à l'écran. %>
+<div id="companion" class="companion" data-turbo-permanent data-controller="companion"
+     data-companion-no-answer-value="<%= Roman::Rag::Answerer::NO_ANSWER %>" aria-hidden="true">
+  <svg class="companion__svg" data-companion-target="svg" data-state="neutral" viewBox="0 -42 190 220"
+       xmlns="http://www.w3.org/2000/svg" focusable="false">
+    <defs>
+      <filter id="avatar-blur-outer" x="-80%" y="-80%" width="260%" height="260%"><feGaussianBlur stdDeviation="9"/></filter>
+      <filter id="avatar-blur-core" x="-100%" y="-100%" width="300%" height="300%"><feGaussianBlur stdDeviation="3"/></filter>
+      <linearGradient id="avatar-grad-neutral" x1="0%" y1="0%" x2="100%" y2="90%">
+        <stop offset="0%" stop-color="#8C5A70"/><stop offset="100%" stop-color="#4C2535"/>
+      </linearGradient>
+      <linearGradient id="avatar-grad-thinking" x1="0%" y1="0%" x2="100%" y2="0%">
+        <stop offset="0%" stop-color="#4C2535"/><stop offset="50%" stop-color="#A86F86"/><stop offset="100%" stop-color="#4C2535"/>
+      </linearGradient>
+      <%# Joie : prune vers le cuivre de l'Explorer %>
+      <linearGradient id="avatar-grad-joy" x1="0%" y1="0%" x2="100%" y2="100%">
+        <stop offset="0%" stop-color="#4C2535"/><stop offset="55%" stop-color="#8C4A5E"/><stop offset="100%" stop-color="#A0562B"/>
+      </linearGradient>
+      <radialGradient id="avatar-glow" cx="50%" cy="50%" r="50%">
+        <stop offset="0%" stop-color="#F3DDBF" stop-opacity="0.9"/><stop offset="100%" stop-color="#F3E6D2" stop-opacity="0"/>
+      </radialGradient>
+      <radialGradient id="avatar-glow-warm" cx="50%" cy="50%" r="50%">
+        <stop offset="0%" stop-color="#E9B98E" stop-opacity="0.85"/><stop offset="100%" stop-color="#F3DDBF" stop-opacity="0"/>
+      </radialGradient>
+      <radialGradient id="avatar-neural-outer" cx="50%" cy="50%" r="50%">
+        <stop offset="0%" stop-color="#A86F86" stop-opacity="0.85"/><stop offset="60%" stop-color="#4C2535" stop-opacity="0.3"/>
+        <stop offset="100%" stop-color="#4C2535" stop-opacity="0"/>
+      </radialGradient>
+      <radialGradient id="avatar-neural-core" cx="50%" cy="50%" r="50%">
+        <stop offset="0%" stop-color="#FFFBF5" stop-opacity="1"/><stop offset="60%" stop-color="#F3DDBF" stop-opacity="0.9"/>
+        <stop offset="100%" stop-color="#F3DDBF" stop-opacity="0"/>
+      </radialGradient>
+    </defs>
+
+    <ellipse class="companion__glow" cx="95" cy="83" rx="88" ry="70" fill="url(#avatar-glow)"/>
+    <%# Halo de réflexion : seulement pendant qu'une réponse se prépare %>
+    <g class="companion__halo">
+      <ellipse class="companion__halo-outer" cx="95" cy="-14" rx="42" ry="23" fill="url(#avatar-neural-outer)" filter="url(#avatar-blur-outer)"/>
+      <ellipse class="companion__halo-core" cx="95" cy="-14" rx="18" ry="10.5" fill="url(#avatar-neural-core)" filter="url(#avatar-blur-core)"/>
+    </g>
+    <g class="companion__head">
+      <rect class="companion__shell" x="28" y="30" width="134" height="106" rx="44" ry="44"/>
+      <g class="companion__eyes">
+        <rect class="companion__eye companion__eye--left" x="69" y="63" width="16" height="34" rx="8"/>
+        <rect class="companion__eye companion__eye--right" x="105" y="63" width="16" height="34" rx="8"/>
+        <%# Yeux rieurs : seulement dans la joie %>
+        <path class="companion__arc" d="M 67 84 Q 77 66 87 84"/>
+        <path class="companion__arc" d="M 103 84 Q 113 66 123 84"/>
+      </g>
+    </g>
+  </svg>
+</div>

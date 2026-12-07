@@ -1,6 +1,10 @@
 class ChatsController < ApplicationController
   before_action :set_book, only: [:index, :new, :create]
-  before_action :set_chat, only: [:show, :destroy, :theme, :toggle_suggestions]
+  before_action :set_chat, only: [:theme, :toggle_suggestions, :persona, :spoiler_guard]
+  # Conversation supprimée entre-temps (autre onglet, page restaurée par « Retour ») : pas de page d'erreur
+  before_action :find_chat_or_recover, only: [:show, :destroy]
+  # Les pages du chat font partie de l'univers du livre (navigation : livre actif)
+  before_action -> { enter_universe(@book) }, only: [:index, :new]
 
   # GET /books/:book_id/chats : deux onglets, conversations classiques ou histoires alternatives (?mode=alternative)
   def index
@@ -12,6 +16,7 @@ class ChatsController < ApplicationController
 
   def show
     @book = @chat.book
+    enter_universe(@book)
     @messages = @chat.messages.order(:created_at)
     # ?question=… : question proposée depuis le graphe, pré-remplie ; c'est le lecteur qui décide de l'envoyer
     @message = Message.new(content: params[:question].to_s.strip.first(500).presence)
@@ -19,6 +24,10 @@ class ChatsController < ApplicationController
     # Colonne de gauche : les conversations du même livre et du même type (avec au moins un message)
     @sidebar_chats = current_user.chats.where(book: @book, mode: @chat.mode)
                                  .where.associated(:messages).distinct.order(updated_at: :desc)
+    # Chat de l'Explorer (turbo-frame « explorer_chat ») : la conversation en version compacte, à côté de la carte
+    return unless turbo_frame_request_id == "explorer_chat" && !@chat.alternative?
+
+    render partial: "chats/panel", locals: { book: @book, chat: @chat, messages: @messages }
   end
 
   # GET /books/:book_id/chats/new : choisir le type d'histoire alternative (« Et si… »)
@@ -34,7 +43,7 @@ class ChatsController < ApplicationController
     mode = params[:mode] == "alternative" ? "alternative" : "discussion"
     alteration_type = mode == "alternative" ? params[:alteration_type] : nil
 
-    if mode == "alternative" && !Chat::ALTERATION_TYPES.key?(alteration_type)
+    if mode == "alternative" && !Chat::OFFERED_ALTERATION_TYPES.key?(alteration_type)
       return redirect_to new_book_chat_path(@book), alert: "Choisis ce que tu veux imaginer."
     end
 
@@ -85,6 +94,25 @@ class ChatsController < ApplicationController
     ]
   end
 
+  # PATCH /chats/:id/persona : qui répond dans cette conversation (kind : narrator, author, character + entity_id).
+  # Effet immédiat sur la prochaine réponse ; les réponses déjà données gardent leur étiquette.
+  def persona
+    graph = @chat.book.active_graph_version
+    entity = graph&.entities&.find_by(id: params[:entity_id]) if params[:kind] == "character"
+    value = Roman::Rag::Perspective.setup_value(params[:kind].to_s, entity)
+    return head :unprocessable_entity if @chat.alternative? || value.nil?
+
+    @chat.update!(setup: @chat.setup.merge("persona" => value))
+    render_perspective
+  end
+
+  # PATCH /chats/:id/spoiler_guard : active (enabled=1) ou désactive l'anti-spoiler de cette conversation.
+  # Sans marque-page, l'activation passe par le choix du chapitre (BookmarksController).
+  def spoiler_guard
+    @chat.update!(setup: @chat.setup.merge("spoiler_guard" => params[:enabled] == "1"))
+    render_perspective
+  end
+
   # DELETE /chats/:id
   # - une autre conversation que celle ouverte : on reste sur la page, la ligne disparaît (Turbo Stream) ;
   # - la conversation ouverte (current_chat_id) : on passe à la plus récente qui reste, sinon à la liste.
@@ -108,12 +136,46 @@ class ChatsController < ApplicationController
 
   private
 
+  def render_perspective
+    respond_to do |format|
+      format.turbo_stream { render turbo_stream: turbo_stream.replace("chat_perspective", partial: "chats/perspective", locals: { chat: @chat }) }
+      format.html { redirect_to book_chat_path(@chat.book, @chat), status: :see_other }
+    end
+  end
+
   def set_book
     @book = Book.find(params[:book_id])
   end
 
   def set_chat
     @chat = current_user.chats.find(params[:id])
+  end
+
+  # show : vers la dernière conversation du livre (ou la liste), avec un message.
+  # destroy : déjà supprimée = résultat atteint ; la ligne disparaît (ou on quitte la conversation ouverte).
+  def find_chat_or_recover
+    @chat = current_user.chats.find_by(id: params[:id])
+    return if @chat
+
+    gone = "Cette conversation a été supprimée."
+    if action_name == "destroy" && params[:current_chat_id].to_i != params[:id].to_i
+      respond_to do |format|
+        format.turbo_stream { render turbo_stream: turbo_stream.remove("item_chat_#{params[:id].to_i}") }
+        format.html { redirect_back fallback_location: books_path, notice: gone, status: :see_other }
+      end
+    else
+      redirect_to recovery_path, notice: gone, status: :see_other
+    end
+  end
+
+  # Après une conversation introuvable : la plus récente du même livre, sinon l'univers du livre
+  def recovery_path
+    book = Book.visible_to(current_user).find_by(id: params[:book_id]) ||
+           current_user.chats.find_by(id: params[:current_chat_id])&.book
+    return books_path unless book
+
+    latest = current_user.chats.discussions.where(book: book).where.associated(:messages).order(updated_at: :desc).first
+    latest ? book_chat_path(book, latest) : universe_book_path(book)
   end
 
   def suggest_for_theme

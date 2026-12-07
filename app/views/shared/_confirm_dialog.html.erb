@@ -1,0 +1,12 @@
+<%# Fenêtre de confirmation de l'application (remplace window.confirm) : app/javascript/confirm_dialog.js.
+    Données facultatives du formulaire : confirm-detail (précision), confirm-button (libellé), confirm-tone (danger). %>
+<dialog id="confirm_dialog" class="confirm-dialog" aria-labelledby="confirm_dialog_title" data-turbo-permanent>
+  <form method="dialog" class="confirm-dialog__body">
+    <p id="confirm_dialog_title" class="confirm-dialog__title"></p>
+    <p class="confirm-dialog__detail" hidden></p>
+    <div class="confirm-dialog__actions">
+      <button value="cancel" class="btn btn-outline-secondary confirm-dialog__cancel" autofocus>Annuler</button>
+      <button value="confirm" class="btn btn-primary confirm-dialog__confirm">Confirmer</button>
+    </div>
+  </form>
+</dialog>

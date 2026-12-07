@@ -1,5 +1,3 @@
-require Rails.root.join("lib/roman_pipeline/document_pipeline").to_s
-
 # Étape 1 du pipeline : PDF -> version de corpus (texte nettoyé, chapitres, chunks macro/méso/micro).
 # Réutilise À L'IDENTIQUE le pipeline d'ingestion du laboratoire (lib/roman_pipeline).
 # Idempotent : si ce PDF (même SHA-256) a déjà une version non échouée pour ce livre, elle est réutilisée.
@@ -52,11 +50,20 @@ module Roman
       private
 
       def create_chapters(corpus, sections)
-        sections.each_with_index.filter_map do |section, position|
+        created = {}
+        sections.each_with_index.filter_map do |section, index|
           next if section[:canonical_end_char] <= section[:canonical_start_char]
 
-          corpus.chapters.create!(position: position, title: section[:title].to_s.truncate(250),
-                                  start_char: section[:canonical_start_char], end_char: section[:canonical_end_char])
+          parent = section[:parent_index] ? created[section[:parent_index]] : nil
+          chapter = corpus.chapters.create!(
+            position: created.size,
+            title: section[:title].to_s.truncate(250),
+            kind: (section[:kind] || :chapter).to_s,
+            parent: parent,
+            start_char: section[:canonical_start_char],
+            end_char: section[:canonical_end_char]
+          )
+          created[index] = chapter
         end
       end
 
@@ -65,10 +72,12 @@ module Roman
         ids = {}
         %w[macro meso micro].each do |level|
           chunks.select { |c| c[:level] == level }.sort_by { |c| c[:char_start] }.each_with_index do |c, position|
+            chapter = chapters.find { |ch| ch.leaf? && c[:char_start] >= ch.start_char && c[:char_start] < ch.end_char } ||
+                      chapters.find { |ch| c[:char_start] >= ch.start_char && c[:char_start] < ch.end_char }
             record = Chunk.create!(
               corpus_version: corpus, level: level, position: position, content: c[:text],
               parent_id: c[:parent_id] && ids.fetch(c[:parent_id]),
-              chapter: chapters.find { |ch| c[:char_start] >= ch.start_char && c[:char_start] < ch.end_char },
+              chapter: chapter,
               start_char: c[:char_start], end_char: c[:char_end], token_count: c[:token_count],
               page_start: c[:start_page], page_end: c[:end_page]
             )

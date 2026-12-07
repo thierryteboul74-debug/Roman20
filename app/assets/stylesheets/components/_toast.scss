@@ -1,0 +1,70 @@
+// Message discret en bas de l'écran (ex. « Ajouté à ta bibliothèque — Annuler »).
+// HTML : app/views/shared/_toast.html.erb ; disparition : toast_controller.js
+.toast-region {
+  position: fixed;
+  bottom: 1.5rem;
+  left: var(--sidebar-width, 240px); // largeur de la colonne de navigation
+  right: 0;
+  z-index: 3100;
+  display: flex;
+  justify-content: center;
+  padding: 0 1rem;
+  pointer-events: none;
+  @include on-mobile {
+    left: 0;
+    bottom: 1rem;
+  }
+}
+.toast-message {
+  display: inline-flex;
+  align-items: center;
+  gap: 1rem;
+  max-width: 36rem;
+  padding: 0.7rem 0.75rem 0.7rem 1.15rem;
+  border-radius: 12px;
+  background: $prune-dark;
+  color: $cream;
+  font-size: 0.925rem;
+  pointer-events: auto;
+  animation: toast-in 0.2s ease-out;
+  &.is-leaving {
+    opacity: 0;
+    transform: translateY(6px);
+    transition: opacity 0.2s, transform 0.2s;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+  &__form { margin: 0; }
+  &__undo {
+    padding: 0.2rem 0.4rem;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    color: $peach;
+    font-weight: 700;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    cursor: pointer;
+    &:hover { color: white; }
+    &:focus-visible { outline: 2px solid $peach; outline-offset: 2px; }
+  }
+  &__close {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    border: 0;
+    border-radius: 50%;
+    background: transparent;
+    color: rgba($cream, 0.75);
+    cursor: pointer;
+    &:hover { background: rgba(white, 0.1); color: white; }
+    &:focus-visible { outline: 2px solid $peach; outline-offset: 1px; }
+  }
+}
+@keyframes toast-in {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: none; }
+}

@@ -1,7 +1,7 @@
 <% genres = book.genres.map(&:name).join(", ") %>
 <% meta = ["#{book.author.first_name} #{book.author.last_name}", genres.presence].compact.join(" · ") %>
 
-<%= link_to book_path(book),
+<%= link_to universe_book_path(book),
       class: "bookshelf__item",
       data: {
         bookshelf_target: "item",

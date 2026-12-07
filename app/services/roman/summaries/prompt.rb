@@ -33,6 +33,17 @@ module Roman
         N'utilise que les résumés fournis : n'ajoute aucune connaissance extérieure.
       TEXT
 
+      PART_SYSTEM = <<~TEXT.freeze
+        À partir des résumés de TOUS les chapitres d'une partie d'un roman, dans l'ordre, rédige un résumé fidèle
+        de cette partie pour un assistant de lecture. Règles :
+        - "summary" : 200 à 350 mots, au présent, dans l'ordre exact de la partie. Synthétise l'arc narratif,
+          les faits décisifs, les lieux parcourus et l'évolution des personnages au cours de cette partie.
+        - "events" : 4 à 12 événements majeurs dans l'ordre, chacun avec le lieu où il se DÉROULE réellement,
+          les personnages impliqués et le moyen de transport s'il y en a un.
+        - "places_in_order", "transports", "time_markers", "characters" : dans l'ordre de la partie.
+        N'utilise que les résumés de chapitres fournis : n'ajoute aucune connaissance extérieure. Liste vide si une rubrique ne s'applique pas.
+      TEXT
+
       MACRO_SYSTEM = <<~TEXT.freeze
         Tu résumes UN épisode (quelques pages consécutives) d'un roman en français, pour un assistant de lecture
         qui devra répondre à des questions précises sur cet épisode. Règles :
@@ -87,6 +98,11 @@ module Roman
       def book_user(chapter_summaries)
         body = chapter_summaries.map { |s| "### Chapitre #{s.chapter.title} (n° #{s.position})\n#{s.context_text}" }
         "Résumés des chapitres, dans l'ordre du récit :\n\n#{body.join("\n\n")}"
+      end
+
+      def part_user(part, child_summaries)
+        body = child_summaries.map { |s| "### #{s.chapter.title} (n° #{s.position})\n#{s.context_text}" }
+        "Partie : #{part.title} (n° #{part.position}).\n\nRésumés des chapitres qui la composent, dans l'ordre :\n\n#{body.join("\n\n")}"
       end
 
       def macro_user(chunk)

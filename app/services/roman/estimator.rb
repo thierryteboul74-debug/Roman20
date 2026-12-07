@@ -1,5 +1,3 @@
-require Rails.root.join("lib/roman_pipeline/document_pipeline").to_s
-
 # Roman 2.0 : analyse GRATUITE d'un PDF avant traitement (aucun appel IA).
 # Extraction, nettoyage et découpage sont faits localement (lib/roman_pipeline) ; le volume d'appels et
 # le coût sont ESTIMÉS à partir des tarifs de config/roman_ai.yml. Utilisé par `roman:estimate` et par
@@ -31,7 +29,10 @@ module Roman
       by_level = chunks.group_by { |c| c[:level] }
       Result.new(
         pages: document[:pages].size, sha256: Digest::SHA256.file(@pdf_path).hexdigest,
-        chapters: document[:sections].map { |s| { title: s[:title].to_s, chars: s[:canonical_end_char] - s[:canonical_start_char] } },
+        chapters: document[:sections].map do |s|
+          { title: s[:title].to_s, kind: (s[:kind] || :chapter).to_s, parent_index: s[:parent_index],
+            has_body: s[:has_body] != false, chars: s[:canonical_end_char] - s[:canonical_start_char] }
+        end,
         chunks: Chunk::LEVELS.index_with { |level| Array(by_level[level]).size },
         chunk_stats: Chunk::LEVELS.index_with { |level| stats(Array(by_level[level]).map { |c| c[:text].length }) },
         steps: [embeddings(by_level["micro"].to_a), extraction(by_level["micro"].to_a),

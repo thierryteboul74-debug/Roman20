@@ -9,5 +9,8 @@ class EntitiesController < ApplicationController
     # Ses propres questions rouvrent leur conversation du chat du livre, si elle existe encore
     @chat_ids = reader_chat_ids(@details[:questions])
     @names = @details[:nodes].to_h { |node| [node[:id], node[:name]] }
+    # Ouverture de la fiche : rôle et phrase tirés des résumés du livre (marque-page respecté)
+    @portrait = Roman::EntityPortrait.new(@graph, @entity,
+                                          reading_limit: Roman::Rag::Perspective.reading_limit_for(current_user, @book)).call
   end
 end

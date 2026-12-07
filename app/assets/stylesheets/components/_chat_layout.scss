@@ -1,7 +1,7 @@
-// Page d'une conversation en 2 colonnes (style application de lecture) :
-// à gauche la liste des conversations, à droite l'en-tête, la lecture et la saisie.
+// Page d'une conversation (style application de lecture) : l'en-tête, la lecture et la saisie.
+// L'historique des conversations est un sous-menu de la barre latérale (components/_navbar.scss, .nav-history).
 // Utilise la palette et les mixins de la charte (config/_colors.scss, _mixins.scss).
-// Le HTML est dans app/views/chats/show.html.erb et chats/_sidebar.html.erb
+// Le HTML est dans app/views/chats/show.html.erb
 
 $chat-navbar-height: 68px; // barre du haut, sur téléphone seulement (navigation à gauche sinon)
 $reading-width: 720px;
@@ -17,19 +17,6 @@ $reading-width: 720px;
   }
   background: $cream;
 
-  // ---------- Colonne de gauche
-  &__sidebar {
-    flex: 0 0 300px;
-    display: flex;
-    flex-direction: column;
-    gap: 1rem;
-    padding: 1.5rem 1.1rem;
-    border-right: 1px solid $line;
-    background: $surface;
-    overflow-y: auto;
-  }
-  &.is-collapsed &__sidebar { display: none; }
-
   // ---------- Colonne principale
   &__main {
     flex: 1;
@@ -38,59 +25,30 @@ $reading-width: 720px;
     flex-direction: column;
   }
 
+  // Trois zones : compagnon de lecture | titre au centre | actions. Les deux côtés se partagent la place
+  // restante : le titre reste centré tant que les actions ne débordent pas.
   &__header {
-    display: flex;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(max-content, 1fr);
     align-items: center;
     gap: 1rem;
     padding: 0.9rem 2rem;
     border-bottom: 1px solid $line;
     background: $surface;
   }
-  &__cover {
-    flex-shrink: 0;
-    width: 44px;
-    height: 60px;
-    border-radius: 4px;
-    object-fit: cover;
-    display: grid;
-    place-items: center;
-    background: $prune;
-    color: $sand;
-    font-family: $headers-font;
-    font-size: 1.1rem;
-  }
-  &__titles { flex: 1; min-width: 0; }
-  &__back {
-    display: inline-flex;
+  &__start {
+    display: flex;
     align-items: center;
-    gap: 0.4rem;
-    margin-bottom: 0.15rem;
-    color: $muted;
-    font-size: 0.8rem;
-    font-weight: 600;
-    text-decoration: none;
-    @include focus-ring;
-    &:hover { color: $prune; }
+    gap: 0.6rem;
+    min-width: 0;
   }
-  &__book {
-    margin: 0;
-    font-family: $headers-font;
-    font-size: 1.35rem;
-    line-height: 1.2;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    a { color: inherit; text-decoration: none; }
+  &__titles {
+    min-width: 0;
+    max-width: 32rem; // libsass ne sait pas calculer min(32rem, 40vw) : media query ci-dessous
+    @media (max-width: 1280px) { max-width: 40vw; }
+    text-align: center;
   }
-  &__subtitle {
-    margin: 0.1rem 0 0;
-    min-height: 1.2em;
-    color: $muted;
-    font-size: 0.9rem;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
+  &__actions { justify-self: end; }
   &__badge {
     display: inline-block;
     margin-bottom: 0.2rem;
@@ -132,16 +90,51 @@ $reading-width: 720px;
     gap: 0.6rem;
     flex-shrink: 0;
   }
-  &__new {
+  // Titre de la conversation (mis à jour en direct après la première réponse)
+  &__conversation {
+    margin: 0;
+    font-family: $headers-font;
+    font-size: 1.3rem;
+    font-weight: 700;
+    line-height: 1.25;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  // « Nouvelle conversation » : bulle + « + », en icône seule
+  &__new-icon {
     display: inline-flex;
     align-items: center;
-    gap: 0.5rem;
-    border-radius: 999px;
-    white-space: nowrap;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    border: 0;
+    border-radius: 50%;
+    background: $prune;
+    color: white;
+    cursor: pointer;
+    transition: background 0.15s;
+    @include focus-ring;
+    &:hover { background: $prune-dark; }
   }
-  // Bouton pour rouvrir la colonne : visible quand elle est repliée, et sur téléphone
+  &__new-glyph {
+    position: relative;
+    display: inline-block;
+    font-size: 1.15rem;
+    line-height: 1;
+    .fa-plus {
+      position: absolute;
+      right: -0.4rem;
+      bottom: -0.3rem;
+      padding: 0.12rem;
+      border-radius: 50%;
+      background: $prune;
+      font-size: 0.6rem;
+    }
+  }
+  &__new-icon:hover .fa-plus { background: $prune-dark; }
+  // Historique : sur téléphone seulement (ordinateur : sous-menu de la barre latérale)
   &__open-sidebar { display: none; }
-  &.is-collapsed &__open-sidebar { display: grid; }
 
   // ---------- Zone de lecture : une colonne centrée de la largeur d'une page de livre
   &__reading {
@@ -186,129 +179,16 @@ $reading-width: 720px;
     line-height: 1.75;
   }
 
-  // ---------- Téléphone : la colonne de gauche s'ouvre par-dessus le chat
+  // ---------- Téléphone
   @include on-mobile {
-    &__sidebar {
-      position: fixed;
-      top: $chat-navbar-height;
-      bottom: 0;
-      left: 0;
-      z-index: 30;
-      width: 85%;
-      max-width: 320px;
-      transform: translateX(-100%);
-      transition: transform 0.2s ease;
-      box-shadow: 0 0 40px rgba($ink, 0.15);
-    }
-    &.is-collapsed &__sidebar { display: flex; }
-    &.is-sidebar-open &__sidebar { transform: none; }
     &__open-sidebar { display: grid; }
-    &__header { gap: 0.6rem; padding: 0.75rem 1rem; }
+    &__header { display: flex; gap: 0.6rem; padding: 0.75rem 1rem; }
+    &__titles { flex: 1; max-width: none; text-align: left; }
     &__spoilers { display: none; }
-    &__book { font-size: 1.1rem; }
-    // Sur téléphone, les deux boutons de l'en-tête n'affichent que leur icône
-    &__actions span { display: none; }
-    &__new, &__actions .btn-story { width: 40px; height: 40px; padding: 0; justify-content: center; }
+    &__conversation { font-size: 1.1rem; }
   }
 }
 
-// ---------- Contenu de la colonne de gauche
-.chat-sidebar {
-  &__head { display: flex; align-items: center; justify-content: space-between; }
-  &__title { margin: 0; font-family: $headers-font; font-size: 1.35rem; }
-  // Bouton chevron pour fermer la colonne : bien visible (couleur principale)
-  &__close {
-    border-color: $prune;
-    color: $prune;
-    &:hover { background: $prune; color: $surface; }
-  }
-  // Étiquette du module dont on voit l'historique (remplace les onglets)
-  &__mode {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.45rem;
-    align-self: flex-start;
-    margin: 0;
-    padding: 0.25rem 0.75rem;
-    border-radius: 999px;
-    font-size: 0.8rem;
-    font-weight: 600;
-    &--talk { background: rgba($prune, 0.08); color: $prune; }
-    &--story { background: $sand; color: $prune; border: 1px solid $prune; }
-  }
-  &__tabs {
-    display: flex;
-    gap: 1.1rem;
-    border-bottom: 1px solid $line;
-    font-size: 0.9rem;
-    a, span { padding-bottom: 0.5rem; color: $muted; text-decoration: none; }
-    .is-active { color: $ink; font-weight: 600; border-bottom: 2px solid $prune; }
-  }
-  &__new { width: 100%; border-radius: 999px; }
-  form { margin: 0; }
-  &__secondary {
-    display: block;
-    width: 100%;
-    border: none;
-    background: none;
-    padding: 0;
-    color: $prune;
-    font-size: 0.9rem;
-    text-align: center;
-    text-decoration: none;
-    &:hover { text-decoration: underline; }
-  }
-  &__period {
-    margin: 0.5rem 0 0;
-    color: $muted;
-    font-size: 0.72rem;
-    font-weight: 600;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-  }
-  &__list {
-    display: flex;
-    flex-direction: column;
-    gap: 0.25rem;
-    margin: 0;
-    padding: 0;
-    list-style: none;
-  }
-  &__item {
-    display: flex;
-    align-items: flex-start;
-    gap: 0.5rem;
-    padding: 0.7rem 0.75rem;
-    border-radius: 12px;
-    &:hover, &.is-active { background: $sand; }
-    &:hover .chat-sidebar__delete, &.is-active .chat-sidebar__delete { opacity: 1; }
-    &.is-active .chat-sidebar__delete:hover { background: $surface; }
-  }
-  &__link { flex: 1; min-width: 0; color: $ink; text-decoration: none; &:hover { color: $ink; } }
-  &__item-title, &__preview {
-    display: block;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-  &__item-title { font-size: 0.9rem; font-weight: 600; }
-  &__preview { color: $muted; font-size: 0.8rem; }
-  &__delete {
-    width: 32px;
-    height: 32px;
-    border: none;
-    border-radius: 8px;
-    background: none;
-    flex-shrink: 0;
-    color: $muted;
-    opacity: 0.55; // toujours visible, discrète ; rouge au survol
-    transition: opacity 0.15s, color 0.15s;
-    @include focus-ring;
-    &:focus-visible { opacity: 1; }
-    &:hover { opacity: 1; background: $surface; color: $danger-ink; }
-  }
-  &__empty { margin: 0; color: $muted; font-size: 0.85rem; }
-}
 
 // ---------- Accueil d'une conversation vide
 .chat-empty {
@@ -334,14 +214,69 @@ $reading-width: 720px;
   font-size: 1.1rem;
   font-weight: 600;
 }
+// Citations (> …) des réponses. Extrait du livre : une « page » du roman, guillemet ouvrant, mention discrète.
+// Note (« Ce qui a changé : »…) : encadré sobre, sans guillemet (ce n'est pas le texte du livre).
 .message-quote {
-  margin: 0.8rem 0;
-  padding: 0.5rem 1rem;
-  border-left: 3px solid $prune;
-  background: rgba($prune, 0.05);
-  color: $muted;
-  font-size: 0.95rem;
+  margin: 1.1rem 0;
+  font-size: 0.98rem;
+
+  &--excerpt {
+    position: relative;
+    padding: 0.9rem 1.25rem 0.75rem 3.1rem;
+    border: 1px solid $line;
+    border-radius: 12px;
+    background: $surface;
+    color: $ink;
+    font-family: "Lora", Georgia, serif;
+    font-style: italic;
+    line-height: 1.7;
+    box-shadow: 0 1px 2px rgba($ink, 0.04);
+
+    &::before {
+      content: "\00AB"; // «
+      position: absolute;
+      top: 0.35rem;
+      left: 0.9rem;
+      color: rgba($prune, 0.55);
+      font-family: $headers-font;
+      font-size: 2.1rem;
+      font-style: normal;
+      line-height: 1;
+    }
+    &::after {
+      content: "Extrait du livre";
+      display: block;
+      margin-top: 0.45rem;
+      color: $muted;
+      font-family: $body-font;
+      font-size: 0.68rem;
+      font-style: normal;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+    strong { font-weight: 600; }
+  }
+
+  &--note {
+    padding: 0.6rem 1rem;
+    border-left: 3px solid $prune;
+    border-radius: 0 8px 8px 0;
+    background: rgba($prune, 0.05);
+    color: $muted;
+    font-size: 0.95rem;
+    strong { color: $ink; }
+  }
+}
+// Citation du livre dans une phrase (« … ») : fond doux de la palette, reconnaissable d'un coup d'œil
+.message-citation {
+  padding: 0.05em 0.3em;
+  border-radius: 4px;
+  background: $sand;
+  color: $ink;
   font-style: italic;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone; // fond conservé sur chaque ligne d'une citation longue
 }
 .message-actions {
   display: flex;
@@ -349,11 +284,12 @@ $reading-width: 720px;
   margin-top: 0.7rem;
   font-family: $body-font;
   font-size: 0.8rem;
-  button {
+  button, a {
     padding: 0;
     border: none;
     background: none;
     color: $muted;
+    text-decoration: none;
     &:hover { color: $prune; }
   }
 }

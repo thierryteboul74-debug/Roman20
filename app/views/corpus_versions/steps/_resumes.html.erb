@@ -9,9 +9,18 @@
 <% end %>
 <% macros_by_chapter = @macro_summaries.group_by { |s| s.chunk.chapter_id } %>
 <% @chapter_summaries.each do |summary| %>
-  <details class="border rounded p-2 mb-2">
-    <summary><strong><%= summary.chapter&.position %>. <%= summary.chapter&.title %></strong> · <%= Array(macros_by_chapter[summary.chapter_id]).size %> épisodes
-      <div class="small text-muted"><%= summary.content.truncate(240) %></div></summary>
+  <% ch = summary.chapter %>
+  <details class="<%= class_names("border rounded p-2 mb-2", "bg-light": ch&.part?, "ms-3": ch&.parent_id.present?) %>">
+    <summary>
+      <strong><%= ch&.position %>. <%= ch ? chapter_heading(ch) : "Section" %></strong>
+      <% if ch&.part? %>
+        <span class="badge text-bg-secondary">partie</span>
+        · <%= pluralize(ch.children.size, "chapitre") %> · synthèse de partie
+      <% else %>
+        · <%= Array(macros_by_chapter[summary.chapter_id]).size %> épisodes
+      <% end %>
+      <div class="small text-muted"><%= summary.content.truncate(240) %></div>
+    </summary>
     <p class="small mt-2" style="white-space: pre-wrap"><%= summary.context_text %></p>
     <% Array(macros_by_chapter[summary.chapter_id]).each do |macro| %>
       <div class="rds-callout my-2 small"><strong>Épisode (macro #<%= macro.chunk.position %>, p. <%= [macro.chunk.page_start, macro.chunk.page_end].uniq.join("–") %>)</strong>

@@ -134,7 +134,7 @@ class CorpusVersionsController < ApplicationController
       @neighbors = @sample ? @sample.nearest_neighbors(:embedding, distance: "cosine").where(corpus_version_id: @corpus.id).first(5) : []
     when "resumes"
       @synopsis = @corpus.corpus_summaries.book.order(:id).last
-      @chapter_summaries = @corpus.corpus_summaries.chapters.includes(:chapter)
+      @chapter_summaries = @corpus.corpus_summaries.chapters.includes(chapter: :children)
       @macro_summaries = @corpus.corpus_summaries.macros.includes(chunk: :chapter).sort_by { |s| s.chunk.start_char }
     when "graphe"
       @graph = @report.graphs.find { |g| g.id == params[:graph_id].to_i } || @report.graph

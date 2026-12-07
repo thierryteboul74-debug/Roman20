@@ -11,6 +11,11 @@ module Roman
         causality: "Valorise les causes, motivations et conséquences.",
         explanation: "Valorise les définitions et explications du mécanisme demandé.",
         exploration: "Valorise le contexte large et la description de la situation.",
+        # Question d'interprétation (sens de l'œuvre, caractère, intention) : aucun passage n'y répond
+        # directement ; on cherche ce qui permet de l'étayer.
+        interpretation: "Aucun passage ne répond directement à une question d'interprétation : valorise ceux qui " \
+                        "permettent de l'étayer (un thème, un ton, un choix du narrateur, un trait ou l'évolution " \
+                        "d'un personnage, une scène révélatrice), plutôt qu'une réponse directe.",
         general: "Valorise la réponse directe et précise à la question."
       }.freeze
 

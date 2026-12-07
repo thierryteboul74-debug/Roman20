@@ -77,7 +77,16 @@
       <summary class="rds-section-title d-inline">Sections détectées (<%= @estimate.chapters.size %>)</summary>
       <table class="table table-sm small mt-3 mb-0">
         <thead><tr><th>#</th><th>Titre</th><th class="text-end">Caractères</th></tr></thead>
-        <tbody><% @estimate.chapters.each_with_index do |chapter, i| %><tr><td><%= i %></td><td><%= chapter[:title] %></td><td class="text-end"><%= roman_number(chapter[:chars]) %></td></tr><% end %></tbody>
+        <tbody><% @estimate.chapters.each_with_index do |chapter, i| %>
+          <tr class="<%= 'table-light fw-semibold' if chapter[:kind] == 'part' %>">
+            <td><%= i %></td>
+            <td class="<%= 'ps-4' if chapter[:parent_index] %>">
+              <%= chapter[:title] %>
+              <% if chapter[:kind] == "part" %><span class="badge text-bg-secondary">partie</span><% end %>
+            </td>
+            <td class="text-end"><%= roman_number(chapter[:chars]) %></td>
+          </tr>
+        <% end %></tbody>
       </table>
     </details>
   </div>

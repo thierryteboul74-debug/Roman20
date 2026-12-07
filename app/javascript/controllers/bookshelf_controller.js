@@ -27,6 +27,13 @@ export default class extends Controller {
     this.render()
   }
 
+  // Bibliothèque rafraîchie après un ajout ou un retrait : les livres ont pu changer
+  refresh() {
+    const count = this.itemTargets.length
+    if (count > 0) this.index = Math.min(this.index, count - 1)
+    this.render()
+  }
+
   previous() {
     this.select(this.index - 1)
   }

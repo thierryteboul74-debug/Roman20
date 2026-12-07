@@ -1,0 +1,206 @@
+// En-tête du chat : qui répond (Auteur | Narrateur | Personnage ▾) et anti-spoiler (marque-page).
+// Vue : chats/_perspective.html.erb. Palette et formes de l'en-tête existant (pilules, bordures $line).
+.chat-perspective {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  &:empty { display: none; }
+}
+
+// ---------- Sélecteur de persona : pilule segmentée
+.persona-switch {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px;
+  border: 1px solid $line;
+  border-radius: 999px;
+  background: $cream;
+
+  &__form { margin: 0; }
+  &__option {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    max-width: 11rem;
+    padding: 0.35rem 0.85rem;
+    border: 0;
+    border-radius: 999px;
+    background: none;
+    color: $muted;
+    font-size: 0.85rem;
+    font-weight: 500;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: background 0.18s, color 0.18s, box-shadow 0.18s;
+    @include focus-ring;
+    &:hover { color: $ink; background: $sand; }
+    &.is-active {
+      background: $prune;
+      color: white;
+      box-shadow: 0 1px 3px rgba($prune, 0.25);
+    }
+    i { font-size: 0.8rem; }
+  }
+  &__label { overflow: hidden; text-overflow: ellipsis; }
+  .dropdown-toggle::after { margin-left: 0.1rem; vertical-align: 0.15em; }
+}
+
+.persona-menu {
+  max-height: 60vh;
+  min-width: 14rem;
+  overflow-y: auto;
+  border-color: $line;
+  border-radius: 12px;
+  background: $surface;
+  .dropdown-header { color: $muted; font-size: 0.72rem; letter-spacing: 0.04em; text-transform: uppercase; }
+  .dropdown-item {
+    font-size: 0.9rem;
+    color: $ink;
+    &:hover { background: $sand; }
+    &.active { background: $prune; color: white; }
+  }
+  &__empty { margin: 0; padding: 0.5rem 1rem; color: $muted; font-size: 0.85rem; }
+}
+
+// ---------- Anti-spoiler
+.spoiler-guard {
+  &__toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    max-width: 10rem;
+    height: 40px;
+    padding: 0 0.85rem;
+    border: 1px dashed $line;
+    border-radius: 999px;
+    background: $surface;
+    color: $muted;
+    font-size: 0.85rem;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: background 0.18s, color 0.18s, border-color 0.18s;
+    @include focus-ring;
+    &:hover { background: $sand; color: $ink; }
+    &.is-on { border-style: solid; border-color: $prune; color: $prune; background: rgba($prune, 0.06); }
+  }
+  &__label { overflow: hidden; text-overflow: ellipsis; }
+}
+
+.spoiler-menu {
+  width: 18rem;
+  padding: 0.9rem 1rem;
+  border-color: $line;
+  border-radius: 12px;
+  background: $surface;
+
+  &__title { margin: 0 0 0.25rem; font-family: $headers-font; font-weight: 700; color: $ink; }
+  &__text { margin: 0.4rem 0 0.7rem; color: $muted; font-size: 0.85rem; line-height: 1.45; }
+  &__form { display: grid; gap: 0.5rem; }
+
+  // Interrupteur (bouton à deux états)
+  &__switch {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.6rem;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: $ink;
+    font-weight: 600;
+    cursor: pointer;
+    @include focus-ring;
+  }
+  &__track {
+    position: relative;
+    width: 36px;
+    height: 20px;
+    border-radius: 999px;
+    background: $line;
+    transition: background 0.18s;
+  }
+  &__thumb {
+    position: absolute;
+    top: 2px;
+    left: 2px;
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    background: white;
+    box-shadow: 0 1px 2px rgba($ink, 0.25);
+    transition: transform 0.18s;
+  }
+  &__switch.is-on &__track { background: $prune; }
+  &__switch.is-on &__thumb { transform: translateX(16px); }
+}
+
+// ---------- Étiquette au-dessus d'une réponse : qui a répondu
+.message__persona {
+  margin: 0 0 0.35rem;
+  color: $muted;
+  font-family: $body-font;
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  i { margin-left: 0.25rem; font-size: 0.7rem; }
+}
+
+// ---------- Libellé de la persona active seulement (les autres : icône et info-bulle), pour que le titre de la
+// conversation reste centré ; écrans très larges : tous les libellés. Tablette : sans libellé d'anti-spoiler.
+@media (max-width: 1599.98px) {
+  .persona-switch__option:not(.is-active) .persona-switch__label { display: none; }
+}
+@media (max-width: 1100px) {
+  .spoiler-guard__label { display: none; }
+}
+// Téléphone : le titre garde la première ligne ; qui répond et l'anti-spoiler passent sur une seconde ligne
+@include on-mobile {
+  .chat-app__header { flex-wrap: wrap; row-gap: 0.5rem; }
+  .chat-app__actions:has(.chat-perspective) { display: contents; }
+  .chat-perspective {
+    order: 10;
+    flex-basis: 100%;
+    justify-content: space-between;
+  }
+  .persona-switch__option { padding: 0.35rem 0.7rem; }
+  .persona-switch__option.is-active .persona-switch__label { display: inline; }
+  .spoiler-guard__toggle { height: 36px; }
+  .spoiler-guard__label { display: inline; }
+}
+
+// ---------- Sélection persona : rangée fixe sous le titre du chat (la lecture défile dessous)
+.persona-title {
+  flex: none;
+  color: $muted;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.chat-app__persona {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem 1rem;
+  padding: 0.55rem 2rem;
+  border-bottom: 1px solid $line;
+  background: rgba($surface, 0.7);
+  // La place ne manque plus : chaque persona garde son nom
+  .persona-switch__option .persona-switch__label,
+  .spoiler-guard__label { display: inline; }
+  @include on-mobile {
+    justify-content: flex-start;
+    padding: 0.5rem 1rem;
+    .persona-switch__option:not(.is-active) .persona-switch__label { display: none; }
+  }
+}
+// Chat de l'Explorer : titre court au-dessus des icônes
+.explorer-chat__perspective {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem 0.6rem;
+  .persona-title { width: 100%; font-size: 0.6875rem; }
+}

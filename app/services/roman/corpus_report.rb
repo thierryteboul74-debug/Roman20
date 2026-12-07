@@ -42,7 +42,7 @@ module Roman
         Step.new(key: "nettoyage", status: corpus.content.present? ? :done : corpus_status_step,
                  summary: corpus.content.present? ? "#{number(corpus.content.length)} caractères de texte nettoyé" : "en attente"),
         Step.new(key: "structure", status: chapters_count.positive? ? :done : corpus_status_step,
-                 summary: "#{chapters_count} sections (dont #{preamble_count} préambule)"),
+                 summary: structure_summary),
         Step.new(key: "chunks", status: chunk_counts.values.sum.positive? ? :done : corpus_status_step,
                  summary: Chunk::LEVELS.map { |l| "#{chunk_counts[l].to_i} #{l}" }.join(" · ")),
         Step.new(key: "embeddings", status: embeddings_status,
@@ -56,7 +56,15 @@ module Roman
 
     # ---------- Mesures détaillées (pages d'étape) ----------
     def chapters_count = (@chapters_count ||= corpus.chapters.count)
+    def parts_count = (@parts_count ||= corpus.chapters.parts.count)
     def preamble_count = corpus.chapters.where(title: Chapter::PREAMBLE_TITLE).count
+
+    def structure_summary
+      details = []
+      details << "#{parts_count} parties" if parts_count.positive?
+      details << "#{preamble_count} préambule"
+      "#{chapters_count} sections (dont #{details.join(', ')})"
+    end
     def chunk_counts = (@chunk_counts ||= corpus.chunks.group(:level).count)
     def embedded = (@embedded ||= corpus.chunks.micro.where.not(embedding: nil).count)
     def calls = LlmCall.where(corpus_version_id: corpus.id)

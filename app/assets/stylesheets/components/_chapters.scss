@@ -6,6 +6,13 @@
 .chapter-item {
   @include surface-card;
   padding: 1rem 1.25rem;
+  &.is-part {
+    border-left: 4px solid $prune;
+    background: linear-gradient(180deg, rgba($sand, 0.45), rgba($sand, 0.15));
+  }
+  &.is-child {
+    margin-left: 1.25rem;
+  }
   &__head {
     cursor: pointer;
     border-radius: 8px;

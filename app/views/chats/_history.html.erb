@@ -1,0 +1,42 @@
+<%# Historique des conversations, en sous-menu de l'entrée « Chat » (ou « What If ») de la barre latérale,
+    affiché seulement sur la page d'une conversation. On change de conversation sans quitter le chat.
+    Sur téléphone, ce sous-menu s'ouvre en tiroir depuis le bouton historique de l'en-tête du chat.
+    Variables : book, chat (la conversation ouverte), chats (celles du même livre et du même type). %>
+<div class="nav-history" id="nav_history" aria-label="Historique des conversations">
+  <div class="nav-history__head">
+    <span class="nav-history__title">Historique</span>
+    <%# Téléphone : ferme le tiroir %>
+    <button type="button" class="nav-history__close" data-action="nav#closeHistory" aria-label="Fermer l'historique">
+      <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+    </button>
+  </div>
+
+  <% if chats.empty? %>
+    <p class="nav-history__empty">
+      <%= chat.alternative? ? "Tes histoires alternatives apparaîtront ici dès ton premier « et si… »." : "Tes conversations apparaîtront ici dès ta première question." %>
+    </p>
+  <% else %>
+    <% chats_by_period(chats).each do |period, period_chats| %>
+      <p class="nav-history__period"><%= period %></p>
+      <ul class="nav-history__list">
+        <% period_chats.each do |item| %>
+          <li id="<%= dom_id(item, :item) %>" class="<%= class_names("nav-history__item", "is-active": item == chat) %>">
+            <%= link_to book_chat_path(book, item), class: "nav-history__link",
+                  aria: { current: (item == chat ? "page" : nil) } do %>
+              <span class="nav-history__item-title"><%= sidebar_title(item) %></span>
+              <span class="nav-history__preview"><%= chat_preview(item) %></span>
+            <% end %>
+            <%= button_to chat_path(item), method: :delete, class: "nav-history__delete",
+                  params: { current_chat_id: chat.id, book_id: book.id },
+                  aria: { label: "Supprimer « #{sidebar_title(item)} »" },
+                  form: { data: { turbo_confirm: "Supprimer cette conversation ?",
+                                  confirm_detail: "« #{sidebar_title(item)} » et ses messages disparaîtront de votre historique.",
+                                  confirm_button: "Supprimer", confirm_tone: "danger" } } do %>
+              <i class="fa-regular fa-trash-can" aria-hidden="true"></i>
+            <% end %>
+          </li>
+        <% end %>
+      </ul>
+    <% end %>
+  <% end %>
+</div>

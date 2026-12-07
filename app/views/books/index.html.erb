@@ -1,37 +1,53 @@
-<%# Page bibliothèque : GET /books %>
-<div class="page">
+<%# Ma bibliothèque : les livres que le lecteur a ajoutés depuis le Catalogue ou importés — GET /books %>
+<%# Après un ajout ou un retrait, la page est rafraîchie par fusion (morph) : position de défilement conservée %>
+<% turbo_refreshes_with method: :morph, scroll: :preserve %>
+<div class="page page--collection">
 
-  <%# En-tête de la bibliothèque %>
   <div class="page-head">
-    <h1 class="page-title">Bibliothèque</h1>
+    <div>
+      <h1 class="page-title">Bibliothèque</h1>
+      <% if @books.any? %>
+        <p class="page-lead"><%= pluralize(@books.size, "livre") %> dans votre bibliothèque.</p>
+      <% end %>
+    </div>
+
+    <% if @books.any? %>
+      <%= link_to catalogue_books_path, class: "btn btn-outline-primary" do %>
+        <i class="fa-solid fa-book-open" aria-hidden="true"></i> Parcourir le catalogue
+      <% end %>
+    <% end %>
   </div>
 
   <% if @books.empty? %>
 
-    <p class="empty-state">Aucun livre pour le moment.</p>
+    <%# Bibliothèque vide : expliquer à quoi elle sert et proposer une sortie %>
+    <div class="library-empty">
+      <i class="fa-solid fa-book-open library-empty__icon" aria-hidden="true"></i>
+      <h2 class="library-empty__title">Votre bibliothèque est vide</h2>
+      <p class="library-empty__text">
+        Ajoutez des livres depuis le Catalogue pour les retrouver ici, en discuter avec Roman 2.0
+        et reprendre vos explorations là où vous les avez laissées.
+      </p>
+      <div class="library-empty__actions">
+        <%= link_to "Parcourir le catalogue", catalogue_books_path, class: "btn btn-primary" %>
+        <%= link_to "Importer un livre", new_book_path, class: "btn btn-outline-primary" %>
+      </div>
+    </div>
 
   <% else %>
 
-    <div class="bookshelf-head">
-      <h2 class="section-title">Tous les livres</h2>
-
-      <span class="bookshelf-head__count">
-        <%= pluralize(@books.size, "livre") %>
-      </span>
-    </div>
-
-    <%# Carrousel circulaire 3D %>
+    <%# Vitrine : carrousel circulaire 3D (les 15 derniers livres ajoutés) %>
     <div class="bookshelf"
          data-controller="bookshelf"
          data-action="
            keydown->bookshelf#keydown
            resize@window->bookshelf#render
+           turbo:morph@document->bookshelf#refresh
          "
          tabindex="0"
          aria-roledescription="carrousel"
          aria-label="Livres de la bibliothèque">
 
-      <%# Scène du carrousel %>
       <div class="bookshelf__stage"
            data-action="
              pointerdown->bookshelf#start
@@ -39,59 +55,43 @@
              pointercancel->bookshelf#cancel
            ">
 
-        <%# Flèche précédente %>
         <button type="button"
                 class="bookshelf__arrow bookshelf__arrow--prev"
                 data-bookshelf-target="previousButton"
                 data-action="click->bookshelf#previous"
                 aria-label="Livre précédent">
-
           <i class="fa-solid fa-chevron-left"></i>
-
         </button>
 
-        <%# Affichage des couvertures %>
-        <% @books.first(15).each do |book| %>
-
+        <% @recent_books.each do |book| %>
           <%= render "books/carousel_card", book: book %>
-
         <% end %>
 
-        <%# Flèche suivante %>
         <button type="button"
                 class="bookshelf__arrow bookshelf__arrow--next"
                 data-bookshelf-target="nextButton"
                 data-action="click->bookshelf#next"
                 aria-label="Livre suivant">
-
           <i class="fa-solid fa-chevron-right"></i>
-
         </button>
 
       </div>
 
-      <%# Informations du livre sélectionné %>
       <div class="bookshelf__caption" aria-live="polite">
-
-        <h3 class="bookshelf__title"
-            data-bookshelf-target="title">
-        </h3>
-
-        <p class="bookshelf__meta"
-           data-bookshelf-target="meta">
-        </p>
-
+        <h3 class="bookshelf__title" data-bookshelf-target="title"></h3>
+        <p class="bookshelf__meta" data-bookshelf-target="meta"></p>
       </div>
 
     </div>
 
+    <%# Tous les livres de la bibliothèque, avec recherche et filtres %>
+    <section class="library-all">
+      <h2 class="section-title">Tous mes livres</h2>
+
+      <%= render "books/collection", books: @books, library_book_ids: @books.map(&:id).to_set,
+            placeholder: "Rechercher dans ma bibliothèque…", label: "ma bibliothèque", context: "library" %>
+    </section>
+
   <% end %>
-  
-<div class="bookshelf__add">
-  <%= link_to catalogue_books_path, class: "bookshelf__add-button" do %>
-    <i class="fa-solid fa-plus"></i>
-    Ajouter un livre
-  <% end %>
-</div>
 
 </div>

@@ -1,7 +1,8 @@
 # Exploration PROGRESSIVE du Knowledge Graph d'un livre, pour un lecteur : vue d'ensemble, fiche d'une entité et
 # frise du livre. Partagé par les pages Rails (GraphsController, EntitiesController) et l'API JSON. Aucun appel IA.
 #
-# params (tous facultatifs) : types=character,location  nodes  edges  limit  min_confidence  chapter_from  chapter_to
+# params (tous facultatifs) : types=character,location  nodes  counts  edges  limit  min_confidence  chapter_from  chapter_to
+#   counts=character:20,location:15 : nombre d'entités PAR TYPE (les plus citées de chaque type) ; remplace types et nodes
 # Filtre par CHAPITRES (positions, bornes incluses) :
 #  - entités : seulement celles mentionnées dans ces chapitres ; compteurs limités à ces chapitres ;
 #  - relations : seulement celles qui ont au moins une PREUVE (citation) dans ces chapitres.
@@ -13,10 +14,10 @@ module Roman
       @params = params
     end
 
+    MAX_PER_TYPE = 100
+
     def overview
-      types = selected_types
-      mentions = mention_counts(@graph.entities.where(entity_type: types).select(:id))
-      ids = mentions.sort_by { |_, n| -n }.first(int(:nodes, 25, 1, 150)).map(&:first)
+      mentions, ids = type_limits ? most_mentioned_by_type : most_mentioned
       relations = base_relations.where(subject_entity_id: ids, object_entity_id: ids)
                                 .order(confidence_score: :desc).limit(int(:edges, 60, 0, 400))
       { graph_id: @graph.id, scope: scope_json, types: type_counts, nodes: nodes_json(ids, mentions),
@@ -55,8 +56,8 @@ module Roman
                                   .group("chunks.chapter_id").distinct.count(:relation_id)
       {
         chapters: @graph.corpus_version.chapters.order(:position).map do |c|
-          { position: c.position, title: c.title, preamble: c.preamble?, mentions: by_chapter.fetch(c.id, 0),
-            entities: entities.fetch(c.id, 0), relations: relations.fetch(c.id, 0) }
+          { position: c.position, title: c.title, preamble: c.preamble?, part: c.part?,
+            mentions: by_chapter.fetch(c.id, 0), entities: entities.fetch(c.id, 0), relations: relations.fetch(c.id, 0) }
         end
       }
     end
@@ -70,6 +71,27 @@ module Roman
     private
 
     def int(key, default, min, max) = (@params[key].presence || default).to_i.clamp(min, max)
+
+    # counts=character:20,location:15 -> { "character" => 20, "location" => 15 } (types inconnus et 0 écartés)
+    def type_limits
+      return if @params[:counts].blank?
+
+      @type_limits ||= @params[:counts].to_s.split(",").to_h { |pair| pair.split(":", 2) }
+                                       .slice(*Entity::TYPES).transform_values { |n| n.to_i.clamp(0, MAX_PER_TYPE) }
+                                       .select { |_, n| n.positive? }
+    end
+
+    def most_mentioned
+      mentions = mention_counts(@graph.entities.where(entity_type: selected_types).select(:id))
+      [mentions, mentions.sort_by { |_, n| -n }.first(int(:nodes, 25, 1, 150)).map(&:first)]
+    end
+
+    def most_mentioned_by_type
+      type_limits.reduce([{}, []]) do |(mentions, ids), (type, limit)|
+        counts = mention_counts(@graph.entities.where(entity_type: type).select(:id))
+        [mentions.merge(counts), ids + counts.sort_by { |_, n| -n }.first(limit).map(&:first)]
+      end
+    end
 
     def selected_types
       types = @params[:types].to_s.split(",") & Entity::TYPES
@@ -88,8 +110,11 @@ module Roman
     end
 
     def scoped_chunk_ids
-      @scoped_chunk_ids ||= Chunk.where(corpus_version_id: @graph.corpus_version_id,
-                                        chapter_id: scoped_chapters.select(:id)).pluck(:id).to_set
+      @scoped_chunk_ids ||= begin
+        selected = scoped_chapters.includes(:children).to_a
+        chapter_ids = selected.flat_map { |ch| ch.part? ? [ch.id, *ch.children.map(&:id)] : [ch.id] }.uniq
+        Chunk.where(corpus_version_id: @graph.corpus_version_id, chapter_id: chapter_ids).pluck(:id).to_set
+      end
     end
 
     def scope_json
@@ -173,6 +198,7 @@ module Roman
                             .group("chunks.chapter_id").count
       @graph.corpus_version.chapters.order(:position).map do |chapter|
         { position: chapter.position, title: chapter.title, preamble: chapter.preamble?,
+          part: chapter.part?,
           mentions: counts.fetch(chapter.id, 0) }
       end
     end

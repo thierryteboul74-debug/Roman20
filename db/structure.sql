@@ -998,6 +998,9 @@ CREATE TABLE public.chapters (
     end_char integer NOT NULL,
     created_at timestamp(6) without time zone NOT NULL,
     updated_at timestamp(6) without time zone NOT NULL,
+    kind character varying DEFAULT 'chapter'::character varying NOT NULL,
+    parent_id bigint,
+    CONSTRAINT chapters_kind_values CHECK (((kind)::text = ANY ((ARRAY['chapter'::character varying, 'part'::character varying])::text[]))),
     CONSTRAINT chapters_offsets CHECK (((start_char >= 0) AND (end_char > start_char))),
     CONSTRAINT chapters_position_positive CHECK (("position" >= 0))
 );
@@ -1623,7 +1626,8 @@ CREATE TABLE public.messages (
     created_at timestamp(6) without time zone NOT NULL,
     updated_at timestamp(6) without time zone NOT NULL,
     role character varying,
-    suggestions jsonb DEFAULT '[]'::jsonb NOT NULL
+    suggestions jsonb DEFAULT '[]'::jsonb NOT NULL,
+    persona jsonb DEFAULT '{}'::jsonb NOT NULL
 );
 
 
@@ -2372,7 +2376,9 @@ CREATE TABLE public.users_books (
     user_id bigint NOT NULL,
     book_id bigint NOT NULL,
     created_at timestamp(6) without time zone NOT NULL,
-    updated_at timestamp(6) without time zone NOT NULL
+    updated_at timestamp(6) without time zone NOT NULL,
+    reading_limit_chapter integer,
+    CONSTRAINT users_books_reading_limit_positive CHECK (((reading_limit_chapter IS NULL) OR (reading_limit_chapter >= 0)))
 );
 
 
@@ -3315,6 +3321,13 @@ CREATE UNIQUE INDEX index_chapters_on_corpus_version_id_and_id ON public.chapter
 --
 
 CREATE UNIQUE INDEX index_chapters_on_corpus_version_id_and_position ON public.chapters USING btree (corpus_version_id, "position");
+
+
+--
+-- Name: index_chapters_on_parent_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_chapters_on_parent_id ON public.chapters USING btree (parent_id);
 
 
 --
@@ -4672,6 +4685,14 @@ ALTER TABLE ONLY public.ai_spend_entries
 
 
 --
+-- Name: chapters fk_rails_4662d4a49d; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.chapters
+    ADD CONSTRAINT fk_rails_4662d4a49d FOREIGN KEY (parent_id) REFERENCES public.chapters(id) ON DELETE SET NULL;
+
+
+--
 -- Name: book_genres fk_rails_4a117802d7; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -4910,6 +4931,8 @@ ALTER TABLE ONLY public.relations
 SET search_path TO "$user", public;
 
 INSERT INTO "schema_migrations" (version) VALUES
+('20261206083351'),
+('20261205130000'),
 ('20261205120000'),
 ('20261204120000'),
 ('20261204100106'),

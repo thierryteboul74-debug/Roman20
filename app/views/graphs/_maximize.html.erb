@@ -1,0 +1,6 @@
+<%# Plein écran d'une zone de l'Explorer (explorer_layout_controller.js) ; l'icône suit l'état (classe is-max) %>
+<button type="button" class="graph__icon explorer__max <%= local_assigns[:extra_class] %>" data-action="explorer-layout#maximize"
+        aria-label="Plein écran (Échap pour revenir)" title="Plein écran · Échap pour revenir">
+  <i class="fa-solid fa-up-right-and-down-left-from-center explorer__max-on" aria-hidden="true"></i>
+  <i class="fa-solid fa-down-left-and-up-right-to-center explorer__max-off" aria-hidden="true"></i>
+</button>

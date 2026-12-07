@@ -26,10 +26,12 @@ module Roman
       # Retourne { chapters:, book: } (nombre de résumés disponibles pour ce prompt).
       def call
         existing = @corpus.corpus_summaries.for_prompt(@sha)
-        missing = @corpus.chapters.where.not(id: existing.where(level: "chapter").select(:chapter_id)).to_a
+        missing = @corpus.chapters.includes(:children).where.not(id: existing.where(level: "chapter").select(:chapter_id)).to_a
+        missing_leaves, missing_parts = missing.partition { |ch| !ch.part? || ch.children.empty? }
         unless missing.empty? && existing.book.exists?
           run = open_run
-          create_chapter_summaries(run, missing) if missing.any?
+          create_chapter_summaries(run, missing_leaves) if missing_leaves.any?
+          create_part_summaries(run, missing_parts) if missing_parts.any?
           create_book_summary(run) unless existing.book.exists?
           run.succeed!
         end
@@ -67,7 +69,27 @@ module Roman
       end
 
       def create_chapter_summaries(run, chapters)
-        results = summarize_in_parallel(run, chapters)
+        results = summarize_in_parallel(run, chapters) { |chapter| summarize_item(run, chapter) }
+        store_chapter_summaries(run, results)
+        @log.call("Résumés de chapitres : #{results.size} créés")
+      end
+
+      def create_part_summaries(run, parts)
+        by_chapter = @corpus.corpus_summaries.for_prompt(@sha).chapters.includes(:chapter).index_by(&:chapter_id)
+        pairs = parts.filter_map do |part|
+          children = part.children.filter_map { |child| by_chapter[child.id] }
+          [part, children] if children.any?
+        end
+        return if pairs.empty?
+
+        results = summarize_in_parallel(run, pairs) do |part, children|
+          summarize_part_item(run, part, children)
+        end
+        store_chapter_summaries(run, results)
+        @log.call("Résumés de parties : #{results.size} créés")
+      end
+
+      def store_chapter_summaries(run, results)
         vectors = embed(run, results.map { |r| r[:text] }, "summary")
         CorpusSummary.transaction do
           results.zip(vectors).each do |r, vector|
@@ -75,11 +97,10 @@ module Roman
                         content: r[:parsed]["summary"], call: r[:call], embedding: vector)
           end
         end
-        @log.call("Résumés de chapitres : #{results.size} créés")
       end
 
       # Appels parallèles (concurrency) ; la première erreur arrête les autres workers puis remonte.
-      def summarize_in_parallel(run, items)
+      def summarize_in_parallel(run, items, &block)
         queue = Queue.new
         items.each { |item| queue << item }
         results = []
@@ -89,7 +110,7 @@ module Roman
           Thread.new do
             ActiveRecord::Base.connection_pool.with_connection do
               while errors.empty? && (item = next_item(queue))
-                result = summarize_item(run, item)
+                result = block ? block.call(item) : summarize_item(run, item)
                 mutex.synchronize { results << result }
               end
             rescue StandardError => e
@@ -120,8 +141,20 @@ module Roman
         { item: chapter, parsed: parsed, call: call, text: parsed["summary"].to_s }
       end
 
+      def summarize_part_item(run, part, children)
+        parsed, call = @gateway.complete_json_for_pipeline(
+          run: run, purpose: "summary", model: @settings.model, system: Prompt::PART_SYSTEM,
+          prompt: Prompt.part_user(part, children), schema: Prompt.chapter_schema,
+          max_tokens: @settings.chapter_max_output_tokens,
+          idempotency_key: "pipeline:summary:cv#{@corpus.id}:part#{part.id}:#{@sha[0, 12]}:#{SecureRandom.hex(4)}"
+        )
+        { item: part, parsed: parsed, call: call, text: parsed["summary"].to_s }
+      end
+
       def create_book_summary(run)
-        chapters = @corpus.corpus_summaries.for_prompt(@sha).chapters.includes(:chapter).to_a
+        chapters = @corpus.corpus_summaries.for_prompt(@sha).chapters.joins(:chapter).includes(:chapter)
+                          .where.not(chapters: { kind: "part" }).to_a
+        chapters = @corpus.corpus_summaries.for_prompt(@sha).chapters.includes(:chapter).to_a if chapters.empty?
         parsed, call = @gateway.complete_json_for_pipeline(
           run: run, purpose: "summary", model: @settings.model, system: Prompt::BOOK_SYSTEM,
           prompt: Prompt.book_user(chapters), schema: Prompt.book_schema, max_tokens: @settings.book_max_output_tokens,

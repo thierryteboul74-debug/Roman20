@@ -39,7 +39,9 @@ module CorpusHelper
   end
 
   # Lien qui s'ouvre dans le tiroir des sources (shared/_source_drawer), sans quitter la page.
-  def link_to_source(name, path, **)
+  def link_to_source(name = nil, path = nil, **, &)
+    return link_to(name, **, data: { turbo_frame: "source_drawer" }, &) if block_given? # name = chemin
+
     link_to name, path, **, data: { turbo_frame: "source_drawer" }
   end
 end

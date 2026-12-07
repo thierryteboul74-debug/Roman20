@@ -59,14 +59,14 @@ class Roman::ChaptersTest < ActionDispatch::IntegrationTest
     assert_response :not_found
   end
 
-  test "réservé aux administrateurs : chapitres et tiroir des sources refusés" do
+  test "lecteur : chapitres réservés aux administrateurs ; tiroir des sources de l'Explorer ouvert (graphe finalisé)" do
     sign_in User.create!(email: "lecteur-#{SecureRandom.hex(3)}@example.com", password: "password123")
     get book_chapters_path(@book)
     assert_redirected_to root_path
     get book_passage_path(@book, @corpus.chunks.first)
-    assert_redirected_to root_path
+    assert_response :success
     get book_summary_path(@book, @corpus.corpus_summaries.first)
-    assert_redirected_to root_path
+    assert_response :success
     get book_path(@book)
     assert_select "a[href=?]", book_chapters_path(@book), count: 0
   end

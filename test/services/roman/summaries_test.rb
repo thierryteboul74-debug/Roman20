@@ -79,4 +79,36 @@ class Roman::SummariesTest < ActiveSupport::TestCase
     assert empty.all? { |m| m.embedding.nil? && m.content == Roman::Summaries::Summarizer::NO_CONTENT }
     assert narrative.all? { |m| m.embedding.present? }
   end
+
+  test "parties hiérarchiques : 0 chunk pour un séparateur de partie, résumé agrégé depuis ses chapitres" do
+    pdf = TinyPdf.write(Rails.root.join("tmp/roman_parts_#{SecureRandom.hex(4)}.pdf").to_s,
+                        [["PREMIERE PARTIE", "", "LE MONDE DES OMBRES", "", "I", "", *PAGE],
+                         ["II", "", *PAGE]])
+    book = roman_book!
+    corpus = Roman::Ingestion::Importer.call(book: book, pdf_path: pdf)
+    part = corpus.chapters.parts.sole
+    assert_equal "PREMIERE PARTIE — LE MONDE DES OMBRES", part.title
+    assert_equal 0, part.chunks.count
+    assert_equal %w[I II], part.children.pluck(:title)
+
+    prompts = []
+    @fake_ai.define_singleton_method(:complete_json) do |model:, system:, prompt:, schema:, max_tokens:|
+      prompts << [system, prompt]
+      super(model: model, system: system, prompt: prompt, schema: schema, max_tokens: max_tokens)
+    end
+
+    Roman::Ingestion::Embedder.call(corpus)
+    corpus.seal!
+    Roman::Summaries::Summarizer.call(corpus)
+
+    part_summary = corpus.corpus_summaries.find_by(level: "chapter", chapter: part)
+    assert part_summary.present?
+    assert part_summary.embedding.present?
+    part_system, part_prompt = prompts.find { |_, p| p.include?("Partie : PREMIERE PARTIE") }
+    assert_equal Roman::Summaries::Prompt::PART_SYSTEM, part_system
+    assert_includes part_prompt, "### I"
+    assert_includes part_prompt, "### II"
+  ensure
+    File.delete(pdf) if pdf && File.exist?(pdf)
+  end
 end

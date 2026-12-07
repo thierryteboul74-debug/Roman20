@@ -1,0 +1,35 @@
+<%# Ajout à Ma bibliothèque, sans quitter la page (LibraryEntriesController, réponse Turbo Stream). Variables :
+    book       : le livre
+    in_library : true si le livre est déjà dans la bibliothèque du lecteur
+    fresh      : true juste après un clic (réponse Turbo Stream)
+    context    : "library" sur Ma bibliothèque : la page est rafraîchie après le clic
+    Un livre en cours d'import reste dans la bibliothèque de son importateur : pas de bouton « Retirer ». %>
+<% extra_params = local_assigns[:context] == "library" ? { context: "library" } : {} %>
+<div id="<%= dom_id(book, :library) %>" class="library-toggle-wrap" data-controller="library-toggle">
+  <% if in_library && book.importing? %>
+    <span class="library-toggle is-in">
+      <i class="fa-solid fa-check" aria-hidden="true"></i>
+      <span class="library-toggle__long">Dans ma bibliothèque</span><span class="library-toggle__short">Ajouté</span>
+    </span>
+  <% elsif in_library %>
+    <%= button_to book_library_entry_path(book), method: :delete, params: extra_params,
+          class: class_names("library-toggle is-in", "is-fresh": local_assigns[:fresh]),
+          form_class: "library-toggle-form",
+          data: { action: "mouseleave->library-toggle#settle", turbo_submits_with: "Retrait…" },
+          aria: { label: "Retirer « #{book.title} » de ma bibliothèque" } do %>
+      <i class="fa-solid fa-check" aria-hidden="true"></i>
+      <span class="library-toggle__label">
+        <span class="library-toggle__long">Dans ma bibliothèque</span><span class="library-toggle__short">Ajouté</span>
+      </span>
+      <span class="library-toggle__hover" aria-hidden="true">Retirer</span>
+    <% end %>
+  <% else %>
+    <%= button_to book_library_entry_path(book), method: :post, params: extra_params,
+          class: "library-toggle",
+          form_class: "library-toggle-form",
+          aria: { label: "Ajouter « #{book.title} » à ma bibliothèque" },
+          data: { turbo_submits_with: "Ajout…" } do %>
+      <i class="fa-solid fa-plus" aria-hidden="true"></i><span>Ajouter</span>
+    <% end %>
+  <% end %>
+</div>

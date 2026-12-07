@@ -1,0 +1,319 @@
+// Collection de livres (Catalogue, Ma bibliothèque) : barre d'outils, filtres, vue grille / liste,
+// bouton « Ajouter / Dans ma bibliothèque », bibliothèque vide.
+// HTML : app/views/books/_collection.html.erb, _library_button.html.erb, index.html.erb
+
+.page-lead {
+  margin: -1rem 0 0;
+  color: $muted;
+}
+.page--collection .page-head {
+  align-items: flex-end;
+  margin-bottom: 0.5rem;
+  @include on-mobile {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}
+
+.collection {
+  .catalogue-search {
+    margin-top: 1.25rem;
+  }
+  .catalogue-search__count {
+    margin: 0;
+    white-space: nowrap;
+  }
+
+  // Filtres et compteur, hors de la grille
+  &__bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 0.75rem 1.5rem;
+    margin-bottom: 2rem;
+  }
+  &__meta {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.75rem 1rem;
+    margin-left: auto;
+  }
+  &__sort-select {
+    min-height: 36px;
+    padding: 0.3rem 0.75rem;
+    border: 1px solid $line;
+    border-radius: 999px;
+    background: $surface;
+    color: $ink;
+    font-size: 0.875rem;
+    cursor: pointer;
+    @include focus-ring;
+    &:hover {
+      border-color: $prune;
+    }
+  }
+  &__end {
+    margin: 2.5rem 0 0;
+    color: $muted;
+    font-size: 0.875rem;
+    text-align: center;
+    &:empty { display: none; }
+  }
+}
+
+// Pastilles de filtre : discrètes, l'active en prune avec une croix pour la retirer
+.filter-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.filter-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: 34px;
+  padding: 0.3rem 0.9rem;
+  border: 1px solid $line;
+  border-radius: 999px;
+  background: transparent;
+  color: $ink;
+  font-size: 0.875rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s, color 0.15s;
+  @include focus-ring;
+  &:hover:not(:disabled) {
+    border-color: $prune;
+    color: $prune;
+  }
+  &__remove {
+    display: none;
+    font-size: 0.75rem;
+  }
+  &.is-active {
+    background: $prune;
+    border-color: $prune;
+    color: white;
+    .filter-chip__remove { display: inline; }
+    &:hover { background: $prune-dark; color: white; }
+  }
+  &:disabled {
+    opacity: 0.4;
+    cursor: default;
+  }
+}
+
+// Bascule grille / liste
+.view-toggle {
+  display: inline-flex;
+  padding: 3px;
+  border: 1px solid $line;
+  border-radius: 999px;
+  &__button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 34px;
+    height: 30px;
+    border: 0;
+    border-radius: 999px;
+    background: transparent;
+    color: $muted;
+    cursor: pointer;
+    @include focus-ring;
+    &:hover { color: $prune; }
+    &[aria-pressed="true"] {
+      background: $sand;
+      color: $prune;
+    }
+  }
+}
+
+// Résultats vides : actions de sortie
+.catalogue-search__empty-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.5rem;
+  margin-top: 1.25rem;
+}
+
+// Bouton « Ajouter » / « Dans ma bibliothèque »
+.library-toggle-form {
+  display: inline-block;
+  margin: 0;
+}
+.library-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-height: 34px;
+  padding: 0.3rem 0.9rem;
+  border: 1px solid $line;
+  border-radius: 999px;
+  background: transparent;
+  color: $prune;
+  font-size: 0.85rem;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s, color 0.15s;
+  @include focus-ring;
+  &:hover {
+    border-color: $prune;
+    background: rgba($sand, 0.6);
+  }
+  &:disabled { opacity: 0.6; cursor: progress; }
+
+  // Déjà dans la bibliothèque : fond sable, coche ; au survol, « Retirer »
+  &.is-in {
+    border-color: transparent;
+    background: $sand;
+    color: $prune;
+  }
+  &__hover { display: none; }
+  // Libellé court sur les cartes (« ✓ Ajouté »), long sur la fiche du livre
+  &__short { display: none; }
+  .book-card & {
+    max-width: 100%;
+    .library-toggle__long { display: none; }
+    .library-toggle__short { display: inline; }
+  }
+  @media (hover: hover) {
+    // is-fresh : juste ajouté, « Retirer » n'apparaît qu'après que la souris a quitté le bouton
+    &.is-in:not(.is-fresh):hover,
+    &.is-in:focus-visible {
+      border-color: $danger-line;
+      background: transparent;
+      color: $danger-ink;
+      .library-toggle__label { display: none; }
+      .library-toggle__hover { display: inline; }
+      .fa-check { display: none; }
+    }
+  }
+  // Livre en cours d'import : simple état, pas de bouton
+  @at-root span#{&}.is-in { cursor: default; }
+}
+.book-hero__library {
+  margin: -0.25rem 0 1rem;
+}
+
+// Bibliothèque
+.library-all {
+  margin-top: 3rem;
+  .section-title { margin-bottom: 0.25rem; }
+}
+.library-empty {
+  max-width: 34rem;
+  margin: 3rem auto;
+  text-align: center;
+  &__icon {
+    color: $prune;
+    opacity: 0.5;
+    font-size: 2.5rem;
+    margin-bottom: 1.25rem;
+  }
+  &__title {
+    font-family: $headers-font;
+    font-size: 1.5rem;
+    margin-bottom: 0.75rem;
+  }
+  &__text {
+    color: $muted;
+    margin-bottom: 1.5rem;
+  }
+  &__actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0.75rem;
+  }
+}
+.empty-state .btn { margin-top: 1rem; }
+
+// Compteur de livres dans l'onglet Bibliothèque
+.app-navbar__count {
+  margin-left: auto;
+  padding: 0 0.5rem;
+  border-radius: 999px;
+  background: rgba($sand, 0.9);
+  color: $muted;
+  font-size: 0.75rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.5rem;
+  .is-active & { background: $surface; color: $prune; }
+}
+
+// Ligne de recherche : barre + bulle d'import (Catalogue)
+.collection__search-row {
+  &.has-aside {
+    display: flex;
+    align-items: stretch;
+    gap: 1rem;
+    margin-top: 1.25rem;
+    margin-bottom: 1rem;
+    .catalogue-search {
+      flex: 1;
+      margin: 0;
+    }
+  }
+  @include on-mobile {
+    &.has-aside { flex-direction: column; }
+  }
+}
+
+// Bulle légèrement translucide : « Vous ne trouvez pas… ? Importez-le ! »
+.import-bubble {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+  flex: 0 1 25rem;
+  padding: 0.6rem 0.75rem 0.6rem 1rem;
+  border: 1px solid rgba($line, 0.8);
+  border-radius: 16px;
+  background: rgba($sand, 0.55);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+
+  // Petite pointe vers la barre de recherche
+  &::before {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: -6px;
+    width: 10px;
+    height: 10px;
+    margin-top: -5px;
+    border-left: 1px solid rgba($line, 0.8);
+    border-bottom: 1px solid rgba($line, 0.8);
+    background: mix($sand, $cream, 55%); // teinte pleine équivalente : pas de double transparence sur la bulle
+    transform: rotate(45deg);
+  }
+
+  &__icon {
+    flex: none;
+    color: $prune;
+    font-size: 1.25rem;
+    opacity: 0.8;
+  }
+  &__text {
+    margin: 0;
+    color: $muted;
+    font-size: 0.85rem;
+    line-height: 1.35;
+    strong { color: $prune; }
+  }
+  &__cta {
+    flex: none;
+    white-space: nowrap;
+  }
+
+  @include on-mobile {
+    flex-basis: auto;
+    &::before { display: none; }
+  }
+}

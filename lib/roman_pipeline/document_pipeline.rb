@@ -1,8 +1,10 @@
 require "digest"
-require_relative "pdf_extractor"
-require_relative "text_cleaner"
-require_relative "structure_parser"
-require_relative "chunker"
+unless defined?(Rails)
+  require_relative "pdf_extractor"
+  require_relative "text_cleaner"
+  require_relative "structure_parser"
+  require_relative "chunker"
+end
 
 module RomanPipeline
   class DocumentPipeline

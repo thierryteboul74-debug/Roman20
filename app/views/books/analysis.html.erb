@@ -91,8 +91,9 @@
         <h2>Chapitre par chapitre</h2>
         <div class="analysis-chapters">
           <% summaries.each do |summary| %>
-            <details class="analysis-chapter">
-              <summary><%= summary.chapter&.title.presence || "Chapitre #{summary.position}" %></summary>
+            <% ch = summary.chapter %>
+            <details class="<%= class_names("analysis-chapter", "is-part": ch&.part?, "is-child": ch&.parent_id.present?) %>">
+              <summary><%= ch ? chapter_heading(ch) : "Chapitre #{summary.position}" %></summary>
               <p><%= summary.content %></p>
             </details>
           <% end %>

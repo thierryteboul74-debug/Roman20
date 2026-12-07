@@ -11,6 +11,15 @@
 
     <%= yield :head %>
 
+    <%# Barre latérale repliée (mini-barre d'icônes) ou élargie : appliqué avant l'affichage pour éviter un saut %>
+    <%= javascript_tag nonce: true do %>
+      try {
+        if (localStorage.getItem("roman.navCollapsed") === "1") document.documentElement.classList.add("nav-collapsed")
+        var navWidth = parseInt(localStorage.getItem("roman.navWidth"), 10)
+        if (navWidth) document.documentElement.style.setProperty("--sidebar-width", navWidth + "px")
+      } catch (e) {}
+    <% end %>
+
     <%# Enable PWA manifest for installable apps (make sure to enable in config/routes.rb too!) %>
     <%#= tag.link rel: "manifest", href: pwa_manifest_path(format: :json) %>
 
@@ -30,5 +39,13 @@
       <%= render "shared/flashes" %>
       <%= yield %>
     </div>
+    <%# Messages discrets (ajout à la bibliothèque, « Annuler »), remplis par Turbo Stream %>
+    <% if user_signed_in? %>
+      <div id="toasts" class="toast-region" aria-live="polite" data-turbo-permanent></div>
+    <% end %>
+    <%# Compagnon de lecture : au-dessus des pages, conservé d'une page à l'autre %>
+    <%= render "shared/companion" if user_signed_in? %>
+    <%# Confirmations (data-turbo-confirm) : fenêtre de l'application plutôt que celle du navigateur %>
+    <%= render "shared/confirm_dialog" %>
   </body>
 </html>

@@ -1,35 +1,68 @@
 <%# Carte d'un livre. Variables :
-    book    : le livre (obligatoire)
-    actions : true pour afficher les boutons de conversation (par défaut false)
-    compact : true pour n'afficher que la couverture et le titre (par défaut false) %>
+    book       : le livre (obligatoire)
+    actions    : true pour afficher les boutons de conversation (par défaut false)
+    compact    : true pour n'afficher que la couverture et le titre (par défaut false)
+    library    : true pour afficher le bouton « Ajouter / Dans ma bibliothèque » (par défaut false)
+    in_library : true si le livre est déjà dans la bibliothèque du lecteur (avec library)
+    searchable : true pour la recherche et les filtres en direct (catalogue_search_controller)
+    context    : "library" sur Ma bibliothèque : la carte ouvre l'univers du livre (ailleurs : sa fiche)
+    Grille : couverture 2:3, titre (2 lignes), auteur. Vue liste : genres et début du résumé en plus. %>
 <% actions = local_assigns.fetch(:actions, false) %>
 <% compact = local_assigns.fetch(:compact, false) %>
+<% library = local_assigns.fetch(:library, false) %>
+<% searchable = local_assigns.fetch(:searchable, false) %>
+<% author = book.author.unknown? ? nil : book.author.full_name %>
+<%# Livre en cours d'import : la carte mène au suivi de l'analyse ; dans la bibliothèque : l'univers du livre ;
+    dans le catalogue et les suggestions : sa fiche %>
+<% href = if book.importing? && !compact then analysis_book_path(book)
+          elsif local_assigns[:context] == "library" then universe_book_path(book)
+          else book_path(book)
+          end %>
 
-<article class="<%= class_names("book-card", "book-card--compact": compact) %>">
-  <%# Couverture : affichée seulement si le livre a une image %>
-  <% if book.image.present? %>
-    <%= image_tag book.image, alt: "Couverture de #{book.title}", class: "book-card__cover", loading: "lazy" %>
-  <% else %>
-    <div class="book-card__cover book-card__cover--empty" aria-hidden="true"><i class="fa-solid fa-book"></i></div>
+<article class="<%= class_names("book-card", "book-card--compact": compact) %>"
+         <% if searchable %>
+           data-catalogue-search-target="item"
+           data-title="<%= book.title %>"
+           data-author="<%= author %>"
+           data-genres="<%= book.genres.map(&:name).join("|") %>"
+         <% end %>>
+  <%# Couverture : lien vers la fiche ; le titre reste le lien principal (une seule tabulation) %>
+  <%= link_to href, class: "book-card__cover-link", tabindex: -1 do %>
+    <% if book.image.present? %>
+      <%= image_tag book.image, alt: "Voir la fiche de #{book.title}", class: "book-card__cover", loading: "lazy" %>
+    <% else %>
+      <span class="book-card__cover book-card__cover--empty" role="img" aria-label="Voir la fiche de <%= book.title %>">
+        <i class="fa-solid fa-book" aria-hidden="true"></i>
+      </span>
+    <% end %>
   <% end %>
 
   <div class="book-card__body">
-    <h2 class="book-card__title"><%= link_to book.title, book_path(book) %></h2>
+    <h3 class="book-card__title card-title">
+      <%= link_to href, data: ({ search_field: "title" } if searchable) do %><%= book.title %><% end %>
+    </h3>
+
+    <% if author && !compact %>
+      <p class="book-card__author" <%= 'data-search-field="author"'.html_safe if searchable %>><%= author %></p>
+    <% end %>
 
     <% if book.importing? %>
       <div class="chips"><span class="chip">En cours de traitement</span></div>
     <% end %>
 
     <% unless compact %>
-      <p class="book-card__author"><%= book.author.first_name %> <%= book.author.last_name %></p>
-
-      <% if book.genres.any? %>
-        <div class="chips">
-          <% book.genres.each do |genre| %>
-            <span class="chip"><%= genre.name %></span>
-          <% end %>
-        </div>
-      <% end %>
+      <div class="book-card__details">
+        <% if book.genres.any? %>
+          <div class="chips">
+            <% book.genres.each do |genre| %>
+              <span class="chip"><%= genre.name %></span>
+            <% end %>
+          </div>
+        <% end %>
+        <% if book.description.present? %>
+          <p class="book-card__summary"><%= truncate(book.description, length: 220, separator: " ") %></p>
+        <% end %>
+      </div>
     <% end %>
 
     <% if actions %>
@@ -37,6 +70,13 @@
         <%= button_to "Nouvelle conversation", book_chats_path(book), method: :post, class: "btn btn-primary btn-sm" %>
         <%= link_to "Mes conversations", book_chats_path(book), class: "btn btn-outline-primary btn-sm" %>
         <%= link_to "Changer l'histoire", new_book_chat_path(book), class: "btn btn-outline-secondary btn-sm" %>
+      </div>
+    <% end %>
+
+    <% if library %>
+      <div class="book-card__library">
+        <%= render "books/library_button", book: book, in_library: local_assigns.fetch(:in_library, false),
+                                         context: local_assigns[:context] %>
       </div>
     <% end %>
   </div>

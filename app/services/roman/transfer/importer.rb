@@ -81,8 +81,11 @@ module Roman
         open_run(ingestion)
         update(CorpusVersion, corpus_id, "pipeline_run_id" => map("pipeline_runs", ingestion["id"]), "status" => "chunking")
 
-        table("chapters").each do |row|
-          @ids["chapters"][row["id"]] = insert(Chapter, row.except("id").merge("corpus_version_id" => corpus_id))
+        table("chapters").sort_by { |row| row["position"].to_i }.each do |row|
+          @ids["chapters"][row["id"]] = insert(Chapter, row.except("id").merge(
+            "corpus_version_id" => corpus_id,
+            "parent_id" => map("chapters", row["parent_id"])
+          ))
         end
         table("chunks").each do |row|
           @ids["chunks"][row["id"]] = insert(Chunk, row.except("id").merge(

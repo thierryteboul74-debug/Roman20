@@ -13,6 +13,22 @@
     box-shadow: 0 0 0 3px rgba($prune, 0.3);
   }
 }
+// Bouton secondaire : présent mais discret, le bouton d'action principal reste la seule couleur pleine
+.btn-outline-primary,
+.btn-outline-secondary {
+  --bs-btn-color: #{$muted};
+  --bs-btn-bg: transparent;
+  --bs-btn-border-color: #{$line};
+  --bs-btn-hover-color: #{$prune};
+  --bs-btn-hover-bg: #{rgba($prune, 0.05)};
+  --bs-btn-hover-border-color: #{rgba($prune, 0.4)};
+  --bs-btn-active-color: #{$prune};
+  --bs-btn-active-bg: #{rgba($prune, 0.1)};
+  --bs-btn-active-border-color: #{rgba($prune, 0.5)};
+  --bs-btn-disabled-color: #{$muted};
+  --bs-btn-disabled-border-color: #{$line};
+  font-weight: 500;
+}
 // Bouton de suppression discret (contour rouge sombre)
 .btn-quiet-danger {
   border: 1px solid $danger-line;

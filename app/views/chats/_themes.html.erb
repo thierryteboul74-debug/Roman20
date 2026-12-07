@@ -1,7 +1,8 @@
 <%# Les thèmes pour démarrer : sur l'accueil d'une conversation vide, et dans le panneau des suggestions.
-    Sans « version alternative » : son seul accès est le bouton « Changer l'histoire ». %>
+    Sans « version alternative » : son seul accès est le bouton « Changer l'histoire ».
+    Sans « auteur » ni « personnage » : c'est le rôle de la sélection de persona, sous le titre du chat. %>
 <div class="chat-suggest__themes">
-  <% Chat::THEMES.except("alternative").each do |key, theme| %>
+  <% Chat::THEMES.except("alternative", "auteur", "personnage").each do |key, theme| %>
     <%= button_to theme[:label], theme_chat_path(chat), method: :patch,
           params: { theme: key },
           class: "btn btn-outline-primary btn-sm rounded-pill",
