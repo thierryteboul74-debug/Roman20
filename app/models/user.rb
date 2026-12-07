@@ -12,4 +12,7 @@ class User < ApplicationRecord
 
 
   validates :email, presence: true, uniqueness: true
+  
+  # Prénom et nom, ou nil s'ils ne sont pas renseignés
+  def full_name = [first_name, last_name].compact_blank.join(" ").presence
 end

@@ -108,6 +108,8 @@ Rails.application.routes.draw do
 
   # Roman 2.0 : tableau de bord du pipeline (livres de l'utilisateur et état de leur traitement)
   get "pipeline", to: "pipelines#index"
+  # Maintenance (administrateur) : demandes de suppression de livres en attente
+  get "maintenance", to: "maintenance#index"
   # Roman 2.0 : données JSON de la page du graphe (utilisateurs connectés)
   namespace :api, defaults: { format: :json } do
     namespace :v1 do

@@ -121,6 +121,19 @@
         <% end %>
       </li>
       <% end %>
+      <% if policy(DeletionRequest).index? %>
+      <li>
+        <%# Maintenance : demandes de suppression de livres ; le rond indique celles qui ne sont pas traitées %>
+        <% pending_count = DeletionRequest.pending.count %>
+        <%= link_to maintenance_path, title: "Maintenance",
+              class: class_names("app-navbar__tab", "app-navbar__tab--maintenance", "is-active": controller_name == "maintenance") do %>
+          <i class="fa-solid fa-screwdriver-wrench" aria-hidden="true"></i><span>Maintenance</span>
+          <% if pending_count.positive? %>
+            <span class="app-navbar__badge" aria-label="<%= pending_count %> demande(s) non traitée(s)"><%= pending_count %></span>
+          <% end %>
+        <% end %>
+      </li>
+      <% end %>
     </ul>
 
     <%# Analyses de PDF en cours : suivies en direct, affichées uniquement pendant l'analyse %>
