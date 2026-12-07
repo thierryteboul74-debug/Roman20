@@ -5,8 +5,18 @@ class DeletionRequestPolicy < ApplicationPolicy
     user&.admin? || false
   end
 
-  # Ouvrir une demande pour la traiter (étape 4)
+  # Ouvrir une demande pour la traiter
   def show?
+    user&.admin? || false
+  end
+
+  # Supprimer le livre demandé
+  def approve?
+    user&.admin? || false
+  end
+
+  # Refuser la demande
+  def refuse?
     user&.admin? || false
   end
 end

@@ -153,7 +153,8 @@ class BooksController < ApplicationController
                          status: :see_other
     end
 
-    Roman::BookPurge.call(@book)
+     # Supprime le livre, prévient les lecteurs et clôt la demande de suppression éventuelle
+    BookDeletion.call(@book, admin: current_user)
     redirect_to books_path, notice: "« #{@book.title} » a été supprimé définitivement.", status: :see_other
   rescue Roman::BookPurge::Refused => e
     redirect_to confirm_destroy_book_path(@book), alert: e.message, status: :see_other

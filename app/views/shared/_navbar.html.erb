@@ -116,7 +116,7 @@
       <li>
         <%# Roman 2.0 : import des PDF et suivi du pipeline %>
         <%= link_to pipeline_path, title: "Pipeline",
-              class: class_names("app-navbar__tab", "is-active": controller_name.in?(%w[pipelines corpus_versions])) do %>
+              class: class_names("app-navbar__tab", "app-navbar__tab--maintenance", "is-active": controller_name.in?(%w[maintenance deletion_requests])) do %>
           <i class="fa-solid fa-gears" aria-hidden="true"></i><span>Pipeline</span>
         <% end %>
       </li>

@@ -110,6 +110,13 @@ Rails.application.routes.draw do
   get "pipeline", to: "pipelines#index"
   # Maintenance (administrateur) : demandes de suppression de livres en attente
   get "maintenance", to: "maintenance#index"
+  # Traiter une demande de suppression (administrateur) : la voir, supprimer le livre ou refuser
+  resources :deletion_requests, only: [:show] do
+    member do
+      post :approve # supprime le livre, prévient les lecteurs, clôt la demande
+      post :refuse  # refuse la demande, prévient le lecteur qui l'a faite
+    end
+  end
   # Roman 2.0 : données JSON de la page du graphe (utilisateurs connectés)
   namespace :api, defaults: { format: :json } do
     namespace :v1 do

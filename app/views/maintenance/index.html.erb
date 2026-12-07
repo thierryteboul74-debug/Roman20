@@ -16,8 +16,8 @@
     <ul class="maintenance-list">
       <% @requests.each do |request| %>
         <li>
-          <%# Provisoire : mène à la page de confirmation actuelle. L'étape 4 le remplace par la page de la demande %>
-          <%= link_to confirm_destroy_book_path(request.book), class: "maintenance-row" do %>
+          <%# Mène à la page de la demande : haut de la fiche du livre, suppression ou refus %>
+          <%= link_to deletion_request_path(request), class: "maintenance-row" do %>
             <span class="maintenance-row__body">
               <span class="maintenance-row__text">
               <% if request.user.full_name.present? %>

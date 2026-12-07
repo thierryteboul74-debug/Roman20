@@ -51,7 +51,7 @@
     <i class="fa-regular fa-clock" aria-hidden="true"></i>
     <% if policy(book).destroy? %>
       <span><strong>Demande de suppression en cours</strong> (de <%= pending.user.email %>, motif : <%= pending.reason_label.downcase %>).</span>
-      <%= link_to "Voir la demande", confirm_destroy_book_path(book), class: "btn btn-sm btn-outline-primary" %>
+     <%= link_to "Voir la demande", deletion_request_path(pending), class: "btn btn-sm btn-outline-primary" %>
     <% elsif pending.user_id == current_user.id %>
       <span><strong>Ta demande de suppression a été envoyée.</strong> L'administrateur va l'examiner ; le livre reste disponible en attendant sa réponse.</span>
     <% else %>

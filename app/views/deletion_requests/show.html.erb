@@ -1,0 +1,81 @@
+<%# Traiter une demande de suppression (administrateur) : GET /deletion_requests/:id
+    @deletion_request, @book, @purge et @inventory viennent de DeletionRequestsController#show %>
+<% content_for :title, "Demande de suppression" %>
+<% roman_design_assets %>
+<div class="page">
+  <%= link_to maintenance_path, class: "back-link" do %>
+    <i class="fa-solid fa-arrow-left" aria-hidden="true"></i> Maintenance
+  <% end %>
+
+  <%# Qui demande, pourquoi, quand %>
+  <div class="request-card">
+    <p class="request-card__who">
+      <% if @deletion_request.user.full_name.present? %>
+        <strong><%= @deletion_request.user.full_name %></strong> (<%= @deletion_request.user.email %>)
+      <% else %>
+        <strong><%= @deletion_request.user.email %></strong>
+      <% end %>
+      a demandé la suppression de ce livre.
+    </p>
+    <p class="request-card__meta">
+      Motif : <strong><%= @deletion_request.reason_label %></strong>
+      · le <%= @deletion_request.created_at.strftime("%d/%m/%Y") %>
+    </p>
+  </div>
+
+  <%# Haut de la fiche du livre %>
+  <section class="book-hero book-hero--compact">
+    <div class="book-hero__cover-wrap">
+      <% if @book.image.present? %>
+        <%= image_tag @book.image, alt: "Couverture de #{@book.title}", class: "book-hero__cover" %>
+      <% else %>
+        <div class="book-hero__cover book-hero__cover--empty" aria-hidden="true"><i class="fa-solid fa-book"></i></div>
+      <% end %>
+    </div>
+    <div class="book-hero__content">
+      <% if @book.genres.any? %>
+        <div class="chips">
+          <% @book.genres.each do |genre| %>
+            <span class="chip"><%= genre.name %></span>
+          <% end %>
+        </div>
+      <% end %>
+      <h1 class="book-hero__title"><%= @book.title %></h1>
+      <% facts = {
+           "Auteur" => (@book.author.full_name unless @book.author.unknown?),
+           "Parution" => @book.publication_year,
+           "Pages" => @book.page_number
+         }.select { |_label, value| value.present? } %>
+      <% if facts.any? %>
+        <dl class="book-facts">
+          <% facts.each do |label, value| %>
+            <div class="book-facts__item">
+              <dt><%= label %></dt>
+              <dd><%= value %></dd>
+            </div>
+          <% end %>
+        </dl>
+      <% end %>
+      <%= link_to "Voir la fiche complète du livre", book_path(@book), class: "btn btn-outline-primary btn-sm" %>
+    </div>
+  </section>
+
+  <%# Ce que la suppression va effacer, et la confirmation %>
+  <div class="rds request-confirm">
+    <div class="rds-frame">
+      <%= render "books/confirm_destroy_body",
+            book: @book, purge: @purge, inventory: @inventory,
+            form_url: approve_deletion_request_path(@deletion_request), form_method: :post,
+            cancel_url: maintenance_path, cancel_label: "Retour à la liste" %>
+
+      <%# Refuser : le livre reste au Catalogue et le lecteur est prévenu %>
+      <div class="request-refuse">
+        <div class="rds-section-title">Ou refuser la demande</div>
+        <p class="small text-muted">Le livre reste au Catalogue. <%= @deletion_request.user.full_name.presence || @deletion_request.user.email %> reçoit une notification.</p>
+        <%= button_to "Refuser la demande", refuse_deletion_request_path(@deletion_request),
+              method: :post, class: "btn btn-outline-primary",
+              form: { data: { turbo_confirm: "Refuser cette demande de suppression ?" } } %>
+      </div>
+    </div>
+  </div>
+</div>
