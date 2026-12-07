@@ -72,22 +72,7 @@ html.nav-collapsed .app-navbar--side .app-navbar__tab > .app-navbar__badge {
   }
 }
 
-// Page d'une demande : qui demande et pourquoi, haut de la fiche du livre, confirmation
-.request-card {
-  margin-bottom: 1.5rem;
-  padding: 1rem 1.25rem;
-  border: 1px solid $line;
-  border-radius: 12px;
-  background: rgba($prune, 0.06);
-  p {
-    margin: 0;
-  }
-  &__meta {
-    margin-top: 0.35rem !important;
-    color: $muted;
-    font-size: 0.9rem;
-  }
-}
+// Page d'une demande (cadre « rds » de la page de confirmation) : haut de la fiche du livre, refus
 // Version compacte du haut de la fiche : couverture plus petite
 .book-hero--compact {
   grid-template-columns: 160px 1fr;
@@ -98,9 +83,7 @@ html.nav-collapsed .app-navbar--side .app-navbar__tab > .app-navbar__badge {
     gap: 1rem;
   }
 }
-.request-confirm .rds-frame {
-  padding-inline: 0;
-}
+
 .request-refuse {
   margin-top: 2.5rem;
   padding-top: 1.5rem;
