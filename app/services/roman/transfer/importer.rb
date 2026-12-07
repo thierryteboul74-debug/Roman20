@@ -62,8 +62,11 @@ module Roman
         missing = @data["predicates"].map { |p| p["code"] } - Predicate.pluck(:code)
         raise Error, "prédicats absents : #{missing.join(', ')} (lancer bin/rails db:seed)" if missing.any?
 
+        # Déjà importé = ce PDF a déjà un graphe finalisé dans ce livre. Un corpus du même PDF dont le graphe
+        # n'a jamais abouti (traitement interrompu) ne bloque pas : l'import ajoute une version complète.
         sha = table("corpus_versions").first["source_sha256"]
-        return unless @book.corpus_versions.where(source_sha256: sha).where.not(status: "failed").exists?
+        same_pdf = @book.corpus_versions.where(source_sha256: sha).where.not(status: "failed")
+        return unless GraphVersion.where(corpus_version_id: same_pdf.select(:id), status: "finalized").exists?
 
         raise Error, "ce PDF est déjà importé pour « #{@book.title} » (même SHA-256) : rien à faire"
       end
