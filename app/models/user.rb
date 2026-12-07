@@ -7,6 +7,9 @@ class User < ApplicationRecord
   has_many :users_books, dependent: :destroy
   has_many :books, through: :users_books
   has_many :chats, dependent: :destroy
+  has_many :deletion_requests, dependent: :destroy
+  has_many :notifications, dependent: :destroy
+
 
   validates :email, presence: true, uniqueness: true
 end

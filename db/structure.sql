@@ -1269,6 +1269,46 @@ ALTER SEQUENCE public.corpus_versions_id_seq OWNED BY public.corpus_versions.id;
 
 
 --
+-- Name: deletion_requests; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.deletion_requests (
+    id bigint NOT NULL,
+    user_id bigint NOT NULL,
+    book_id bigint,
+    book_title character varying NOT NULL,
+    book_author character varying,
+    reason character varying NOT NULL,
+    status character varying DEFAULT 'pending'::character varying NOT NULL,
+    processed_by_id bigint,
+    processed_at timestamp(6) without time zone,
+    created_at timestamp(6) without time zone NOT NULL,
+    updated_at timestamp(6) without time zone NOT NULL,
+    CONSTRAINT deletion_requests_reason_values CHECK (((reason)::text = ANY ((ARRAY['non_exploitable'::character varying, 'personal_document'::character varying, 'other'::character varying])::text[]))),
+    CONSTRAINT deletion_requests_status_values CHECK (((status)::text = ANY ((ARRAY['pending'::character varying, 'deleted'::character varying, 'refused'::character varying])::text[])))
+);
+
+
+--
+-- Name: deletion_requests_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.deletion_requests_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: deletion_requests_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.deletion_requests_id_seq OWNED BY public.deletion_requests.id;
+
+
+--
 -- Name: entities; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -1648,6 +1688,42 @@ CREATE SEQUENCE public.messages_id_seq
 --
 
 ALTER SEQUENCE public.messages_id_seq OWNED BY public.messages.id;
+
+
+--
+-- Name: notifications; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.notifications (
+    id bigint NOT NULL,
+    user_id bigint NOT NULL,
+    kind character varying NOT NULL,
+    book_title character varying NOT NULL,
+    book_author character varying,
+    read_at timestamp(6) without time zone,
+    created_at timestamp(6) without time zone NOT NULL,
+    updated_at timestamp(6) without time zone NOT NULL,
+    CONSTRAINT notifications_kind_values CHECK (((kind)::text = ANY ((ARRAY['book_deleted'::character varying, 'request_refused'::character varying])::text[])))
+);
+
+
+--
+-- Name: notifications_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.notifications_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: notifications_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.notifications_id_seq OWNED BY public.notifications.id;
 
 
 --
@@ -2540,6 +2616,13 @@ ALTER TABLE ONLY public.corpus_versions ALTER COLUMN id SET DEFAULT nextval('pub
 
 
 --
+-- Name: deletion_requests id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.deletion_requests ALTER COLUMN id SET DEFAULT nextval('public.deletion_requests_id_seq'::regclass);
+
+
+--
 -- Name: entities id; Type: DEFAULT; Schema: public; Owner: -
 --
 
@@ -2600,6 +2683,13 @@ ALTER TABLE ONLY public.message_sources ALTER COLUMN id SET DEFAULT nextval('pub
 --
 
 ALTER TABLE ONLY public.messages ALTER COLUMN id SET DEFAULT nextval('public.messages_id_seq'::regclass);
+
+
+--
+-- Name: notifications id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.notifications ALTER COLUMN id SET DEFAULT nextval('public.notifications_id_seq'::regclass);
 
 
 --
@@ -2894,6 +2984,14 @@ ALTER TABLE ONLY public.corpus_versions
 
 
 --
+-- Name: deletion_requests deletion_requests_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.deletion_requests
+    ADD CONSTRAINT deletion_requests_pkey PRIMARY KEY (id);
+
+
+--
 -- Name: entities entities_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -2963,6 +3061,14 @@ ALTER TABLE ONLY public.message_sources
 
 ALTER TABLE ONLY public.messages
     ADD CONSTRAINT messages_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: notifications notifications_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.notifications
+    ADD CONSTRAINT notifications_pkey PRIMARY KEY (id);
 
 
 --
@@ -3471,6 +3577,34 @@ CREATE UNIQUE INDEX index_corpus_versions_on_pipeline_run_id ON public.corpus_ve
 
 
 --
+-- Name: index_deletion_requests_on_book_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_deletion_requests_on_book_id ON public.deletion_requests USING btree (book_id);
+
+
+--
+-- Name: index_deletion_requests_on_processed_by_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_deletion_requests_on_processed_by_id ON public.deletion_requests USING btree (processed_by_id);
+
+
+--
+-- Name: index_deletion_requests_on_user_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_deletion_requests_on_user_id ON public.deletion_requests USING btree (user_id);
+
+
+--
+-- Name: index_deletion_requests_one_pending_per_book; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX index_deletion_requests_one_pending_per_book ON public.deletion_requests USING btree (book_id) WHERE ((status)::text = 'pending'::text);
+
+
+--
 -- Name: index_entities_on_graph_type_normalized_name; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -3685,6 +3819,13 @@ CREATE INDEX index_messages_on_chat_id ON public.messages USING btree (chat_id);
 --
 
 CREATE UNIQUE INDEX index_messages_on_chat_id_and_id ON public.messages USING btree (chat_id, id);
+
+
+--
+-- Name: index_notifications_on_user_id_and_read_at; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_notifications_on_user_id_and_read_at ON public.notifications USING btree (user_id, read_at);
 
 
 --
@@ -4613,6 +4754,14 @@ ALTER TABLE ONLY public.exploration_events
 
 
 --
+-- Name: deletion_requests fk_rails_0aa4839f87; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.deletion_requests
+    ADD CONSTRAINT fk_rails_0aa4839f87 FOREIGN KEY (user_id) REFERENCES public.users(id) ON DELETE CASCADE;
+
+
+--
 -- Name: chapters fk_rails_0baf86d10d; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -4666,6 +4815,14 @@ ALTER TABLE ONLY public.artefacts
 
 ALTER TABLE ONLY public.solid_queue_recurring_executions
     ADD CONSTRAINT fk_rails_318a5533ed FOREIGN KEY (job_id) REFERENCES public.solid_queue_jobs(id) ON DELETE CASCADE;
+
+
+--
+-- Name: deletion_requests fk_rails_39212387be; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.deletion_requests
+    ADD CONSTRAINT fk_rails_39212387be FOREIGN KEY (book_id) REFERENCES public.books(id) ON DELETE SET NULL;
 
 
 --
@@ -4749,6 +4906,14 @@ ALTER TABLE ONLY public.solid_queue_batch_executions
 
 
 --
+-- Name: deletion_requests fk_rails_80ab2ac3b7; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.deletion_requests
+    ADD CONSTRAINT fk_rails_80ab2ac3b7 FOREIGN KEY (processed_by_id) REFERENCES public.users(id) ON DELETE SET NULL;
+
+
+--
 -- Name: solid_queue_ready_executions fk_rails_81fcbd66af; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -4826,6 +4991,14 @@ ALTER TABLE ONLY public.exploration_events
 
 ALTER TABLE ONLY public.book_genres
     ADD CONSTRAINT fk_rails_ac5841e6a0 FOREIGN KEY (genre_id) REFERENCES public.genres(id);
+
+
+--
+-- Name: notifications fk_rails_b080fb4855; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.notifications
+    ADD CONSTRAINT fk_rails_b080fb4855 FOREIGN KEY (user_id) REFERENCES public.users(id) ON DELETE CASCADE;
 
 
 --
@@ -4931,6 +5104,8 @@ ALTER TABLE ONLY public.relations
 SET search_path TO "$user", public;
 
 INSERT INTO "schema_migrations" (version) VALUES
+('20261207124938'),
+('20261207124928'),
 ('20261206083351'),
 ('20261205130000'),
 ('20261205120000'),

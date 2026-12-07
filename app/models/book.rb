@@ -9,6 +9,9 @@ class Book < ApplicationRecord
 
   has_many :chats, dependent: :destroy
 
+  # Demandes de suppression : elles gardent le titre et l'auteur, et book_id passe à NULL quand le livre est supprimé.
+  has_many :deletion_requests, dependent: :nullify
+
   # Import automatique : illustration de la 1re page du PDF, couverture de repli si Open Library n'en a pas
   # (Roman::Catalog::PdfCover). Active Storage : aucune colonne ajoutée. Service « covers » : Cloudinary en
   # production (config/storage.yml). Supprimée après l'enrichissement si elle n'est pas la couverture retenue.
