@@ -1,8 +1,6 @@
-<%# Police des réponses (lecture longue, rendu « livre ») %>
 <% content_for :head do %>
   <%# Pas de copie en mémoire : une page restaurée (« Retour ») pourrait montrer une conversation supprimée %>
   <meta name="turbo-cache-control" content="no-cache">
-  <link href="https://fonts.googleapis.com/css2?family=Lora:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
 <% end %>
 
 <%= turbo_stream_from @chat %>

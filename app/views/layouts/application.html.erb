@@ -45,6 +45,8 @@
     <% end %>
     <%# Compagnon de lecture : au-dessus des pages, conservé d'une page à l'autre %>
     <%= render "shared/companion" if user_signed_in? %>
+    <%# Roman, le guide : bulle d'aide de chaque page (clic sur le compagnon) et tuto d'accueil %>
+    <%= render "shared/roman_guide" if user_signed_in? %>
     <%# Confirmations (data-turbo-confirm) : fenêtre de l'application plutôt que celle du navigateur %>
     <%= render "shared/confirm_dialog" %>
   </body>
