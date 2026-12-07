@@ -12,17 +12,6 @@ if CorpusVersion.exists?
         "Pour repartir de zéro : bin/rails db:reset (le PDF devra être retraité, appels IA payants)."
 end
 
-puts "Cleaning database..."
-
-UsersBook.destroy_all
-BookGenre.destroy_all
-Book.destroy_all
-Author.destroy_all
-Genre.destroy_all
-User.destroy_all
-
-puts "Database cleaned!"
-
 
 # ==========================================
 # 1. USERS
@@ -30,7 +19,7 @@ puts "Database cleaned!"
 
 puts "Creating users..."
 
-lucas = User.create!(
+lucas = User.find_or_create_by!(
   first_name: "Lucas",
   last_name: "Martin",
   email: "lucas@example.com",
@@ -38,7 +27,7 @@ lucas = User.create!(
   language: "fr"
 )
 
-emma = User.create!(
+emma = User.find_or_create_by!(
   first_name: "Emma",
   last_name: "Dubois",
   email: "emma@example.com",
@@ -54,7 +43,7 @@ emma = User.create!(
 
 puts "Creating authors..."
 
-jules_verne = Author.create!(
+jules_verne = Author.find_or_create_by!(
   first_name: "Jules",
   last_name: "Verne",
   bio: "Écrivain français né en 1828 et mort en 1905.
@@ -62,7 +51,7 @@ jules_verne = Author.create!(
   d'anticipation scientifique."
 )
 
-lewis_carroll = Author.create!(
+lewis_carroll = Author.find_or_create_by!(
   first_name: "Lewis",
   last_name: "Carroll",
   bio: "Écrivain et mathématicien britannique né
@@ -78,10 +67,10 @@ lewis_carroll = Author.create!(
 
 puts "Creating genres..."
 
-aventure = Genre.create!(name: "Aventure")
-fantastique = Genre.create!(name: "Fantastique")
-classique = Genre.create!(name: "Classique")
-jeunesse = Genre.create!(name: "Jeunesse")
+aventure = Genre.find_or_create_by!(name: "Aventure")
+fantastique = Genre.find_or_create_by!(name: "Fantastique")
+classique = Genre.find_or_create_by!(name: "Classique")
+jeunesse = Genre.find_or_create_by!(name: "Jeunesse")
 
 
 # ==========================================
@@ -90,7 +79,7 @@ jeunesse = Genre.create!(name: "Jeunesse")
 
 puts "Creating books..."
 
-tour_du_monde = Book.create!(
+tour_du_monde = Book.find_or_create_by!(
   title: "Le Tour du monde en quatre-vingts jours",
   awards: nil,
   description: "Phileas Fogg, un gentleman britannique,
@@ -105,7 +94,7 @@ tour_du_monde = Book.create!(
   image: "https://m.media-amazon.com/images/I/514+ORtNKBL._SY445_SX342_ML2_.jpg"
 )
 
-alice = Book.create!(
+alice = Book.find_or_create_by!(
   title: "Alice au pays des merveilles",
   awards: nil,
   description: "Alice, une jeune fille curieuse, suit
@@ -120,7 +109,7 @@ alice = Book.create!(
 
 )
 
-miroir = Book.create!(
+miroir = Book.find_or_create_by!(
   title: "De l'autre côté du miroir",
   awards: nil,
   description: "Alice traverse le miroir de son salon et
@@ -142,31 +131,31 @@ miroir = Book.create!(
 
 puts "Creating users_books..."
 
-UsersBook.create!(
+UsersBook.find_or_create_by!(
   user: lucas,
   book: tour_du_monde
 )
 
-UsersBook.create!(
+UsersBook.find_or_create_by!(
   user: lucas,
   book: alice
 )
 
-UsersBook.create!(
+UsersBook.find_or_create_by!(
   user: emma,
   book: tour_du_monde
 )
 
-UsersBook.create!(
+UsersBook.find_or_create_by!(
   user: emma,
   book: alice
 )
 
-UsersBook.create!(
+UsersBook.find_or_create_by!(
   user: lucas,
   book: miroir
 )
-UsersBook.create!(
+UsersBook.find_or_create_by!(
   user: emma,
   book: miroir
 )
@@ -179,27 +168,27 @@ UsersBook.create!(
 
 puts "Creating book_genres..."
 
-BookGenre.create!(
+BookGenre.find_or_create_by!(
   genre: aventure,
   book: tour_du_monde
 )
 
-BookGenre.create!(
+BookGenre.find_or_create_by!(
   genre: classique,
   book: tour_du_monde
 )
 
-BookGenre.create!(
+BookGenre.find_or_create_by!(
   genre: fantastique,
   book: alice
 )
 
-BookGenre.create!(
+BookGenre.find_or_create_by!(
   genre: classique,
   book: alice
 )
 
-BookGenre.create!(
+BookGenre.find_or_create_by!(
   genre: jeunesse,
   book: alice
 )
