@@ -1,5 +1,12 @@
-<%# Affiché sous la réponse pendant que l'IA écrit et prépare les suggestions suivantes %>
-<p class="chat-suggest__loading">
-  <span class="spinner-grow spinner-grow-sm" role="status"></span>
-  Je prépare des suggestions de questions…
-</p>
+<%# Roman 2.0 : indicateur de génération des suggestions
+    intégré à la barre d'écriture. %>
+
+<div class="chat-suggest__toggle chat-suggest__toggle--loading"
+     role="status"
+     aria-label="Préparation des suggestions de questions"
+     title="Je prépare des suggestions de questions…">
+
+  <span class="spinner-border spinner-border-sm"
+        aria-hidden="true"></span>
+
+</div>

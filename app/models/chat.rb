@@ -3,18 +3,7 @@ class Chat < ApplicationRecord
 
   # Les thèmes proposés pour guider l'utilisateur.
   # focus : ce sur quoi l'IA doit orienter ses questions pour ce thème.
-  THEMES = {
-    "histoire" => { label: "Découvrir l'histoire",
-                    focus: "l'intrigue, les événements marquants, les rebondissements et la fin" },
-    "univers" => { label: "Découvrir l'univers",
-                   focus: "les lieux, l'époque, l'atmosphère et les règles du monde du livre" },
-    "auteur" => { label: "Échanger avec l'auteur",
-                  focus: "l'auteur, ses intentions, sa vie et le contexte d'écriture du livre" },
-    "personnage" => { label: "Échanger avec un personnage",
-                      focus: "les personnages, leurs motivations, leurs relations et leur évolution" },
-    "alternative" => { label: "Créer une version alternative",
-                       focus: "des scénarios « et si… ? » qui changent un élément de l'histoire" }
-  }.freeze
+  # Thème sélectionné par défaut dans les conversations classiques.
 
   MODES = %w[discussion alternative].freeze
 
@@ -63,8 +52,6 @@ class Chat < ApplicationRecord
 
   has_many :messages, dependent: :destroy
   has_many :artefacts, dependent: :destroy
-
-  validates :theme, inclusion: { in: THEMES.keys }, allow_nil: true
   validates :mode, inclusion: { in: MODES }
   validates :alteration_type, inclusion: { in: ALTERATION_TYPES.keys }, allow_nil: true
 
@@ -88,17 +75,23 @@ class Chat < ApplicationRecord
     title.blank? || title == DEFAULT_TITLE || title.start_with?("Conversation du ")
   end
 
-  def theme_label
-    THEMES.dig(theme, :label)
-  end
-
   # Les pistes à afficher : celles de la dernière réponse de l'assistant,
   # ou, pour une histoire alternative pas encore commencée, ses points de départ.
+  # Retourne les suggestions adaptées à l'état de la conversation.
   def current_suggestions
     last_answer = messages.where(role: "assistant").order(:id).last
-    return last_answer.suggestions if last_answer&.suggestions.present?
-    return Array(setup["starters"]) if alternative? && last_answer.nil?
 
-    []
+    # Suggestions générées après la dernière réponse.
+    return last_answer.suggestions if last_answer&.suggestions.present?
+
+    # Aucune suggestion pendant la génération d'une réponse.
+    return [] if last_answer.present?
+
+    # Premières suggestions selon le mode de conversation.
+    if alternative?
+      Array(setup["starters"])
+    else
+      Array(setup["discovery_questions"])
+    end
   end
 end

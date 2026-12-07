@@ -87,8 +87,6 @@ Rails.application.routes.draw do
 
   resources :chats, only: [:destroy] do
     member do
-      patch :theme              # Choisir un thème de questions
-      patch :toggle_suggestions # Mode libre on/off
       patch :persona            # Qui répond : Narrateur, Auteur ou un personnage
       patch :spoiler_guard      # Anti-spoiler (marque-page) on/off pour cette conversation
     end

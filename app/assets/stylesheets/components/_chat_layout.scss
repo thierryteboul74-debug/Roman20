@@ -2,10 +2,8 @@
 // L'historique des conversations est un sous-menu de la barre latérale (components/_navbar.scss, .nav-history).
 // Utilise la palette et les mixins de la charte (config/_colors.scss, _mixins.scss).
 // Le HTML est dans app/views/chats/show.html.erb
-
 $chat-navbar-height: 68px; // barre du haut, sur téléphone seulement (navigation à gauche sinon)
 $reading-width: 720px;
-
 .chat-app {
   display: flex;
   height: 100vh;
@@ -16,7 +14,6 @@ $reading-width: 720px;
     height: calc(100dvh - #{$chat-navbar-height});
   }
   background: $cream;
-
   // ---------- Colonne principale
   &__main {
     flex: 1;
@@ -24,7 +21,6 @@ $reading-width: 720px;
     display: flex;
     flex-direction: column;
   }
-
   // Trois zones : compagnon de lecture | titre au centre | actions. Les deux côtés se partagent la place
   // restante : le titre reste centré tant que les actions ne débordent pas.
   &__header {
@@ -135,7 +131,6 @@ $reading-width: 720px;
   &__new-icon:hover .fa-plus { background: $prune-dark; }
   // Historique : sur téléphone seulement (ordinateur : sous-menu de la barre latérale)
   &__open-sidebar { display: none; }
-
   // ---------- Zone de lecture : une colonne centrée de la largeur d'une page de livre
   &__reading {
     // clamp() et non max() : le compresseur Sass de production interprète max() comme une fonction Sass et échoue sur calc()
@@ -157,7 +152,7 @@ $reading-width: 720px;
     flex-direction: column;
     gap: 1.4rem;
   }
-  // Conversation vide : l'accueil et les thèmes sont centrés verticalement
+  // Conversation vide : l'accueil est centré verticalement
   &__messages:has(#welcome) { justify-content: center; }
   &__bottom {
     display: flex;
@@ -165,7 +160,6 @@ $reading-width: 720px;
     gap: 0.6rem;
     padding-bottom: 1.25rem;
   }
-
   // ---------- Messages : la question en bulle, la réponse comme une page
   .message { max-width: 85%; }
   .message--assistant {
@@ -178,7 +172,6 @@ $reading-width: 720px;
     font-size: 1.05rem;
     line-height: 1.75;
   }
-
   // ---------- Téléphone
   @include on-mobile {
     &__open-sidebar { display: grid; }
@@ -188,7 +181,6 @@ $reading-width: 720px;
     &__conversation { font-size: 1.1rem; }
   }
 }
-
 
 // ---------- Accueil d'une conversation vide
 .chat-empty {
@@ -208,18 +200,19 @@ $reading-width: 720px;
   li { margin-bottom: 0.25rem; }
   strong { font-weight: 600; }
 }
+
 .message-heading {
   margin-bottom: 0.6rem;
   font-family: $headers-font;
   font-size: 1.1rem;
   font-weight: 600;
 }
+
 // Citations (> …) des réponses. Extrait du livre : une « page » du roman, guillemet ouvrant, mention discrète.
 // Note (« Ce qui a changé : »…) : encadré sobre, sans guillemet (ce n'est pas le texte du livre).
 .message-quote {
   margin: 1.1rem 0;
   font-size: 0.98rem;
-
   &--excerpt {
     position: relative;
     padding: 0.9rem 1.25rem 0.75rem 3.1rem;
@@ -231,7 +224,6 @@ $reading-width: 720px;
     font-style: italic;
     line-height: 1.7;
     box-shadow: 0 1px 2px rgba($ink, 0.04);
-
     &::before {
       content: "\00AB"; // «
       position: absolute;
@@ -257,7 +249,6 @@ $reading-width: 720px;
     }
     strong { font-weight: 600; }
   }
-
   &--note {
     padding: 0.6rem 1rem;
     border-left: 3px solid $prune;
@@ -268,6 +259,7 @@ $reading-width: 720px;
     strong { color: $ink; }
   }
 }
+
 // Citation du livre dans une phrase (« … ») : fond doux de la palette, reconnaissable d'un coup d'œil
 .message-citation {
   padding: 0.05em 0.3em;
@@ -278,6 +270,7 @@ $reading-width: 720px;
   -webkit-box-decoration-break: clone;
   box-decoration-break: clone; // fond conservé sur chaque ligne d'une citation longue
 }
+
 .message-actions {
   display: flex;
   gap: 1rem;
@@ -314,90 +307,351 @@ $reading-width: 720px;
   &:hover { background: $peach; color: $prune; }
 }
 
-// ---------- Suggestions de questions : bouton à droite, en dehors de la colonne de lecture,
-// au-dessus de la barre de saisie ; le panneau se déroule vers le haut
-.chat-app__bottom { position: relative; }
-.chat-suggest {
-  position: absolute;
-  right: 1.5rem;
-  bottom: calc(100% + 0.75rem);
+// ---------- Suggestions intégrées à la barre d'écriture
+.chat-app__bottom {
+  position: relative;
+  flex-shrink: 0;
   z-index: 20;
-  form { margin: 0; }
-  &__box { position: relative; }
-  &__toggle {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.5rem;
-    padding: 0.45rem 0.9rem;
-    border: 1px solid $line;
-    border-radius: 999px;
-    background: $surface;
-    box-shadow: 0 4px 14px rgba($ink, 0.08);
-    color: $prune;
-    font-size: 0.85rem;
-    font-weight: 600;
-    cursor: pointer;
-    list-style: none;
-    &::-webkit-details-marker { display: none; }
-    &:hover { background: $sand; }
-    @include focus-ring;
+}
+
+.chat-composer {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 0.75rem;
+  > .chat-form {
+    display: contents;
   }
-  &__chevron { font-size: 0.7rem; transition: transform 0.15s; }
-  &__box[open] &__chevron { transform: rotate(180deg); }
-  &__box[open] &__toggle { background: $sand; border-color: $prune; }
-  &__panel {
-    position: absolute;
-    right: 0;
-    bottom: calc(100% + 0.5rem);
-    width: 340px;
-    max-width: 85vw;
-    max-height: 55vh;
-    overflow-y: auto;
-    display: flex;
-    flex-direction: column;
-    gap: 0.4rem;
-    padding: 0.9rem;
-    border: 1px solid $line;
-    border-radius: 16px;
-    background: $surface;
-    box-shadow: 0 12px 40px rgba($ink, 0.15);
+  .chat-form__form {
+    display: contents;
   }
-  &__title { margin: 0 0 0.2rem; color: $muted; font-size: 0.8rem; font-weight: 600; }
-  &__question {
-    width: 100%;
-    padding: 0.55rem 0.9rem;
-    border: 1px solid $line;
-    border-radius: 12px;
-    background: $cream;
-    color: $ink;
-    font-size: 0.88rem;
-    text-align: left;
-    @include focus-ring;
-    &:hover { border-color: $prune; background: $sand; }
-  }
-  &__themes { display: flex; flex-wrap: wrap; gap: 0.5rem; }
-  &__footer {
-    display: flex;
-    gap: 1.2rem;
-    margin-top: 0.3rem;
-    button {
-      padding: 0;
-      border: none;
-      background: none;
-      color: $muted;
-      font-size: 0.8rem;
-      &:hover { color: $prune; text-decoration: underline; }
+  .chat-form__field {
+    grid-column: 1;
+    grid-row: 1;
+    min-width: 0;
+    margin: 0 !important;
+    textarea {
+      display: block;
+      box-sizing: border-box;
+      width: 100%;
+      height: 76px;
+      min-height: 76px;
+      resize: none;
+      margin: 0;
+      padding: 13px 4.5rem 13px 18px;
+      line-height: 24px;
+      &:placeholder-shown {
+        padding-top: 25px;
+        padding-bottom: 25px;
+      }
     }
   }
-  &__loading {
+  .chat-form__send {
+    grid-column: 2;
+    grid-row: 1;
+    align-self: center;
+    height: 64px;
     margin: 0;
-    padding: 0.45rem 0.9rem;
-    border: 1px solid $line;
-    border-radius: 999px;
-    background: $surface;
-    color: $muted;
-    font-size: 0.8rem;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    white-space: nowrap;
+  }
+  &__suggestions {
+    position: relative;
+    grid-column: 1;
+    grid-row: 1;
+    align-self: stretch;
+    min-width: 0;
+    pointer-events: none;
+    z-index: 2;
   }
 }
-// Sur l'accueil d'une conversation vide, les thèmes sont centrés
-.chat-empty .chat-suggest__themes { justify-content: center; margin-top: 1.2rem; }
+
+// ---------- Bouton et volet de suggestions
+.chat-composer {
+  .chat-suggest {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    form {
+      margin: 0;
+    }
+    &__box {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+    }
+    // Ampoule intégrée au champ de saisie
+    &__toggle {
+      position: absolute;
+      right: 0.6rem;
+      top: 50%;
+      bottom: auto;
+      transform: translateY(-50%);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.4rem;
+      width: 52px;
+      height: 44px;
+      padding: 0;
+      border: 1px solid transparent;
+      border-radius: 12px;
+      background: $sand;
+      color: $prune;
+      cursor: pointer;
+      pointer-events: auto;
+      list-style: none;
+      transition:
+        background 0.2s ease,
+        border-color 0.2s ease;
+      &::-webkit-details-marker {
+        display: none;
+      }
+      &::marker {
+        content: "";
+      }
+      &:hover {
+        background: $peach;
+        border-color: rgba($prune, 0.2);
+      }
+      @include focus-ring;
+    }
+    &__bulb {
+      font-size: 1.2rem;
+    }
+    &__chevron {
+      font-size: 0.65rem;
+      transition: transform 0.25s ease;
+    }
+    &__box[open] .chat-suggest__chevron {
+      transform: rotate(180deg);
+    }
+    &__box[open] .chat-suggest__toggle {
+      background: $peach;
+      border-color: $prune;
+    }
+    // Volet déroulant vers le haut
+    &__panel {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: calc(100% + 0.65rem);
+      width: 100%;
+      max-height: 55vh;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 0.65rem;
+      padding: 1rem;
+      border: 1px solid $line;
+      border-radius: 16px;
+      background: $surface;
+      box-shadow: 0 12px 40px rgba($ink, 0.15);
+      pointer-events: auto;
+      transform-origin: bottom center;
+    }
+    &__box:not([open]) .chat-suggest__panel {
+      display: none;
+    }
+    &__box[open] .chat-suggest__panel {
+      animation: chat-suggestions-open 0.25s ease-out;
+    }
+    &__title {
+      margin: 0 0 0.2rem;
+      color: $prune;
+      font-size: 0.85rem;
+      font-weight: 600;
+    }
+    &__questions {
+      display: flex;
+      flex-direction: column;
+      gap: 0.5rem;
+    }
+    // Questions cliquables
+    &__question {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      width: 100%;
+      padding: 0.75rem 0.85rem;
+      border: 1px solid $line;
+      border-radius: 12px;
+      background: $cream;
+      color: $ink;
+      font-size: 0.88rem;
+      text-align: left;
+      cursor: pointer;
+      transition:
+        background 0.2s ease,
+        border-color 0.2s ease;
+      > i {
+        flex-shrink: 0;
+        color: $prune;
+      }
+      > span {
+        flex: 1;
+        min-width: 0;
+        overflow-wrap: anywhere;
+      }
+      &:hover {
+        border-color: $prune;
+        background: $sand;
+      }
+      @include focus-ring;
+    }
+    &__category-icon {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex: 0 0 1.5rem;
+      width: 1.5rem;
+      font-size: 1.1rem;
+      color: $prune;
+      line-height: 1;
+    }
+    &__arrow {
+      opacity: 0.5;
+      font-size: 0.75rem;
+    }
+    &__question:hover .chat-suggest__arrow {
+      opacity: 1;
+    }
+    &__footer {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.6rem 1.2rem;
+      padding-top: 0.65rem;
+      border-top: 1px solid $line;
+      button {
+        padding: 0;
+        border: none;
+        background: none;
+        color: $muted;
+        font-size: 0.75rem;
+        cursor: pointer;
+        &:hover {
+          color: $prune;
+          text-decoration: underline;
+        }
+      }
+    }
+    &__toggle--loading {
+      cursor: default;
+      color: $prune;
+      pointer-events: none;
+    }
+    &__toggle--disabled {
+      background: transparent;
+      color: $muted;
+      opacity: 0.65;
+      &:hover {
+        opacity: 1;
+        background: $sand;
+      }
+    }
+  }
+  // Réactivation des suggestions
+  .chat-suggest-toggle {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    &__form {
+      margin: 0;
+    }
+  }
+  // Adaptation aux petits écrans
+  @include on-mobile {
+    column-gap: 0.5rem;
+    .chat-form__field textarea {
+      padding-right: 3.75rem;
+    }
+    .chat-suggest__toggle {
+      right: 0.4rem;
+      width: 44px;
+    }
+    .chat-suggest__panel {
+      padding: 0.75rem;
+    }
+    .chat-suggest__question {
+      padding: 0.65rem;
+    }
+  }
+}
+
+// Animation d'ouverture du volet
+@keyframes chat-suggestions-open {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scaleY(0.94);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scaleY(1);
+  }
+}
+
+// Accessibilité : réduction des animations
+@media (prefers-reduced-motion: reduce) {
+  .chat-composer {
+    .chat-suggest__panel {
+      animation: none !important;
+    }
+    .chat-suggest__chevron {
+      transition: none;
+    }
+  }
+}
+
+// ---------- Infobulle personnalisée des suggestions
+.chat-composer .chat-suggest__toggle[data-tooltip] {
+  &::before,
+  &::after {
+    position: absolute;
+    left: 50%;
+    transform: translateX(-50%);
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    transition: opacity 0.2s ease;
+    z-index: 31;
+  }
+  &::after {
+    content: attr(data-tooltip);
+    bottom: calc(100% + 20px);
+    padding: 0.45rem 0.85rem;
+    border-radius: 10px;
+    background: $prune;
+    color: $cream;
+    box-shadow: 0 4px 12px rgba($ink, 0.12);
+    font-family: $body-font;
+    font-size: 0.8rem;
+    font-weight: 500;
+    white-space: nowrap;
+  }
+  &::before {
+    content: "";
+    bottom: calc(100% + 13px);
+    border-left: 7px solid transparent;
+    border-right: 7px solid transparent;
+    border-top: 7px solid $prune;
+  }
+}
+
+.chat-composer .chat-suggest__box:not([open]) > .chat-suggest__toggle[data-tooltip] {
+  &:hover::before,
+  &:hover::after,
+  &:focus-visible::before,
+  &:focus-visible::after {
+    opacity: 1;
+    visibility: visible;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chat-composer .chat-suggest__toggle[data-tooltip] {
+    &::before, &::after { transition: none; }
+  }
+}
