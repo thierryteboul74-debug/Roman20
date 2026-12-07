@@ -287,26 +287,6 @@ $reading-width: 720px;
   }
 }
 
-// ---------- « Changer l'histoire » : un module à part, donc un style différent du bouton principal
-// (fond sable, bordure prune, icône baguette). Utilisé dans l'en-tête du chat et sur la page du livre.
-.btn-story {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.5rem;
-  padding: 0.45rem 1rem;
-  border: 1.5px solid $prune;
-  border-radius: 999px;
-  background: $sand;
-  color: $prune;
-  font-weight: 600;
-  text-decoration: none;
-  white-space: nowrap;
-  @include focus-ring;
-  i { font-size: 0.9em; }
-  // Au survol, le bouton s'assombrit légèrement (même logique que le bouton principal)
-  &:hover { background: $peach; color: $prune; }
-}
-
 // ---------- Suggestions intégrées à la barre d'écriture
 .chat-app__bottom {
   position: relative;

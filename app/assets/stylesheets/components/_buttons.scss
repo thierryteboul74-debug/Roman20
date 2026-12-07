@@ -1,6 +1,11 @@
-// Les couleurs et la forme en pilule viennent des variables Bootstrap
-// (config/_bootstrap_variables.scss). Ici : hauteur tactile et bouton de suppression.
+// Les boutons de l'application : tous au format du bouton « Changer l'histoire »
+// (pilule, bordure bordeaux de 1,5 px, texte gras). La couleur dit le rôle du bouton :
+//  - principal (btn-primary) : bordeaux plein, une seule action principale par écran ;
+//  - secondaire (btn-outline-primary, btn-outline-secondary, btn-story) : sable, bordure bordeaux ;
+//  - suppression (btn-quiet-danger) : contour rouge discret.
+// La forme en pilule et la graisse viennent aussi des variables Bootstrap (config/_bootstrap_variables.scss).
 .btn {
+  --bs-btn-border-width: 1.5px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -13,25 +18,57 @@
     box-shadow: 0 0 0 3px rgba($prune, 0.3);
   }
 }
-// Bouton secondaire : présent mais discret, le bouton d'action principal reste la seule couleur pleine
+
+// Bouton principal : bordeaux plein, plus foncé au survol
+.btn-primary {
+  --bs-btn-border-color: #{$prune};
+  --bs-btn-hover-bg: #{$prune-dark};
+  --bs-btn-hover-border-color: #{$prune-dark};
+  --bs-btn-active-bg: #{$prune-dark};
+  --bs-btn-active-border-color: #{$prune-dark};
+}
+
+// Boutons secondaires : sable à bordure bordeaux, comme « Changer l'histoire » ; un peu plus foncés au survol
 .btn-outline-primary,
 .btn-outline-secondary {
-  --bs-btn-color: #{$muted};
-  --bs-btn-bg: transparent;
-  --bs-btn-border-color: #{$line};
+  --bs-btn-color: #{$prune};
+  --bs-btn-bg: #{$sand};
+  --bs-btn-border-color: #{$prune};
   --bs-btn-hover-color: #{$prune};
-  --bs-btn-hover-bg: #{rgba($prune, 0.05)};
-  --bs-btn-hover-border-color: #{rgba($prune, 0.4)};
+  --bs-btn-hover-bg: #{$peach};
+  --bs-btn-hover-border-color: #{$prune};
   --bs-btn-active-color: #{$prune};
-  --bs-btn-active-bg: #{rgba($prune, 0.1)};
-  --bs-btn-active-border-color: #{rgba($prune, 0.5)};
+  --bs-btn-active-bg: #{$peach};
+  --bs-btn-active-border-color: #{$prune-dark};
   --bs-btn-disabled-color: #{$muted};
+  --bs-btn-disabled-bg: #{$sand};
   --bs-btn-disabled-border-color: #{$line};
-  font-weight: 500;
+  font-weight: 600;
 }
+
+// « Changer l'histoire » (lien sans la classe btn) : mêmes mesures que les autres boutons
+.btn-story {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: 44px;
+  padding: 0 1.4rem;
+  border: 1.5px solid $prune;
+  border-radius: 999px;
+  background: $sand;
+  color: $prune;
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+  @include focus-ring;
+  i { font-size: 0.9em; }
+  &:hover { background: $peach; color: $prune; }
+}
+
 // Bouton de suppression discret (contour rouge sombre)
 .btn-quiet-danger {
-  border: 1px solid $danger-line;
+  border: 1.5px solid $danger-line;
   background: transparent;
   color: $danger-ink;
   &:hover,
@@ -41,6 +78,7 @@
     color: $danger-ink;
   }
 }
+
 // button_to entoure chaque bouton d'un petit formulaire
 .button_to {
   margin: 0;
