@@ -28,12 +28,6 @@
           <i class="fa-regular fa-pen-to-square" aria-hidden="true"></i>
         <% end %>
       <% end %>
-      <%# Disposition de l'Explorer (explorer_layout_controller.js) : sans effet si le cadre est affiché ailleurs %>
-      <button type="button" class="graph__icon explorer-chat__tall" data-action="explorer-layout#toggleTall"
-              aria-label="Déplier ou replier la discussion" title="Déplier la discussion vers le haut / la replier">
-        <i class="fa-solid fa-caret-up explorer-chat__tall-on" aria-hidden="true"></i>
-        <i class="fa-solid fa-caret-down explorer-chat__tall-off" aria-hidden="true"></i>
-      </button>
       <%= render "graphs/maximize" %>
     </div>
   </header>

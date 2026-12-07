@@ -89,7 +89,7 @@ class Roman::GraphsTest < ActionDispatch::IntegrationTest
     assert_select ".entity-sheet", text: /Développer|Masquer/, count: 0
   end
 
-  test "Explorer : quatre zones, consignes et filtres à la demande" do
+  test "Explorer : frise escamotable en tête, puis information, chat et carte masquable ; consignes et filtres à la demande" do
     get book_graph_path(@book)
     assert_select ".explorer .explorer__story .book-strip"
     assert_select ".book-strip__title", "Voyage au fil du récit"
@@ -101,38 +101,43 @@ class Roman::GraphsTest < ActionDispatch::IntegrationTest
     assert_select ".book-strip__bar .presence__bar", story_chapters.count(&:leaf?)
     assert_select ".book-strip__bar .book-strip__marker.fa-bookmark", story_chapters.count(&:leaf?)
     assert_select ".book-strip__bars[data-book-strip-target=bars]", 1
-    assert_select ".book-strip__orientation[data-action='explorer-layout#toggleTimeline'][aria-pressed=false]"
+    assert_select ".book-strip__orientation", 0
     assert_select ".book-strip__bookmark[data-book-strip-target=bookmark][aria-pressed=false] i.fa-bookmark"
     assert_select ".book-strip__clear[data-book-strip-target=clear][aria-label='Afficher tout le livre'] i.fa-eraser"
     assert_select ".explorer .explorer__map svg[data-graph-target=svg]"
     assert_select ".explorer .explorer__sheet turbo-frame#entity_sheet"
     assert_select ".explorer__sheet > .explorer__sheet-toolbar .explorer__max--corner"
     assert_select ".explorer .explorer__chat turbo-frame#explorer_chat"
-    # Filtres verticaux à gauche derrière un bouton discret ; légende et aide accessibles depuis la carte
-    assert_select ".explorer__map .graph__overlay details.graph-help", /Double-clic/
-    assert_select ".explorer__map details.graph__overlay--filters[open]", 0
-    assert_select ".explorer__map details.graph__overlay--filters > summary", /Filtres/
-    assert_select ".explorer__map .graph__overlay--filters .graph-filters button[data-graph-target=typeToggle][aria-pressed=false]",
+    # Filtres derrière un bouton discret, en haut à droite de la carte ; ni légende ni mode d'emploi
+    assert_select ".graph-legend, .graph-help", 0
+    assert_select ".explorer__map .graph__overlay--end details.graph-filter-drawer:not([open]) > summary", /Filtres/
+    assert_select ".explorer__map .graph-filter-drawer .graph-filters button[data-graph-target=typeToggle][aria-pressed=false]",
                   GraphsHelper::ENTITY_TYPES.size
     assert_select ".graph-filters__active-count[data-active-count]", GraphsHelper::ENTITY_TYPES.size
     assert_select ".graph-filters__links > summary.graph-filters__links-toggle", text: /Liens/
     assert_select ".graph-filters__links [data-graph-target=linkCount]", 1
     # Un curseur replié derrière le chevron de chaque type, un pour les liens.
-    assert_select ".explorer__map .graph__overlay--filters .graph-filters__item details.graph-filters__slider:not([open])",
+    assert_select ".explorer__map .graph-filter-drawer .graph-filters__item details.graph-filters__slider:not([open])",
                   GraphsHelper::ENTITY_TYPES.size
     assert_select ".graph-filters__slider-toggle i.fa-chevron-down", GraphsHelper::ENTITY_TYPES.size
     assert_select ".graph-filters__links-toggle i.fa-chevron-down", 1
-    assert_select ".explorer__map .graph__overlay--filters .graph-filters__item input[type=range][data-graph-target=count]",
+    assert_select ".explorer__map .graph-filter-drawer .graph-filters__item input[type=range][data-graph-target=count]",
                   GraphsHelper::ENTITY_TYPES.size
-    assert_select ".explorer__map .graph__overlay--filters .graph-filters input[data-graph-target=range]", 1
+    assert_select ".explorer__map .graph-filter-drawer .graph-filters input[data-graph-target=range]", 1
     assert_select ".graph-filters", text: /onfiance|Développer/, count: 0
-    assert_select ".explorer__map .graph__overlay details.graph-legend", /question posée/
     assert_select ".graph__legend, .book-strip__help:not(:empty)", 0
-    # Disposition : discussion agrandie vers le haut, plein écran de chacune des quatre zones
+    # Disposition : frise, puis information, chat et carte, dans cet ordre ; frise escamotable, carte masquable
     assert_select ".explorer[data-controller~=explorer-layout]"
-    assert_select ".explorer__chat button[data-action='explorer-layout#toggleTall']"
-    assert_includes css_select(".explorer").sole["data-action"], "graph:opened->explorer-layout#showSheet"
-    assert_includes css_select(".explorer").sole["data-action"], "submit->explorer-layout#chatSubmit"
+    zones = css_select(".explorer > .explorer__zone").map { |zone| zone["class"][/explorer__(story|sheet|chat|map)/, 1] }
+    assert_equal %w[story sheet chat map], zones
+    assert_select ".book-strip__actions button.explorer__map-toggle[data-action='explorer-layout#toggleMap'][aria-pressed=true]"
+    assert_select ".book-strip__actions button.explorer__story-toggle[data-action='explorer-layout#toggleStory'][aria-expanded=true]"
+    assert_select ".explorer__map .graph__overlay--end button[data-action='explorer-layout#toggleMap']"
+    assert_select ".explorer-chat__tall, .explorer__map-rail", 0
+    actions = css_select(".explorer").sole["data-action"]
+    assert_includes actions, "graph:opened->explorer-layout#showSheet"
+    assert_includes actions, "exploration:map@window->explorer-layout#expandMap"
+    assert_not_includes actions, "chatSubmit"
     %w[story map sheet chat].each do |zone|
       assert_select ".explorer__#{zone} button[data-action='explorer-layout#maximize']", 1
     end
@@ -200,7 +205,31 @@ class Roman::GraphsTest < ActionDispatch::IntegrationTest
     get book_story_path(@book, from: chapter.position, to: chapter.position)
     assert_select ".story-card .source-title", /Chapitre/
     assert_select ".story-card", text: /Synopsis/, count: 0
-    assert_select ".story-card .summary-body", /Résumé/
+    assert_select ".story-card .story-panel[data-panel=summary] .story-prose .story-prose__lead", /Résumé/
+  end
+
+  test "le récit : onglets Résumé, Lieux et Repères de temps sur le bord gauche" do
+    get book_story_path(@book)
+    assert_select ".story-card[data-controller~=story-tabs] > nav.story-tabs[role=tablist]" do
+      assert_select "button.story-tabs__tab[role=tab][data-action='story-tabs#select']", 3
+      assert_select "button[data-tab=summary][aria-selected=true] i.fa-scroll"
+      assert_select "button[data-tab=places][aria-label=Lieux] i.fa-location-dot"
+      assert_select "button[data-tab=time][aria-label='Repères de temps'] i.fa-clock"
+    end
+    assert_select ".story-panel[data-panel=summary]:not([hidden])"
+    assert_select ".story-panel[data-panel=places][hidden]"
+    assert_select ".story-panel[data-panel=time][hidden]"
+
+    chapter = @graph.corpus_version.chapters.leaves.order(:position).first
+    get book_story_path(@book, from: chapter.position, to: chapter.position)
+    summary = Roman::Rag::Retriever.chapter_summaries(@graph.corpus_version).find_by(chapter_id: chapter.id)
+    places = Array(summary.structured&.dig("places_in_order")).compact_blank
+    if places.any?
+      assert_select ".story-panel[data-panel=places] .story-route__place", text: places.first
+    else
+      assert_select ".story-panel[data-panel=places] .story-panel__empty"
+    end
+    assert_select ".story-panel[data-panel=time]"
   end
 
   test "le récit, plusieurs chapitres : un résumé à la fois, flèches pour passer de l'un à l'autre" do
@@ -314,7 +343,7 @@ class Roman::GraphsTest < ActionDispatch::IntegrationTest
     assert_response :success
     assert_select ".story-card__eyebrow", "La partie"
     assert_select ".story-card .source-title", "PREMIERE PARTIE — LE MONDE DES OMBRES"
-    assert_select ".story-card .summary-body", /Résumé/
+    assert_select ".story-card .story-prose", /Résumé/
 
     explorer = Roman::GraphExplorer.new(book.active_graph_version, user: @user,
                                         params: { chapter_from: part.position, chapter_to: part.position })

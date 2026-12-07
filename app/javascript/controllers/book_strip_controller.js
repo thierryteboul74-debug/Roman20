@@ -30,13 +30,11 @@ export default class extends Controller {
   }
 
   updateOverflow() {
-    const explorer = this.element.closest(".explorer")
-    const vertical = explorer?.classList.contains("is-timeline-vertical") && !explorer.classList.contains("has-max")
     const styles = getComputedStyle(this.barsTarget)
-    const gap = parseFloat(vertical ? styles.rowGap : styles.columnGap) || 0
+    const gap = parseFloat(styles.columnGap) || 0
     const contentSize = this.barTargets.reduce((total, bar) => total + (parseFloat(getComputedStyle(bar).flexBasis) || 0), 0) +
       Math.max(0, this.barTargets.length - 1) * gap
-    const availableSize = vertical ? this.barsTarget.clientHeight : this.barsTarget.clientWidth
+    const availableSize = this.barsTarget.clientWidth
     const scrollable = availableSize > 0 && contentSize > availableSize * 1.5
     this.barsTarget.classList.toggle("is-scrollable", scrollable)
     this.barsTarget.classList.toggle("is-fit", !scrollable)

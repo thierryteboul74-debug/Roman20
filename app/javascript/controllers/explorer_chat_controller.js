@@ -1,8 +1,8 @@
 import { Controller } from "@hotwired/stimulus"
 
 // Chat de l'Explorer (chats/_panel, turbo-frame « explorer_chat ») : on parle de ce qu'on explore sans quitter la carte.
-//  - question proposée (fiche d'une entité, « Mes questions ») : formulaire marqué data-explorer-ask, pré-rempli ici
-//    au lieu d'ouvrir le Chat ; le lecteur décide de l'envoyer ;
+//  - question proposée (fiche d'une entité, « Mes questions ») : formulaire marqué data-explorer-ask, posée ici
+//    aussitôt (comme dans le Chat) au lieu d'ouvrir le Chat ;
 //  - conversation à rouvrir : lien marqué data-explorer-chat-link, chargé dans ce cadre (ChatsController#show) ;
 //  - sans ce cadre (page ouverte seule), ces liens et formulaires gardent leur comportement : ils ouvrent le Chat.
 // Le cadre est marqué data-engaged dès que le lecteur s'en sert : le champ reprend alors le focus après chaque réponse.
@@ -40,8 +40,7 @@ export default class extends Controller {
     this.expandChat()
     this.engage()
     this.closeDrawer()
-    field.focus()
-    field.setSelectionRange(field.value.length, field.value.length)
+    field.form.requestSubmit() // comme dans le Chat : la question cliquée est posée aussitôt
   }
 
   onClick(event) {

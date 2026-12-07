@@ -6,21 +6,19 @@ $entity-colors: (
   "object": #C9A27A,
   "other": #B8AAA2
 );
-// Écran Explorer : quatre zones isolées, séparées par du vide (app/views/graphs/show.html.erb).
-// Ordinateur : la frise et la carte à gauche ; la fiche puis le chat à droite. L'écran tient dans la fenêtre ;
-// seules la fiche et la conversation défilent. Tablette et téléphone : les zones s'empilent.
+// Écran Explorer : zones isolées, séparées par du vide (app/views/graphs/show.html.erb).
+// Ordinateur : la frise en tête sur toute la largeur, escamotable vers le haut (is-story-collapsed : il n'en reste
+// que la ligne de titre et ses commandes) ; dessous, la zone d'information, le chat, puis la carte, qui peut être
+// masquée entièrement (is-map-hidden). L'écran tient dans la fenêtre ; seules la fiche et la conversation défilent.
+// Tablette et téléphone : les zones s'empilent.
 $explorer-gap: 1.5rem;
 .explorer {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(320px, 400px);
-  // --chat-rows : hauteur du chat, posée par explorer_layout_controller.js quand la conversation s'allonge
-  grid-template-rows: auto minmax(0, 1.1fr) var(--chat-rows, minmax(0, 1fr));
+  grid-template-columns: minmax(280px, 1.25fr) minmax(340px, 1.45fr) minmax(0, 1.05fr);
+  grid-template-rows: auto minmax(0, 1fr);
   grid-template-areas:
-    "story sheet"
-    "map   sheet"
-    "map   chat";
-  transition: grid-template-rows 0.35s ease;
-  @media (prefers-reduced-motion: reduce) { transition: none; }
+    "story story story"
+    "sheet chat  map";
   gap: $explorer-gap;
   height: 100vh;
   height: 100dvh;
@@ -39,6 +37,25 @@ $explorer-gap: 1.5rem;
     overflow: hidden;
     border: 2px solid #A0562B; // cuivre des chapitres choisis sur la frise
   }
+  // Carte masquée : toute la place revient à la zone d'information et au chat
+  &.is-map-hidden {
+    grid-template-columns: minmax(280px, 1fr) minmax(340px, 1.3fr);
+    grid-template-areas:
+      "story story"
+      "sheet chat";
+    > .explorer__map { display: none; }
+  }
+  // Frise escamotée : la ligne de titre et ses commandes seulement
+  &.is-story-collapsed:not(.has-max) .book-strip {
+    padding-bottom: 0.75rem;
+    &__description,
+    &__bars,
+    &__help { display: none; }
+  }
+  @media (max-width: 1199.98px) {
+    gap: 1rem;
+    grid-template-columns: minmax(240px, 1.2fr) minmax(300px, 1.3fr) minmax(0, 1fr);
+  }
   &__title {
     margin: 0;
     font-family: $headers-font;
@@ -53,8 +70,9 @@ $explorer-gap: 1.5rem;
   @media (max-width: 991.98px) {
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: none;
-    grid-template-areas: "story" "map" "sheet" "chat";
+    grid-template-areas: "story" "sheet" "chat" "map";
     height: auto;
+    &.is-map-hidden { grid-template-columns: minmax(0, 1fr); grid-template-areas: "story" "sheet" "chat"; }
     &__chat { height: 70vh; height: 70dvh; }
 
     .graph__svg { flex: none; height: 60vh; }
@@ -70,11 +88,27 @@ $explorer-gap: 1.5rem;
     flex-direction: column;
     padding: 1.25rem;
     overflow: hidden;
+    // Défilement discret : barre fine, invisible tant que le pointeur n'est pas sur la zone ; un fondu en bas
+    // signale la suite du texte sans casser la page
     > #entity_sheet {
       display: block;
       flex: 1;
       min-height: 0;
       overflow-y: auto;
+      padding-bottom: 2rem;
+      scrollbar-width: thin;
+      scrollbar-color: transparent transparent;
+      transition: scrollbar-color 0.2s ease;
+      -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 1.75rem), transparent);
+      mask-image: linear-gradient(to bottom, #000 calc(100% - 1.75rem), transparent);
+      &::-webkit-scrollbar { width: 6px; }
+      &::-webkit-scrollbar-track { background: transparent; }
+      &::-webkit-scrollbar-thumb { border-radius: 3px; background: transparent; }
+    }
+    &:hover > #entity_sheet,
+    &:focus-within > #entity_sheet {
+      scrollbar-color: rgba($prune, 0.22) transparent;
+      &::-webkit-scrollbar-thumb { background: rgba($prune, 0.22); }
     }
   }
   &__pane {
@@ -82,11 +116,8 @@ $explorer-gap: 1.5rem;
     flex-direction: column;
     overflow: hidden;
   }
-  // Titre et filtres repliables à gauche ; légende et aide à droite.
-  &__pane {
-    position: relative;
-    --graph-filter-space: 240px;
-  }
+  // Titre et « Mon parcours » à gauche ; filtres, plein écran et masquage à droite.
+  &__pane { position: relative; }
   &__overlay {
     position: absolute;
     z-index: 5;
@@ -104,12 +135,6 @@ $explorer-gap: 1.5rem;
       gap: 0.3rem;
     }
     &--end { top: 0.75rem; right: 0.75rem; }
-    &--filters {
-      top: 3.75rem;
-      left: 0.75rem;
-      display: block;
-      width: 220px;
-    }
     &--bottom {
       right: 0.75rem;
       bottom: 0.75rem;
@@ -187,19 +212,11 @@ $explorer-gap: 1.5rem;
       pointer-events: none;
     }
   }
-  &__pane:has(.graph__overlay--filters[open]) &__svg {
-    width: calc(100% - var(--graph-filter-space, 240px));
-    margin-left: var(--graph-filter-space, 240px);
-  }
   @include on-mobile {
     &__open-sidebar { display: inline-flex; }
     &__status { display: none; }
     &__heading { flex-wrap: wrap; padding-right: 0; }
   }
-}
-@media (max-width: 575px) {
-  .graph__pane { --graph-filter-space: 180px; }
-  .graph__overlay--filters { width: 160px; }
 }
 .graph-filter-drawer {
   &__toggle {
@@ -218,13 +235,14 @@ $explorer-gap: 1.5rem;
     cursor: pointer;
     &::-webkit-details-marker { display: none; }
   }
+  position: relative;
   &[open] > &__toggle { color: $prune; }
   &__panel {
     @include surface-card;
     position: absolute;
     top: calc(100% + 0.35rem);
-    left: 0;
-    width: 100%;
+    right: 0;
+    width: 220px;
     max-height: 65vh;
     overflow: visible;
     padding: 0.55rem;
@@ -286,42 +304,6 @@ $explorer-gap: 1.5rem;
     width: 100%;
     > summary { width: 100%; }
   }
-}
-// Consignes et filtres : ouverts à la demande depuis l'en-tête de la carte
-.graph-popover {
-  position: relative;
-  &[open] > summary { background: $sand; color: $prune; }
-  &__body {
-    @include surface-card;
-    position: absolute;
-    top: calc(100% + 0.5rem);
-    right: 0;
-    z-index: 30;
-    width: 340px;
-    max-width: 80vw;
-    padding: 1rem 1.1rem;
-    box-shadow: 0 12px 32px rgba($ink, 0.12);
-    font-size: 0.875rem;
-    ul { margin: 0.5rem 0; padding-left: 1.1rem; }
-    li { margin-bottom: 0.2rem; }
-    p { margin: 0.5rem 0; }
-  }
-  &__title {
-    margin: 0 0 0.5rem !important;
-    color: $prune;
-    font-weight: 700;
-  }
-  &__subtitle {
-    margin: 0.9rem 0 0.4rem !important;
-    font-weight: 600;
-  }
-}
-.graph-legend__list {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0.3rem 1rem;
-  padding: 0 !important;
-  list-style: none;
 }
 .graph-node {
   cursor: pointer;
@@ -385,6 +367,15 @@ $explorer-gap: 1.5rem;
       fill: $color;
     }
   }
+}
+// Cercles de la disposition concentrique (graph_controller.js) : au centre l'essentiel, en périphérie le reste
+.graph-rings circle {
+  fill: none;
+  stroke: rgba(#7A5A35, 0.22);
+  stroke-width: 1;
+  stroke-dasharray: 2 7;
+  vector-effect: non-scaling-stroke;
+  pointer-events: none;
 }
 .graph-trail {
   fill: none;
@@ -531,37 +522,6 @@ $explorer-gap: 1.5rem;
   input:checked + &__track { background: $prune; }
   input:checked + &__track &__thumb { transform: translateX(12px); }
   input:focus-visible + &__track { outline: 3px solid rgba($prune, 0.35); outline-offset: 2px; }
-}
-.map-mark {
-  display: inline-block;
-  width: 0.8rem;
-  height: 0.8rem;
-  border-radius: 50%;
-  font-style: normal;
-  vertical-align: -1px;
-  &--visited {
-    background: $prune;
-  }
-  &--frontier {
-    border: 2px dashed #A0562B;
-  }
-  &--unseen {
-    background: rgba($prune, 0.6);
-  }
-  &--trod {
-    height: 3px;
-    border-radius: 2px;
-    background: $prune-dark;
-    vertical-align: middle;
-  }
-  &--asked {
-    background: #A0562B;
-    color: #FFF;
-    font-size: 0.65rem;
-    font-weight: 700;
-    line-height: 0.8rem;
-    text-align: center;
-  }
 }
 .entity-dot {
   display: inline-block;
@@ -836,11 +796,10 @@ $explorer-gap: 1.5rem;
     color: rgba($muted, 0.55);
     &:hover { color: #A0562B; }
     &[aria-pressed="true"] {
-      background: #F44336;
-      color: #A0562B;
+      background: rgba(#E8A33D, 0.14);
+      color: #D98A1F;
     }
   }
-  &__orientation { flex: none; }
   // Les barres ont les mêmes proportions et la même hauteur que .presence.
   &__bars {
     display: flex;
@@ -904,7 +863,7 @@ $explorer-gap: 1.5rem;
       top: -6px;
       left: 50%;
       transform: translateX(-50%);
-      color: #C1794B;
+      color: #F0A532;
       font-size: 0.8rem;
       -webkit-text-stroke: 0.7px $prune-dark;
       filter: drop-shadow(0 1px 1px rgba($ink, 0.35));
@@ -917,6 +876,141 @@ $explorer-gap: 1.5rem;
     color: $muted;
     font-size: 0.8125rem;
     &:empty { display: none; }
+  }
+}
+
+// Onglets du récit (story_tabs_controller.js) : marque-pages accrochés au bord gauche de la zone d'information
+.story-tabs {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  padding-top: 0.8rem;
+  &__tab {
+    @include focus-ring;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 2.75rem;
+    height: 2.5rem;
+    border: 1px solid transparent;
+    border-left: 0;
+    border-radius: 0 10px 10px 0;
+    background: transparent;
+    color: $muted;
+    font-size: 1rem;
+    cursor: pointer;
+    transition: background 0.15s ease, color 0.15s ease;
+    &:hover { background: rgba($prune, 0.05); color: $prune; }
+    &[aria-selected="true"] {
+      border-color: rgba(#A0562B, 0.35);
+      background: rgba(#A0562B, 0.1);
+      box-shadow: inset 3px 0 0 #A0562B;
+      color: #A0562B;
+    }
+  }
+}
+.story-panel {
+  &[hidden] { display: none; }
+  &__empty {
+    margin: 0.5rem 0 1rem;
+    color: $muted;
+    font-style: italic;
+  }
+}
+// Mise en forme des résumés (StoriesHelper#story_prose) : paragraphes, intertitres, noms en gras ; présentation sobre
+.story-prose {
+  max-width: 64ch;
+  color: $ink;
+  font-family: "Lora", Georgia, serif;
+  font-size: 1rem;
+  line-height: 1.75;
+  hyphens: auto;
+  p { margin: 0 0 1em; }
+  &__name { font-weight: 600; }
+}
+.story-prose__heading {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin: 1.4rem 0 0.7rem;
+  color: #A0562B;
+  font-family: inherit;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  &::after { content: ""; flex: 1; height: 1px; background: rgba($line, 0.9); }
+}
+.story-cast {
+  margin: 0 0 1rem;
+  padding: 0;
+  list-style: none;
+  li { margin-bottom: 0.45rem; line-height: 1.5; }
+  strong { color: $prune; }
+}
+.story-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  margin: 0 0 1rem;
+  span {
+    padding: 0.15rem 0.6rem;
+    border: 1px solid rgba($prune, 0.18);
+    border-radius: 999px;
+    background: rgba($prune, 0.04);
+    color: $prune;
+    font-size: 0.8125rem;
+  }
+  &--time span { border-color: rgba(#A0562B, 0.35); background: rgba(#A0562B, 0.08); color: #7A3F1D; }
+}
+// Itinéraire (Lieux) et fil des événements (Repères de temps) : une ligne verticale ponctuée d'étapes
+.story-route {
+  position: relative;
+  margin: 0.25rem 0 1rem;
+  padding: 0 0 0 1.5rem;
+  list-style: none;
+  &::before {
+    content: "";
+    position: absolute;
+    top: 0.5rem;
+    bottom: 0.5rem;
+    left: 0.4rem;
+    width: 2px;
+    background: rgba(#A0562B, 0.25);
+  }
+  li {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 0.15rem;
+    padding-bottom: 0.9rem;
+    &::before {
+      content: "";
+      position: absolute;
+      top: 0.4rem;
+      left: -1.5rem;
+      width: 0.85rem;
+      height: 0.85rem;
+      border: 2px solid #A0562B;
+      border-radius: 50%;
+      background: $surface;
+    }
+  }
+  &__chapter {
+    color: $muted;
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+  }
+  &__place { color: $ink; font-family: "Lora", Georgia, serif; font-size: 1rem; font-weight: 600; line-height: 1.45; }
+  &__event { color: $muted; font-size: 0.875rem; line-height: 1.45; }
+  &--time {
+    li::before { border-radius: 3px; }
+    .story-route__place { font-weight: 400; }
   }
 }
 
@@ -1059,9 +1153,14 @@ $explorer-gap: 1.5rem;
   .graph-node.is-new .graph-node__ring { animation: none; stroke: $prune; opacity: 1; }
 }
 
-// « Le récit » : zone d'information sans fiche ouverte (stories/show)
+// « Le récit » : zone d'information sans fiche ouverte (stories/show). Onglets sur le bord gauche, contenu à droite.
 .story-card {
+  display: grid;
+  grid-template-columns: 2.5rem minmax(0, 1fr);
+  align-items: start;
+  gap: 0.9rem;
   font-size: 0.9375rem;
+  &__content { min-width: 0; }
   &__sticky {
     position: sticky;
     top: 0;
@@ -1081,7 +1180,6 @@ $explorer-gap: 1.5rem;
     text-transform: uppercase;
   }
   .source-title { margin: 0; }
-  .summary-body { line-height: 1.55; }
   &__nav {
     display: grid;
     grid-template-columns: 34px minmax(0, 1fr) auto 34px;
@@ -1142,119 +1240,24 @@ $parchment-edge: #D6BA88;
   .graph__overlay--bottom { background: rgba($parchment-light, 0.85); border-color: rgba(#7A5A35, 0.3); }
 }
 
-// Disposition au choix du lecteur (explorer_layout_controller.js)
+// Carte dans sa colonne (étroite) : titre, « Mon parcours » et état empilés à gauche, à côté des commandes de droite. En plein écran, la disposition en ligne d'origine revient.
+@media (min-width: 992px) {
+  .explorer:not(.has-max) .explorer__map {
+    .graph__heading {
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 0.35rem;
+      padding-right: 11rem;
+    }
+    .graph__status { max-width: 100%; }
+  }
+}
+// Commandes de disposition dans la frise (explorer_layout_controller.js) : l'icône suit l'état
+.book-strip__layout[aria-pressed="true"] {
+  background: rgba($prune, 0.08);
+  color: $prune;
+}
 .explorer {
-  // Discussion agrandie : le chat monte jusqu'à la frise ; la zone d'information garde la hauteur de la frise
-  // (contain: size : son contenu ne fait plus grandir la ligne, il défile)
-  @media (min-width: 992px) {
-    &.is-chat-tall {
-      grid-template-areas:
-        "story sheet"
-        "map   chat"
-        "map   chat";
-      .explorer__sheet { contain: size; }
-    }
-  }
-  @media (min-width: 1200px) {
-    &.is-timeline-vertical:not(.has-max) {
-      grid-template-columns: minmax(0, 1fr) minmax(320px, 400px) minmax(150px, 190px);
-      grid-template-rows: minmax(0, 1fr) var(--chat-rows, minmax(0, 1fr));
-      grid-template-areas:
-        "map sheet story"
-        "map chat  story";
-      .explorer__story {
-        min-height: 0;
-        overflow: hidden;
-      }
-      .book-strip {
-        display: flex;
-        height: 100%;
-        flex-direction: column;
-        padding: 0.65rem;
-        &__head {
-          align-items: flex-start;
-          flex-direction: column;
-          gap: 0.35rem;
-          padding: 0.25rem;
-        }
-        &__actions { align-self: stretch; justify-content: flex-start; margin-left: 0; }
-        &__bars {
-          height: auto;
-          min-height: 0;
-          flex: 1;
-          flex-direction: column;
-          gap: 4px;
-          margin-top: 0.5rem;
-          overflow: clip;
-          background: none;
-          &::before {
-            content: "";
-            position: absolute;
-            z-index: 1;
-            top: 0.25rem;
-            right: 0.75rem;
-            bottom: 0.25rem;
-            width: 1px;
-            background: $line;
-            pointer-events: none;
-          }
-          &.is-fit .book-strip__bar:not(.is-part) {
-            flex: 1 1 42px;
-            min-height: 28px;
-          }
-          &.is-scrollable {
-            overflow-x: clip;
-            overflow-y: auto;
-          }
-        }
-        &__bar {
-          flex: 0 0 42px;
-          width: 100%;
-          flex-direction: row;
-          align-items: center;
-          justify-content: flex-start;
-          gap: 0;
-          min-width: 0;
-          padding: 4px 6px;
-          .book-strip__meter {
-            width: var(--chapter-ratio, 0%);
-            max-width: 65%;
-            height: 14px !important;
-            margin: 0 0.75rem 0 auto;
-            border-radius: 4px 0 0 4px;
-            transform-origin: right center;
-            position: relative;
-            z-index: 2;
-            &::before {
-              content: attr(data-count);
-              position: absolute;
-              top: 50%;
-              right: calc(100% + 0.25rem);
-              min-width: 1.5rem;
-              transform: translateY(-50%);
-              color: $ink;
-              font-size: 0.7rem;
-              font-variant-numeric: tabular-nums;
-              text-align: right;
-            }
-          }
-          &.is-part {
-            flex-basis: 14px;
-            padding: 0 6px;
-            .presence__separator {
-              flex: 0 0 auto;
-              width: calc(100% - 0.75rem);
-              height: 1px;
-              margin: 0 0.75rem 0 auto;
-              align-self: center;
-            }
-          }
-        }
-        &__help { font-size: 0.75rem; }
-      }
-      .book-strip__orientation { align-self: flex-start; }
-    }
-  }
   // Plein écran d'une zone, à côté de la barre latérale
   &.has-max {
     grid-template-columns: minmax(0, 1fr);
@@ -1270,23 +1273,15 @@ $parchment-edge: #D6BA88;
   }
 }
 // Icônes : agrandir / revenir selon l'état
-.explorer__max-off,
-.explorer-chat__tall-off { display: none; }
+.explorer__max-off { display: none; }
 .explorer__zone.is-max .explorer__max {
   .explorer__max-on { display: none; }
   .explorer__max-off { display: inline; }
 }
-.explorer:is(.is-chat-tall, .is-chat-grown) .explorer-chat__tall {
-  .explorer-chat__tall-on { display: none; }
-  .explorer-chat__tall-off { display: inline; }
-}
-.explorer.has-max .explorer-chat__tall { display: none; }
-.explorer.is-timeline-vertical .explorer-chat__tall { display: none; }
-@media (max-width: 991.98px) {
-  .explorer-chat__tall { display: none; }
-}
 // Barre sticky hors du cadre rechargé : les commandes restent disponibles pendant le défilement.
 .explorer__sheet { position: relative; }
+// Récit affiché : les onglets se collent au bord gauche de la zone (la zone défilante les couperait sinon)
+.explorer__sheet.graph__sheet:has(.story-card) { padding-left: 0; }
 .explorer__sheet-toolbar {
   position: relative;
   z-index: 6;
@@ -1319,6 +1314,9 @@ $parchment-edge: #D6BA88;
   }
   .explorer__sheet > #entity_sheet {
     overflow: visible;
+    padding-bottom: 0;
+    -webkit-mask-image: none;
+    mask-image: none;
   }
   .explorer__sheet-toolbar {
     position: sticky;
@@ -1356,8 +1354,4 @@ body:has(.explorer.has-max):not(:has(.explorer__chat.is-max)) .companion { displ
   i { color: #B3261E; font-size: 1rem; }
   &:hover { color: $danger-ink; }
   @include focus-ring;
-}
-.explorer-chat__tall { font-size: 1.15rem; }
-@media (max-width: 1199.98px) {
-  .book-strip__orientation { display: none; }
 }

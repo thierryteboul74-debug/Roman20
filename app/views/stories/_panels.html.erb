@@ -1,0 +1,100 @@
+<%# Un résumé dans « Le récit », en trois onglets (story_tabs_controller.js) : Résumé, Lieux, Repères de temps.
+    Variables : summary ; book_chapters et summaries (livre entier : lieux et repères pris aux résumés des chapitres).
+    Rien n'est inventé : chaque onglet ne montre que ce que le résumé contient, sinon il le dit. %>
+<% data = summary.structured || {} %>
+<% book_chapters = local_assigns[:book_chapters] %>
+
+<%# 1. Résumé : le texte mis en forme, puis les personnages et les thèmes %>
+<section class="story-panel" data-panel="summary" role="tabpanel" aria-label="Résumé">
+  <%= story_prose(summary.content, names: story_character_names(summary)) %>
+  <% characters = Array(data["characters"]).grep(Hash) %>
+  <% if characters.any? %>
+    <h3 class="story-prose__heading">Les personnages</h3>
+    <ul class="story-cast">
+      <% characters.each do |character| %>
+        <li><strong><%= character["name"] %></strong> <%= [character["role"], character["evolution"]].compact_blank.join(" — ") %></li>
+      <% end %>
+    </ul>
+  <% end %>
+  <% if data["themes"].present? %>
+    <h3 class="story-prose__heading">Thèmes</h3>
+    <p class="story-tags"><% data["themes"].each do |theme| %><span><%= theme %></span><% end %></p>
+  <% end %>
+</section>
+
+<%# 2. Lieux : l'itinéraire du passage, et ce qui se passe en chaque lieu %>
+<section class="story-panel" data-panel="places" role="tabpanel" aria-label="Lieux" hidden>
+  <% if book_chapters %>
+    <% stops = book_chapters.filter_map { |chapter| (s = summaries[chapter.id]) && [chapter, story_places(s).pluck(:name)] }
+                            .reject { |_, places| places.empty? } %>
+    <% if stops.any? %>
+      <ol class="story-route">
+        <% stops.each do |chapter, places| %>
+          <li>
+            <span class="story-route__chapter"><%= chapter_heading(chapter) %></span>
+            <span class="story-route__place"><%= places.join(" → ") %></span>
+          </li>
+        <% end %>
+      </ol>
+    <% else %>
+      <p class="story-panel__empty">Les résumés ne situent pas l'action dans des lieux précis.</p>
+    <% end %>
+  <% else %>
+    <% places = story_places(summary) %>
+    <% if places.any? %>
+      <ol class="story-route">
+        <% places.each do |place| %>
+          <li>
+            <span class="story-route__place"><%= place[:name] %></span>
+            <% place[:events].each do |event| %><span class="story-route__event"><%= event %></span><% end %>
+          </li>
+        <% end %>
+      </ol>
+    <% else %>
+      <p class="story-panel__empty">Ce résumé ne situe pas l'action dans un lieu précis.</p>
+    <% end %>
+    <% if data["transports"].present? %>
+      <h3 class="story-prose__heading">Déplacements</h3>
+      <p class="story-tags"><% data["transports"].uniq.each do |transport| %><span><%= transport %></span><% end %></p>
+    <% end %>
+  <% end %>
+</section>
+
+<%# 3. Repères de temps : ceux que le texte donne, puis le fil des événements %>
+<section class="story-panel" data-panel="time" role="tabpanel" aria-label="Repères de temps" hidden>
+  <% if book_chapters %>
+    <% marks = book_chapters.filter_map { |chapter| (s = summaries[chapter.id]) && [chapter, Array(s.structured&.dig("time_markers")).compact_blank] }
+                            .reject { |_, markers| markers.empty? } %>
+    <% if marks.any? %>
+      <ol class="story-route story-route--time">
+        <% marks.each do |chapter, markers| %>
+          <li>
+            <span class="story-route__chapter"><%= chapter_heading(chapter) %></span>
+            <% markers.each do |marker| %><span class="story-route__place"><%= marker %></span><% end %>
+          </li>
+        <% end %>
+      </ol>
+    <% else %>
+      <p class="story-panel__empty">Le texte ne donne pas de repères de temps explicites.</p>
+    <% end %>
+  <% else %>
+    <% markers = Array(data["time_markers"]).compact_blank %>
+    <% if markers.any? %>
+      <p class="story-tags story-tags--time"><% markers.each do |marker| %><span><%= marker %></span><% end %></p>
+    <% else %>
+      <p class="story-panel__empty">Le texte ne donne pas de repère de temps explicite pour ce passage.</p>
+    <% end %>
+    <% events = Array(data["events"]).grep(Hash).select { |event| event["description"].present? } %>
+    <% if events.any? %>
+      <h3 class="story-prose__heading">Le fil des événements</h3>
+      <ol class="story-route story-route--time">
+        <% events.each do |event| %>
+          <li>
+            <span class="story-route__place"><%= event["description"] %></span>
+            <% if event["place"].present? %><span class="story-route__event"><%= event["place"] %></span><% end %>
+          </li>
+        <% end %>
+      </ol>
+    <% end %>
+  <% end %>
+</section>

@@ -22,6 +22,9 @@ class StoriesController < ApplicationController
       chapters = readable
     elsif from.nil? && to.nil?
       @synopsis = summaries.book.first
+      # Onglets « Lieux » et « Repères de temps » du livre entier : ceux des résumés de chapitres, dans l'ordre
+      @book_chapters = chapters.leaves.to_a
+      @summaries = summaries.chapters.where(chapter_id: @book_chapters.map(&:id)).index_by(&:chapter_id)
       return
     end
 

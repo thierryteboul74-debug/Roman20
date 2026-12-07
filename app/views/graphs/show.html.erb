@@ -1,10 +1,12 @@
-<%# Explorer : GET /books/:book_id/graph. Quatre zones isolées (components/_graph.scss) :
-      - la frise du récit (en haut) : une barre par chapitre, pour situer et filtrer l'exploration ;
-      - la carte de l'univers (graphe) : dessin et navigation dans graph_controller.js ;
-      - la fiche de l'élément choisi (clic sur un nœud) ;
-      - un chat pour en parler sans quitter la carte (chats/_panel), avec le même contexte que le Chat.
+<%# Explorer : GET /books/:book_id/graph (components/_graph.scss).
+      - en tête, sur toute la largeur : la frise du récit, une barre par chapitre, pour situer et filtrer l'exploration ;
+      - dessous, trois colonnes :
+        1. la zone d'information : fiche de l'élément choisi, sinon « Le récit » ;
+        2. un chat pour en parler sans quitter la carte (chats/_panel), avec le même contexte que le Chat ;
+        3. la carte de l'univers (graph_controller.js), qui peut être masquée entièrement.
+    Frise escamotable et carte masquable : explorer_layout_controller.js.
     « Mon exploration » et « Mes questions » sont dans la barre latérale (explorations/_sidebar) ;
-    filtres, légende et consignes s'ouvrent à la demande, depuis des icônes posées sur la carte. %>
+    les filtres s'ouvrent à la demande, depuis un bouton posé sur la carte. %>
 <% content_for :title, "#{@book.title} : explorer" %>
 <% content_for :head do %>
   <%# Police des réponses du chat (comme sur la page du Chat) %>
@@ -16,8 +18,8 @@
                   exploration:map@window->graph#showMap exploration:map@window->book-strip#showCoverage
                   exploration:reveal@window->graph#revealMap explorer-chat:answered@window->graph#refreshSheetSoon
                   book-strip:bookmark->graph#showStory graph:ready->book-strip#announce
-                  graph:opened->explorer-layout#showSheet
-                  explorer-chat:open@window->explorer-layout#expandChat submit->explorer-layout#chatSubmit"
+                  exploration:map@window->explorer-layout#expandMap exploration:reveal@window->explorer-layout#expandMap
+                  graph:opened->explorer-layout#showSheet explorer-chat:open@window->explorer-layout#expandChat"
      data-book-strip-bookmark-url-value="<%= book_bookmark_path(@book) %>"
      data-book-strip-saved-value="<%= @reading_limit %>"
      data-graph-fact-url-value="<%= book_fact_path(@book, "RELATION_ID") %>"
@@ -25,13 +27,28 @@
      data-graph-entity-url-value="<%= book_entity_path(@book, "ENTITY_ID") %>"
      data-graph-story-url-value="<%= book_story_path(@book) %>">
 
-  <%# 1. Progression du récit %>
+  <%# En tête : progression du récit, sur toute la largeur, escamotable vers le haut %>
   <section class="explorer__zone explorer__story" aria-label="Progression du récit">
     <%= render "graphs/strip", chapters: @chapters, maximize: true %>
   </section>
 
-  <%# 2. Carte de l'univers : filtres repliables à gauche, légende et aide en icônes %>
-  <section class="explorer__zone explorer__map graph__pane" aria-label="Carte de l'univers">
+  <%# 1. Zone d'information : fiche de l'élément choisi ; sinon « Le récit » (synopsis ou résumé des chapitres de la
+         frise, marque-page respecté : stories/show) %>
+  <aside class="explorer__zone explorer__sheet graph__sheet" aria-label="Fiche de l'élément choisi ou résumé du récit">
+    <div class="explorer__sheet-toolbar">
+      <%= render "graphs/maximize", extra_class: "explorer__max--corner" %>
+    </div>
+    <%= turbo_frame_tag "entity_sheet", src: book_story_path(@book, bookmark: (1 if @reading_limit)),
+                        data: { graph_target: "sheet", action: "turbo:frame-missing->graph#leave" } %>
+  </aside>
+
+  <%# 2. En parler : le chat du livre (RAG + graphe), sans quitter la carte %>
+  <section class="explorer__zone explorer__chat" aria-label="En parler">
+    <%= render "chats/panel", book: @book, chat: @chat, messages: @chat.messages.order(:created_at) %>
+  </section>
+
+  <%# 3. Carte de l'univers : filtres à droite, à la demande ; masquable %>
+  <section class="explorer__zone explorer__map graph__pane" id="explorer_map" aria-label="Carte de l'univers">
     <svg class="graph__svg" data-graph-target="svg"
          data-action="wheel->graph#wheel:!passive pointerdown->graph#grab pointermove->graph#drag pointerup->graph#release pointercancel->graph#release keydown->graph#key">
       <g data-graph-target="world"><g data-graph-target="edges"></g><polyline class="graph-trail" data-graph-target="trail"></polyline><g data-graph-target="nodes"></g></g>
@@ -53,19 +70,22 @@
         <span class="graph__status" data-graph-target="status" role="status">Chargement…</span>
       </div>
     </div>
-    <details class="graph__overlay graph__overlay--filters graph-filter-drawer">
-      <summary class="graph-filter-drawer__toggle">
-        <i class="fa-solid fa-sliders" aria-hidden="true"></i>
-        <span>Filtres</span>
-      </summary>
-      <div class="graph-filter-drawer__panel">
-        <%= render "graphs/filters" %>
-      </div>
-    </details>
     <div class="graph__overlay graph__overlay--end graph__tools">
-      <%= render "graphs/legend" %>
-      <%= render "graphs/help" %>
+      <%# Filtres : types d'entités, nombre de chacun, nombre de liens %>
+      <details class="graph-filter-drawer">
+        <summary class="graph-filter-drawer__toggle">
+          <i class="fa-solid fa-sliders" aria-hidden="true"></i>
+          <span>Filtres</span>
+        </summary>
+        <div class="graph-filter-drawer__panel">
+          <%= render "graphs/filters" %>
+        </div>
+      </details>
       <%= render "graphs/maximize" %>
+      <button type="button" class="graph__icon" data-action="explorer-layout#toggleMap"
+              aria-controls="explorer_map" aria-label="Masquer la carte" title="Masquer la carte (le bouton de la frise la rouvre)">
+        <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+      </button>
     </div>
     <div class="graph__overlay graph__overlay--bottom graph__tools" role="group" aria-label="Vue">
       <button type="button" class="graph__icon" data-action="graph#zoomIn" aria-label="Zoom avant" title="Zoom avant">
@@ -81,21 +101,6 @@
         <i class="fa-solid fa-rotate-left" aria-hidden="true"></i>
       </button>
     </div>
-  </section>
-
-  <%# 3. Zone d'information : fiche de l'élément choisi ; sinon « Le récit » (synopsis ou résumé des chapitres de la
-         frise, marque-page respecté : stories/show) %>
-  <aside class="explorer__zone explorer__sheet graph__sheet" aria-label="Fiche de l'élément choisi ou résumé du récit">
-    <div class="explorer__sheet-toolbar">
-      <%= render "graphs/maximize", extra_class: "explorer__max--corner" %>
-    </div>
-    <%= turbo_frame_tag "entity_sheet", src: book_story_path(@book, bookmark: (1 if @reading_limit)),
-                        data: { graph_target: "sheet", action: "turbo:frame-missing->graph#leave" } %>
-  </aside>
-
-  <%# 4. En parler : le chat du livre (RAG + graphe), sans quitter la carte %>
-  <section class="explorer__zone explorer__chat" aria-label="En parler">
-    <%= render "chats/panel", book: @book, chat: @chat, messages: @chat.messages.order(:created_at) %>
   </section>
 </div>
 <%= render "shared/source_drawer" %>
