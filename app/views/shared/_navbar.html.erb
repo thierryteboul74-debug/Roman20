@@ -112,6 +112,17 @@
           <span id="library_count" class="app-navbar__count"><%= current_user.users_books.count %></span>
         <% end %>
       </li>
+       <li>
+        <%# Notifications : livre supprimé du Catalogue, demande refusée ; le rond compte les non lues %>
+        <% unread_notifications = current_user.notifications.unread.count %>
+        <%= link_to notifications_path, title: "Notifications",
+              class: class_names("app-navbar__tab", "app-navbar__tab--notifications", "is-active": controller_name == "notifications") do %>
+          <i class="fa-regular fa-bell" aria-hidden="true"></i><span>Notifications</span>
+          <% if unread_notifications.positive? %>
+            <span class="app-navbar__badge" aria-label="<%= unread_notifications %> notification(s) non lue(s)"><%= unread_notifications %></span>
+          <% end %>
+        <% end %>
+      </li>
       <% if policy(CorpusVersion).index? %>
       <li>
         <%# Roman 2.0 : import des PDF et suivi du pipeline %>

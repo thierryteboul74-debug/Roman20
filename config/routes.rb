@@ -108,6 +108,8 @@ Rails.application.routes.draw do
 
   # Roman 2.0 : tableau de bord du pipeline (livres de l'utilisateur et état de leur traitement)
   get "pipeline", to: "pipelines#index"
+  # Notifications du lecteur : livre supprimé, demande refusée
+  resources :notifications, only: [:index] # GET /notifications
   # Maintenance (administrateur) : demandes de suppression de livres en attente
   get "maintenance", to: "maintenance#index"
   # Traiter une demande de suppression (administrateur) : la voir, supprimer le livre ou refuser
