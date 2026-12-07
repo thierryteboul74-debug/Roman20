@@ -26,10 +26,26 @@ module Roman
           "attachments" => attachments }
       end
 
-      # Livre de même titre s'il existe (sa fiche n'est pas modifiée), sinon créé à partir de la fiche.
-      def find_or_create!(sheet)
+      # Livre existant (sa fiche n'est pas modifiée), sinon créé à partir de la fiche. Existant =
+      #   1. celui qui a déjà ce PDF (même SHA-256) : l'import le signalera « déjà importé » ;
+      #   2. sinon celui de même titre, casse, accents et ponctuation ignorés (« LE PETIT PRINCE »).
+      def find_or_create!(sheet, source_sha256: nil)
         attributes = sheet.fetch("attributes")
-        Book.find_by(title: attributes["title"]) || create!(sheet, attributes)
+        with_pdf(source_sha256) || find_by_title(attributes["title"]) || create!(sheet, attributes)
+      end
+
+      def with_pdf(sha256)
+        return if sha256.blank?
+
+        Book.joins(:corpus_versions).where(corpus_versions: { source_sha256: sha256 })
+            .where.not(corpus_versions: { status: "failed" }).order(:id).first
+      end
+
+      def find_by_title(title)
+        key = Roman::Catalog::Text.normalize(title)
+        return if key.blank?
+
+        Book.order(:id).find { |book| Roman::Catalog::Text.normalize(book.title) == key }
       end
 
       def create!(sheet, attributes)
