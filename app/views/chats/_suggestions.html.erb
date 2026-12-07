@@ -1,48 +1,81 @@
-<%# Suggestions de questions : un bouton « Suggestions » à droite, en dehors de la colonne de lecture.
-    Au clic, il déroule un panneau au-dessus de lui (balise <details>, sans JavaScript).
-    - Replié par défaut une fois la conversation commencée, mais les questions sont déjà prêtes.
-    - Ouvert quand le lecteur vient de choisir un thème, ou pour les points de départ d'une histoire alternative.
-    - Conversation vide sans thème choisi : rien ici, les thèmes sont sur l'accueil.
-    Remplacé par Turbo : choix d'un thème, nouvelle réponse, activation / désactivation.
-    open (facultatif) : forcer l'ouverture. %>
+<%# Roman 2.0 : volet de suggestions intégré à la barre d'écriture.
+    Trois questions : personnage, histoire et univers.
+    Les questions sont insérées dans la saisie sans envoi automatique.
+    Le conteneur #suggestions est conservé pour Turbo. %>
+
 <% started = chat.messages.exists? %>
-<% open = local_assigns.fetch(:open, !started) %>
+<% open = local_assigns.fetch(:open, false) %>
+
+<% icons = [
+  "fa-solid fa-user",
+  "fa-solid fa-book-open",
+  "fa-solid fa-globe"
+] %>
+
 <div id="suggestions" class="chat-suggest">
-  <% if chat.suggestions_enabled && (questions.any? || (started && !chat.alternative?)) %>
+
+  <% if questions.any? %>
+
     <% title = if chat.alternative?
                  started ? "Et ensuite ?" : "Points de départ"
-               elsif questions.any?
-                 "Suggestions de questions#{" · #{chat.theme_label}" if chat.theme_label}"
                else
-                 "Explorer un thème"
+                 "Suggestions de questions"
                end %>
+
     <details class="chat-suggest__box" <%= "open" if open %>>
-      <summary class="chat-suggest__toggle">
-        <i class="fa-regular fa-lightbulb" aria-hidden="true"></i>
-        <span>Suggestions</span>
-        <i class="fa-solid fa-chevron-up chat-suggest__chevron" aria-hidden="true"></i>
+
+      <%# Bouton intégré à la barre d'écriture %>
+      <summary class="chat-suggest__toggle"
+               data-tooltip="Suggestion"
+               aria-label="Suggestions de questions">
+
+        <i class="fa-regular fa-lightbulb chat-suggest__bulb"
+           aria-hidden="true"></i>
+
+        <i class="fa-solid fa-chevron-up chat-suggest__chevron"
+           aria-hidden="true"></i>
+
       </summary>
 
+      <%# Volet déroulant vers le haut %>
       <div class="chat-suggest__panel">
-        <p class="chat-suggest__title"><%= title %></p>
-        <% if questions.any? %>
-          <%# Un clic sur une question l'envoie directement %>
-          <% questions.each do |question| %>
-            <%= button_to question, chat_messages_path(chat), method: :post,
-                  params: { message: { content: question } }, class: "chat-suggest__question" %>
-          <% end %>
-        <% else %>
-          <%= render "chats/themes", chat: chat %>
-        <% end %>
 
-        <div class="chat-suggest__footer">
-          <% if questions.any? && !chat.alternative? %>
-            <%= button_to "Changer de thème", theme_chat_path(chat), method: :patch, params: { theme: "" } %>
+        <p class="chat-suggest__title">
+          <%= title %>
+        </p>
+
+        <div class="chat-suggest__questions">
+
+          <% questions.first(3).each_with_index do |question, index| %>
+
+            <% icon = chat.alternative? ?
+                 "fa-regular fa-comment" : icons[index] %>
+
+            <%= button_tag type: "button",
+                  class: "chat-suggest__question",
+                  data: {
+                    action: "click->chat-suggestions#select",
+                    chat_suggestions_question_param: question
+                  } do %>
+
+              <i class="<%= icon %> chat-suggest__category-icon"
+                 aria-hidden="true"></i>
+
+              <span><%= question %></span>
+
+              <i class="fa-solid fa-arrow-right chat-suggest__arrow"
+                 aria-hidden="true"></i>
+
+            <% end %>
+
           <% end %>
-          <%= button_to "Ne plus proposer", toggle_suggestions_chat_path(chat), method: :patch,
-                title: "Désactiver les suggestions pour cette conversation (mode libre)" %>
+
         </div>
+
       </div>
+
     </details>
+
   <% end %>
+
 </div>

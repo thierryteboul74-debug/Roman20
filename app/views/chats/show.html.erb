@@ -65,7 +65,6 @@
             <% else %>
               <p class="chat-empty__question">On se parle de quoi aujourd'hui ?</p>
               <p class="chat-empty__hint">Choisis un thème, ou pose directement ta question.</p>
-              <%= render "chats/themes", chat: @chat %>
             <% end %>
           </div>
         <% end %>
@@ -76,13 +75,24 @@
 
     <%# En bas : la saisie. Les suggestions de questions sont un bouton à droite, en dehors de la colonne
         de lecture ; il déroule un panneau au-dessus (le chat reste au premier plan). %>
-    <div class="chat-app__bottom chat-app__reading">
-      <%= render "chats/suggestions", chat: @chat, questions: @questions %>
-      <%= render "chats/suggestions_toggle", chat: @chat %>
-      <%# Champ bloqué si l'assistant est encore en train d'écrire (page rechargée pendant une réponse) %>
-      <%= render "messages/form", chat: @chat, message: @message,
-                 busy: @messages.last&.role == "assistant" && @messages.last.content.blank? %>
-    </div>
+    <%# Barre d'écriture avec volet de suggestions intégré %>
+      <div class="chat-app__bottom chat-app__reading">
+        <div class="chat-composer"
+            data-controller="chat-suggestions">
+
+          <%= render "messages/form",
+                chat: @chat,
+                message: @message,
+                busy: @messages.last&.role == "assistant" && @messages.last.content.blank? %>
+
+          <div class="chat-composer__suggestions">
+            <%= render "chats/suggestions",
+                  chat: @chat,
+                  questions: @questions %>
+          </div>
+
+        </div>
+      </div>
   </section>
 </div>
 
