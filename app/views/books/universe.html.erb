@@ -1,106 +1,427 @@
-<%# Mon univers : accueil du livre sélectionné — GET /books/:id/universe (BooksController#universe)
-    Trois questions : où en étais-je ? (Reprendre), qu'est-ce que cet univers ? (présentation),
-    que puis-je faire maintenant ? (Chat, Explorer, What If). La fiche complète reste sur demande. %>
-<% content_for :title, "#{@book.title} · Mon univers" %>
+<%# Roman 2.0 : présentation du livre et espace d'exploration unifiés %>
+<% content_for :title, @book.title %>
+
 <% author = @book.author.unknown? ? nil : @book.author.full_name %>
 
-<div class="page universe">
+<div class="page universe universe--merged">
 
-  <%# Zone A — L'univers : présentation éditoriale %>
+  <%= link_to books_path, class: "back-link" do %>
+    <i class="fa-solid fa-arrow-left"></i>
+    Bibliothèque
+  <% end %>
+
+  <%# ================================================== %>
+  <%# ZONE A — Présentation du livre                       %>
+  <%# ================================================== %>
+
   <section class="universe-hero">
-    <%= link_to book_path(@book), class: "universe-hero__cover-link", title: "À propos du livre" do %>
-      <% if @book.image.present? %>
-        <%= image_tag @book.image, alt: "Voir la fiche de #{@book.title}", class: "universe-hero__cover" %>
-      <% else %>
-        <span class="universe-hero__cover universe-hero__cover--empty" role="img" aria-label="Voir la fiche de <%= @book.title %>">
-          <i class="fa-solid fa-book" aria-hidden="true"></i>
-        </span>
-      <% end %>
-    <% end %>
 
-    <div class="universe-hero__content">
-      <p class="universe-hero__kicker">Mon univers</p>
-      <h1 class="universe-hero__title"><%= @book.title %></h1>
-      <% if author %>
-        <p class="universe-hero__author"><%= author %></p>
+    <%# Couverture du livre %>
+    <div class="book-hero__cover-wrap universe-hero__cover-wrap">
+
+      <% if @book.image.present? %>
+        <%= image_tag @book.image,
+              alt: "Couverture de #{@book.title}",
+              class: "universe-hero__cover" %>
+      <% else %>
+        <div class="universe-hero__cover universe-hero__cover--empty">
+          <i class="fa-solid fa-book" aria-hidden="true"></i>
+        </div>
       <% end %>
-      <% if @book.description.present? %>
-        <p class="universe-hero__lead"><%= truncate(@book.description, length: 320, separator: " ") %></p>
+
+      <%# Modification de la couverture %>
+      <% if policy(@book).update_cover? %>
+
+        <% upload_label = @book.image.present? ? "Changer la couverture" : "Charger une couverture" %>
+
+        <%= form_with model: @book,
+              url: cover_book_path(@book),
+              method: :patch,
+              html: {
+                multipart: true,
+                class: "book-hero__cover-form"
+              },
+              data: { controller: "cover-upload" } do |f| %>
+
+          <label class="book-hero__cover-upload"
+                 title="<%= upload_label %>"
+                 data-cover-upload-target="button">
+
+            <%= f.file_field :cover,
+                  accept: "image/jpeg,image/png,image/gif,image/webp",
+                  class: "visually-hidden",
+                  aria: { label: upload_label },
+                  data: {
+                    cover_upload_target: "input",
+                    action: "change->cover-upload#submit"
+                  } %>
+
+            <i class="fa-solid fa-camera"
+               aria-hidden="true"
+               data-cover-upload-target="icon"></i>
+
+          </label>
+
+        <% end %>
+
       <% end %>
-      <%= link_to book_path(@book), class: "universe-hero__about" do %>
-        À propos du livre <i class="fa-solid fa-arrow-right" aria-hidden="true"></i>
-      <% end %>
+
     </div>
+
+    <%# Informations du livre %>
+    <div class="universe-hero__content">
+
+      <h1 class="universe-hero__title">
+        <%= @book.title %>
+      </h1>
+
+      <%# Auteur, nombre de pages et bibliothèque %>
+      <div class="universe-hero__info">
+
+        <p class="universe-hero__author">
+
+          <%= [
+                author,
+                (@book.page_number.present? ? "#{@book.page_number} pages" : nil)
+              ].compact.join(" · ") %>
+
+        </p>
+
+        <div class="book-hero__library">
+          <%= render "books/library_button",
+                book: @book,
+                in_library: @in_library %>
+        </div>
+
+      </div>
+
+      <%# Genres littéraires %>
+      <% if @book.genres.any? %>
+
+        <div class="chips">
+          <% @book.genres.each do |genre| %>
+            <span class="chip"><%= genre.name %></span>
+          <% end %>
+        </div>
+
+      <% end %>
+
+      <%# Informations complémentaires %>
+      <% details = [
+           (@book.publication_year.present? ? "Parution : #{@book.publication_year}" : nil),
+           @book.awards.presence
+         ].compact %>
+
+      <% if details.any? %>
+        <p class="universe-hero__details">
+          <%= details.join(" · ") %>
+        </p>
+      <% end %>
+
+      <%# Résumé dépliable — 6 lignes par défaut %>
+      <% if @book.description.present? %>
+
+        <div class="universe-summary"
+             data-controller="book-summary">
+
+          <h2 class="universe-summary__title">Résumé</h2>
+
+          <div class="universe-summary__content"
+               id="book-summary-<%= @book.id %>"
+               data-book-summary-target="content">
+
+            <p class="universe-summary__text"
+               data-book-summary-target="text">
+              <%= @book.description %>
+            </p>
+
+          </div>
+
+          <button type="button"
+                  class="universe-summary__toggle"
+                  data-book-summary-target="button"
+                  data-action="click->book-summary#toggle"
+                  aria-expanded="false"
+                  aria-controls="book-summary-<%= @book.id %>"
+                  hidden>
+
+            <span data-book-summary-target="label">
+              Lire la suite
+            </span>
+
+            <i class="fa-solid fa-chevron-down"
+               data-book-summary-target="icon"
+               aria-hidden="true"></i>
+
+          </button>
+
+        </div>
+
+      <% end %>
+
+    </div>
+
   </section>
 
-  <div class="<%= class_names("universe-body", "universe-body--fresh": @activities.empty?) %>">
+  <%# ================================================== %>
+  <%# ZONE B — Que faire maintenant ?                     %>
+  <%# ================================================== %>
 
-    <%# Zone B — Reprendre : l'élément le plus important de l'accueil %>
-    <section class="universe-resume" aria-labelledby="universe-resume-title">
+  <div class="<%= class_names(
+        "universe-body",
+        "universe-body--fresh": @activities.empty?
+      ) %>">
+
+    <section class="universe-next"
+             aria-labelledby="universe-next-title">
+
+      <h2 id="universe-next-title" class="section-title">
+        Que faire maintenant ?
+      </h2>
+
+      <div class="door-list">
+
+        <%# CHAT %>
+        <%= button_to book_chats_path(@book),
+              method: :post,
+              class: "door door--chat",
+              form_class: "door-form" do %>
+
+          <i class="fa-regular fa-comments door__icon"
+             aria-hidden="true"></i>
+
+          <span class="door__body">
+
+            <span class="door__title">
+              Poser une nouvelle question
+            </span>
+
+            <span class="door__text">
+              Comprendre un personnage, un événement, une décision.
+            </span>
+
+          </span>
+
+        <% end %>
+
+        <%# EXPLORER %>
+        <% if @can_explore %>
+
+          <%= link_to book_graph_path(@book),
+                class: "door door--explorer" do %>
+
+            <i class="fa-solid fa-diagram-project door__icon"
+               aria-hidden="true"></i>
+
+            <span class="door__body">
+
+              <span class="door__title">
+                <%= @suggested_entity ?
+                      "Explorer autour de #{@suggested_entity.name}" :
+                      "Explorer l'univers" %>
+              </span>
+
+              <span class="door__text">
+                Découvrir les personnages, les lieux et ce qui les relie.
+              </span>
+
+            </span>
+
+          <% end %>
+
+        <% end %>
+
+        <%# WHAT IF %>
+        <%= link_to new_book_chat_path(@book),
+              class: "door door--what-if" do %>
+
+          <i class="fa-solid fa-wand-magic-sparkles door__icon"
+             aria-hidden="true"></i>
+
+          <span class="door__body">
+
+            <span class="door__title">
+              Imaginer une autre trajectoire
+            </span>
+
+            <span class="door__text">
+              Et si l'histoire avait pris un autre chemin ?
+            </span>
+
+          </span>
+
+        <% end %>
+
+      </div>
+
+    </section>
+
+    <%# ================================================== %>
+    <%# ZONE C — Historique des explorations                 %>
+    <%# ================================================== %>
+
+    <section class="universe-resume"
+             aria-labelledby="universe-resume-title">
+
       <h2 id="universe-resume-title" class="section-title">
-        <%= @activities.any? ? "Reprendre là où vous en étiez" : "Votre exploration commence ici" %>
+
+        <%= @activities.any? ?
+              "Reprendre là où vous en étiez" :
+              "Votre exploration commence ici" %>
+
       </h2>
 
       <% if @activities.any? %>
+
         <ol class="activity-list">
+
           <% @activities.each do |item| %>
+
             <% kind = activity_kind(item) %>
-            <% path = activity_path(@book, item, can_explore: @can_explore) %>
+
+            <% path = activity_path(
+                 @book,
+                 item,
+                 can_explore: @can_explore
+               ) %>
+
             <li class="activity-card activity-card--<%= item.kind.to_s.dasherize %>">
-              <%= link_to_if path, tag.span(item.title, class: "activity-card__title"), path, class: "activity-card__link" %>
+
+              <%= link_to_if path,
+                    tag.span(item.title, class: "activity-card__title"),
+                    path,
+                    class: "activity-card__link" %>
+
               <p class="activity-card__meta">
+
                 <span class="activity-card__kind">
-                  <i class="<%= kind[:icon] %>" aria-hidden="true"></i> <%= kind[:label] %>
+                  <i class="<%= kind[:icon] %>"
+                     aria-hidden="true"></i>
+                  <%= kind[:label] %>
                 </span>
-                <% if item.label %><span><%= item.label %></span><% end %>
+
+                <% if item.label %>
+                  <span><%= item.label %></span>
+                <% end %>
+
                 <span><%= relative_day(item.at) %></span>
+
                 <span><%= item.details %></span>
+
               </p>
+
               <% if item.preview %>
-                <p class="activity-card__preview"><%= item.preview %></p>
+                <p class="activity-card__preview">
+                  <%= item.preview %>
+                </p>
               <% end %>
+
             </li>
+
           <% end %>
+
         </ol>
+
       <% else %>
+
         <p class="universe-resume__empty">
-          Vos conversations, vos explorations et vos histoires alternatives apparaîtront ici :
-          vous pourrez les reprendre exactement là où vous les avez laissées.
+          Vos conversations, vos explorations et vos histoires
+          alternatives apparaîtront ici : vous pourrez les reprendre
+          exactement là où vous les avez laissées.
         </p>
+
       <% end %>
+
     </section>
 
-    <%# Zone C — Que faire maintenant ? Trois portes vers le même univers %>
-    <section class="universe-next" aria-labelledby="universe-next-title">
-      <h2 id="universe-next-title" class="section-title">Que faire maintenant ?</h2>
-
-      <div class="door-list">
-        <%= button_to book_chats_path(@book), method: :post, class: "door door--chat", form_class: "door-form" do %>
-          <i class="fa-regular fa-comments door__icon" aria-hidden="true"></i>
-          <span class="door__body">
-            <span class="door__title">Poser une nouvelle question</span>
-            <span class="door__text">Comprendre un personnage, un événement, une décision.</span>
-          </span>
-        <% end %>
-
-        <% if @can_explore %>
-          <%= link_to book_graph_path(@book), class: "door door--explorer" do %>
-            <i class="fa-solid fa-diagram-project door__icon" aria-hidden="true"></i>
-            <span class="door__body">
-              <span class="door__title"><%= @suggested_entity ? "Explorer autour de #{@suggested_entity.name}" : "Explorer l'univers" %></span>
-              <span class="door__text">Découvrir les personnages, les lieux et ce qui les relie.</span>
-            </span>
-          <% end %>
-        <% end %>
-
-        <%= link_to new_book_chat_path(@book), class: "door door--what-if" do %>
-          <i class="fa-solid fa-wand-magic-sparkles door__icon" aria-hidden="true"></i>
-          <span class="door__body">
-            <span class="door__title">Imaginer une autre trajectoire</span>
-            <span class="door__text">Et si l'histoire avait pris un autre chemin ?</span>
-          </span>
-        <% end %>
-      </div>
-    </section>
   </div>
+
+  <%# ================================================== %>
+  <%# ZONE D — Administration                             %>
+  <%# ================================================== %>
+
+  <% can_view_chapters = policy(:corpus_exploration).show? && @book.active_graph_version %>
+  <% can_edit_book = policy(@book).update? %>
+
+  <% if can_view_chapters || can_edit_book %>
+
+    <section class="universe-admin">
+
+      <h2 class="section-title">Administration</h2>
+
+      <div class="book-hero__actions">
+
+        <% if can_view_chapters %>
+
+          <%= link_to "Chapitres et résumés",
+                book_chapters_path(@book),
+                class: "btn btn-outline-primary" %>
+
+        <% end %>
+
+        <% if can_edit_book %>
+
+          <%= link_to edit_book_path(@book),
+                class: "btn btn-outline-secondary" do %>
+
+            <i class="fa-regular fa-pen-to-square"
+               aria-hidden="true"></i>
+
+            Modifier la fiche
+
+          <% end %>
+
+        <% end %>
+
+      </div>
+
+    </section>
+
+  <% end %>
+
+  <%# ================================================== %>
+  <%# ZONE E — Suggestions                                %>
+  <%# ================================================== %>
+
+  <% if @same_author_books.any? %>
+
+    <section class="book-suggestions">
+
+      <h2 class="section-title">Suggestions</h2>
+
+      <div class="book-grid book-grid--compact">
+
+        <% @same_author_books.each do |book| %>
+
+          <%= render "books/card",
+                book: book,
+                compact: true %>
+
+        <% end %>
+
+      </div>
+
+    </section>
+
+  <% end %>
+
+  <%# Suppression définitive — administrateur uniquement %>
+  <% if policy(@book).destroy? %>
+
+    <div class="book-danger">
+
+      <%= link_to confirm_destroy_book_path(@book),
+            class: "btn btn-quiet-danger" do %>
+
+        <i class="fa-regular fa-trash-can"
+           aria-hidden="true"></i>
+
+        Supprimer définitivement…
+
+      <% end %>
+
+    </div>
+
+  <% end %>
+
 </div>
