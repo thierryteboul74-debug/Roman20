@@ -154,8 +154,10 @@
     <% end %>
 
     <div class="dropup app-navbar__account">
-      <button type="button" class="app-navbar__avatar" id="navbarDropdown" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Mon compte">
-        <i class="fa-regular fa-user"></i>
+      <%# strategy « fixed » : le menu se place par rapport à l'écran et n'est plus coupé par la colonne repliée (overflow) %>
+      <button type="button" class="app-navbar__avatar" id="navbarDropdown" data-bs-toggle="dropdown"
+              data-bs-popper-config='{"strategy":"fixed"}' aria-expanded="false" aria-label="Mon compte">
+      <i class="fa-regular fa-user"></i>
       </button>
       <%# Prénom renseigné à l'inscription ; « Bonjour » seul s'il est vide %>
       <span class="app-navbar__greeting">
