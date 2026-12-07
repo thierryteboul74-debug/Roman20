@@ -63,7 +63,22 @@ module Roman
       details = []
       details << "#{parts_count} parties" if parts_count.positive?
       details << "#{preamble_count} préambule"
-      "#{chapters_count} sections (dont #{details.join(', ')})"
+      summary = "#{chapters_count} sections (dont #{details.join(', ')})"
+      return summary if chapters_count.zero? || structure_audit.good?
+
+      "#{summary} · #{RomanPipeline::StructureAudit::LEVEL_LABELS.fetch(structure_audit.level).downcase}"
+    end
+
+    # Qualité du découpage structurel (lib/roman_pipeline/structure_audit.rb), calculée sur les chapitres en base.
+    def structure_audit
+      @structure_audit ||= begin
+        chapters = corpus.chapters.order(:position).pluck(:id, :title, :kind, :start_char, :end_char, :parent_id)
+        positions = chapters.each_with_index.to_h { |(id, *), index| [id, index] }
+        RomanPipeline::StructureAudit.call(chapters.map do |_id, title, kind, start_char, end_char, parent_id|
+          { title: title, kind: kind, chars: end_char - start_char, parent_index: positions[parent_id],
+            preamble: title == Chapter::PREAMBLE_TITLE }
+        end)
+      end
     end
     def chunk_counts = (@chunk_counts ||= corpus.chunks.group(:level).count)
     def embedded = (@embedded ||= corpus.chunks.micro.where.not(embedding: nil).count)

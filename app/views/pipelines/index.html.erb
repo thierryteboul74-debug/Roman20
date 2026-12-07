@@ -56,6 +56,7 @@
             <% if report %>
               <%= pipeline_steps(report.steps.first(7)) %>
               <%= pipeline_status(report.running? ? :running : RomanPipelineHelper::RAW_STATUS.fetch(report.corpus.status, :pending)) %>
+              <%= pipeline_structure_alert(report.structure_audit) %>
             <% else %>
               <%= pipeline_status(:pending, "Aucun corpus") %>
             <% end %>

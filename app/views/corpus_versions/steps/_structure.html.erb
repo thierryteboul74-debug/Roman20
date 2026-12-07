@@ -1,18 +1,35 @@
 <h2>3. Structure : sections détectées</h2>
+<% audit = @report.structure_audit %>
+<div class="rds-callout mb-3">
+  <div class="d-flex align-items-center gap-2 flex-wrap">
+    <strong>Qualité du découpage</strong> <%= roman_structure_badge(audit) %>
+    <% if audit.stub_count.positive? %><span><%= audit.stub_count %> section(s) sans contenu narratif sur <%= audit.leaf_count %></span><% end %>
+  </div>
+  <% if audit.anomalies.any? %>
+    <ul class="mb-0 mt-2 ps-3">
+      <% audit.anomalies.each do |anomaly| %><li><%= anomaly.message %></li><% end %>
+    </ul>
+    <% unless audit.good? %>
+      <p class="mb-0 mt-2">Les sections signalées ci-dessous faussent la navigation et les résumés. Un retraitement du PDF sera nécessaire après correction du découpage.</p>
+    <% end %>
+  <% end %>
+</div>
 <% chunk_counts = @corpus.chunks.group(:chapter_id, :level).count %>
 <% summarized = @corpus.corpus_summaries.where(level: "chapter").distinct.pluck(:chapter_id) %>
 <% pages = @corpus.chunks.group(:chapter_id).pluck(:chapter_id, Arel.sql("MIN(page_start)"), Arel.sql("MAX(page_end)")).to_h { |id, a, b| [id, [a, b]] } %>
 <table class="table table-sm small align-middle">
   <thead><tr><th>#</th><th>Titre</th><th>Pages</th><th class="text-end">Caractères</th><th class="text-end">macro / méso / micro</th><th>Résumé</th><th></th></tr></thead>
   <tbody>
-    <% @corpus.chapters.each do |chapter| %>
+    <% @corpus.chapters.each_with_index do |chapter, index| %>
       <% counts = %w[macro meso micro].map { |l| chunk_counts[[chapter.id, l]].to_i } %>
-      <tr class="<%= class_names('table-warning': chapter.preamble?, 'table-light fw-semibold': chapter.part?) %>">
+      <% anomaly = audit.reason_for(index) %>
+      <tr class="<%= class_names('table-warning': chapter.preamble?, 'table-light fw-semibold': chapter.part?, 'table-danger': anomaly) %>">
         <td><%= chapter.position %></td>
         <td class="<%= 'ps-4' if chapter.parent_id.present? %>">
           <%= chapter.title %>
           <% if chapter.preamble? %><span class="badge text-bg-warning">préambule (exclu du marque-page)</span><% end %>
           <% if chapter.part? %><span class="badge text-bg-secondary">partie</span><% end %>
+          <% if anomaly %><span class="badge text-bg-danger"><%= anomaly %></span><% end %>
         </td>
         <td><%= pages[chapter.id]&.uniq&.join("–") || "—" %></td>
         <td class="text-end"><%= @report.number(chapter.end_char - chapter.start_char) %></td>

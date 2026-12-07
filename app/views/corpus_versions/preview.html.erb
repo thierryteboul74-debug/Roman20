@@ -15,6 +15,15 @@
       </div>
     </div>
 
+    <% audit = @estimate.structure_audit %>
+    <% unless audit.good? %>
+      <div class="rds-callout mb-4">
+        <div class="d-flex align-items-center gap-2 flex-wrap"><strong>Découpage du livre</strong> <%= roman_structure_badge(audit) %></div>
+        <ul class="mb-0 mt-2 ps-3"><% audit.anomalies.each do |anomaly| %><li><%= anomaly.message %></li><% end %></ul>
+        <p class="mb-0 mt-2">Lancer le traitement payant avec ce découpage produira des résumés inutiles et une navigation par chapitres faussée.</p>
+      </div>
+    <% end %>
+
     <div class="row g-3 mb-4">
       <div class="col-6 col-md"><div class="rds-stat"><div class="rds-stat-value"><%= @estimate.pages %></div><div class="rds-stat-label">pages</div></div></div>
       <div class="col-6 col-md"><div class="rds-stat"><div class="rds-stat-value"><%= @estimate.chapters.size %></div><div class="rds-stat-label">sections détectées</div></div></div>
@@ -75,14 +84,17 @@
     <hr class="rds-rule">
     <details class="p-3">
       <summary class="rds-section-title d-inline">Sections détectées (<%= @estimate.chapters.size %>)</summary>
+      <span class="small text-muted ms-2">d'après <%= @estimate.structure_source == "outline" ? "le sommaire intégré au PDF (signets)" : "les titres reconnus dans le texte" %></span>
       <table class="table table-sm small mt-3 mb-0">
         <thead><tr><th>#</th><th>Titre</th><th class="text-end">Caractères</th></tr></thead>
         <tbody><% @estimate.chapters.each_with_index do |chapter, i| %>
-          <tr class="<%= 'table-light fw-semibold' if chapter[:kind] == 'part' %>">
+          <% anomaly = audit.reason_for(i) %>
+          <tr class="<%= class_names('table-light fw-semibold': chapter[:kind] == 'part', 'table-danger': anomaly) %>">
             <td><%= i %></td>
             <td class="<%= 'ps-4' if chapter[:parent_index] %>">
               <%= chapter[:title] %>
               <% if chapter[:kind] == "part" %><span class="badge text-bg-secondary">partie</span><% end %>
+              <% if anomaly %><span class="badge text-bg-danger"><%= anomaly %></span><% end %>
             </td>
             <td class="text-end"><%= roman_number(chapter[:chars]) %></td>
           </tr>

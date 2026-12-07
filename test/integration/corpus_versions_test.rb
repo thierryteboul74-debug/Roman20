@@ -26,6 +26,7 @@ class CorpusVersionsTest < ActionDispatch::IntegrationTest
     follow_redirect!
     assert_response :success
     assert_match "Extraction du Knowledge Graph", response.body
+    assert_match "d'après les titres reconnus dans le texte", response.body # PDF sans signets
     assert_equal 0, LlmCall.count
 
     blob = ActiveStorage::Blob.order(:id).last
@@ -126,6 +127,9 @@ class CorpusVersionsTest < ActionDispatch::IntegrationTest
       get book_corpus_version_path(@book, corpus, step: step)
       assert_response :success, "étape #{step}"
     end
+    get book_corpus_version_path(@book, corpus, step: "structure")
+    assert_match "Qualité du découpage", response.body
+    assert_select "tr.table-danger", 0
     get book_corpus_version_path(@book, corpus, step: "graphe")
     assert_match "Phileas Fogg", response.body
     assert_select "a[href=?]", book_graph_path(@book), text: /Explorer ce graphe/
@@ -137,6 +141,28 @@ class CorpusVersionsTest < ActionDispatch::IntegrationTest
     assert_select ".pipeline-row .pipeline-steps .pipeline-steps__dot", 7
     assert_select ".pipeline-row .pipeline-status"
     assert_select ".pipeline-row a[href=?]", new_book_corpus_version_path(@book), text: "Importer un PDF"
+  end
+
+  test "découpage défaillant (sommaire pris pour des chapitres) : signalé sur le Pipeline et à l'étape Structure" do
+    corpus = CorpusVersion.start_ingestion!(book: @book, source_filename: "wool.pdf", source_sha256: SecureRandom.hex(32))
+    toc = (1..5).map { |n| ["Chapter #{n}", 11] }
+    body = (1..5).map { |n| [n.to_s, 12_000] }
+    offset = 0
+    corpus.update!(content: "x" * (toc + body).sum { |_, chars| chars })
+    (toc + body).each_with_index do |(title, chars), position|
+      corpus.chapters.create!(position: position, title: title, kind: "chapter", start_char: offset, end_char: offset + chars)
+      offset += chars
+    end
+
+    get pipeline_path
+    assert_select ".pipeline-row .pipeline-status--failed", text: "Structure défaillante"
+
+    get book_corpus_version_path(@book, corpus, step: "structure")
+    assert_response :success
+    assert_match "Structure défaillante", response.body
+    assert_match "le sommaire du livre a probablement été découpé comme des chapitres", response.body
+    assert_select "tr.table-danger", 6 # 5 entrées du sommaire + la numérotation qui repart
+    assert_select "tr.table-danger .badge", text: "entrée du sommaire", count: 5
   end
 
   test "PDF déjà traité redéposé : aucun traitement et aucun fichier conservé" do
