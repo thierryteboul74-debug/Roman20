@@ -74,6 +74,19 @@ class Roman::TransferTest < ActiveSupport::TestCase
     assert_equal counts, [CorpusVersion.count, GraphVersion.count, LlmCall.count]
   end
 
+  test "le même PDF sans graphe abouti (traitement interrompu) ne bloque pas l'import" do
+    Roman::Transfer::Exporter.call(book: @source, path: @file)
+    sha = @source.corpus_versions.first.source_sha256
+    stuck = building_graph!(sealed_corpus!(@target, sha: sha))
+
+    stats = Roman::Transfer::Importer.call(path: @file, book: @target)
+    graph = @target.reload.active_graph_version
+    assert_equal stats[:graph_version_id], graph.id
+    assert_equal "finalized", graph.status
+    assert_equal "building", stuck.reload.status, "l'ancien graphe n'est pas modifié"
+    assert_empty Roman::Integrity.problems
+  end
+
   test "le livre cible a déjà un graphe actif : il le garde, le graphe importé reste candidat" do
     Roman::Transfer::Exporter.call(book: @source, path: @file)
     other_pdf = TinyPdf.write(Rails.root.join("tmp/roman_test_#{SecureRandom.hex(4)}.pdf").to_s,
