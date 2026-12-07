@@ -82,7 +82,7 @@ class Roman::GraphsTest < ActionDispatch::IntegrationTest
     get book_graph_path(@book)
     assert_select ".explorer .explorer__story .book-strip"
     assert_select ".book-strip__title", "Voyage au fil du récit"
-    assert_select ".book-strip__description", /Choisissez un chapitre/
+    assert_select ".book-strip__description", 0
     assert_select ".book-strip__label", 0
     assert_select ".book-strip__caption", 0
     story_chapters = @graph.corpus_version.chapters.reject(&:preamble?)
@@ -120,7 +120,7 @@ class Roman::GraphsTest < ActionDispatch::IntegrationTest
     zones = css_select(".explorer > .explorer__zone").map { |zone| zone["class"][/explorer__(story|sheet|chat|map|entity)/, 1] }
     assert_equal %w[story sheet chat map entity], zones
     assert_select ".book-strip__actions button.explorer__map-toggle[data-action='explorer-layout#toggleMap'][aria-pressed=true]"
-    assert_select ".book-strip__actions button.explorer__story-toggle[data-action='explorer-layout#toggleStory'][aria-expanded=true]"
+    assert_select ".explorer__story-toggle", 0
     assert_select ".explorer__map .graph__overlay--end button[data-action='explorer-layout#toggleMap']"
     assert_select ".explorer-chat__tall, .explorer__map-rail", 0
     actions = css_select(".explorer").sole["data-action"]

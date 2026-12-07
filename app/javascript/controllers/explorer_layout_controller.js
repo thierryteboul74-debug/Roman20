@@ -2,19 +2,16 @@ import { Controller } from "@hotwired/stimulus"
 
 // Écran Explorer (graphs/show) : la frise en tête sur toute la largeur, puis trois colonnes
 // (zone d'information, chat, carte de l'univers).
-//  - la frise s'escamote vers le haut : il n'en reste que sa ligne de titre et ses commandes ;
 //  - la carte peut être masquée entièrement (bouton de la frise, ou croix posée sur la carte) ; elle réapparaît
 //    d'un clic sur le bouton de la frise, ou d'elle-même quand le lecteur demande à voir quelque chose sur la carte ;
 //  - plein écran d'une zone : elle occupe tout l'écran à côté de la barre latérale ; Échap ou le même bouton revient.
-// Les deux choix sont retenus dans le navigateur. L'état est porté par des classes (is-story-collapsed,
-// is-map-hidden, has-max / is-max).
-const MAP_KEY = "roman.explorerMap"     // "hidden" ou ""
-const STORY_KEY = "roman.explorerStory" // "collapsed" ou ""
+// Le choix de la carte est retenu dans le navigateur. L'état est porté par des classes (is-map-hidden,
+// has-max / is-max).
+const MAP_KEY = "roman.explorerMap" // "hidden" ou ""
 
 export default class extends Controller {
   connect() {
     this.setMapHidden(this.stored(MAP_KEY) === "hidden")
-    this.setStoryCollapsed(this.stored(STORY_KEY) === "collapsed")
     this.onKey = (event) => { if (event.key === "Escape" && this.maximized && !document.querySelector("dialog[open]")) this.restore() }
     document.addEventListener("keydown", this.onKey)
   }
@@ -51,26 +48,6 @@ export default class extends Controller {
 
   get mapHidden() {
     return this.element.classList.contains("is-map-hidden")
-  }
-
-  toggleStory() {
-    const collapsed = !this.element.classList.contains("is-story-collapsed")
-    this.setStoryCollapsed(collapsed)
-    this.store(STORY_KEY, collapsed ? "collapsed" : "")
-  }
-
-  setStoryCollapsed(collapsed) {
-    this.element.classList.toggle("is-story-collapsed", collapsed)
-    const toggle = this.element.querySelector(".explorer__story-toggle")
-    if (toggle) {
-      const label = collapsed ? "Déployer la frise" : "Escamoter la frise"
-      toggle.setAttribute("aria-expanded", String(!collapsed))
-      toggle.setAttribute("aria-label", label)
-      toggle.title = label
-      toggle.querySelector("i")?.classList.replace(collapsed ? "fa-chevron-up" : "fa-chevron-down",
-                                                   collapsed ? "fa-chevron-down" : "fa-chevron-up")
-    }
-    this.relayout()
   }
 
   stored(key) {
