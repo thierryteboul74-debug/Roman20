@@ -2,14 +2,14 @@
 <% label = ->(chapter) { chapter_heading(chapter) } %>
 <div class="page page--narrow">
   <%= link_to "← Explorer", book_graph_path(@book), class: "back-link" %>
-  <%= turbo_frame_tag "entity_sheet" do %>
+  <%= turbo_frame_tag "story_sheet" do %>
     <article class="story-card" data-graph-target="story">
       <% if @synopsis %>
         <header class="story-card__sticky">
           <p class="story-card__eyebrow">Le livre</p>
           <h2 class="source-title"><%= @book.title %></h2>
         </header>
-        <%= render "summaries/body", summary: @synopsis %>
+        <%= render "stories/summary", summary: @synopsis %>
       <% elsif @chapters.empty? %>
         <header class="story-card__sticky">
           <p class="story-card__eyebrow">Avant le récit</p>
@@ -22,7 +22,7 @@
           <h2 class="source-title"><%= label.call(chapter) %></h2>
         </header>
         <% if (summary = @summaries[chapter.id]) %>
-          <%= render "summaries/body", summary: summary %>
+          <%= render "stories/summary", summary: summary %>
         <% else %>
           <p class="text-muted">Ce chapitre n'a pas encore de résumé.</p>
         <% end %>
@@ -53,7 +53,7 @@
             <section class="story-card__chapter" data-story-target="chapter" data-title="<%= label.call(chapter) %>"
                      <%= "hidden" unless index == start %>>
               <% if (summary = @summaries[chapter.id]) %>
-                <%= render "summaries/body", summary: summary %>
+                <%= render "stories/summary", summary: summary %>
               <% else %>
                 <p class="text-muted">Pas encore de résumé.</p>
               <% end %>
@@ -61,10 +61,6 @@
           <% end %>
         </div>
       <% end %>
-      <p class="story-card__hint">
-        <i class="fa-regular fa-hand-pointer" aria-hidden="true"></i>
-        Un chapitre de la frise : son résumé. Une entité de la carte : sa fiche.
-      </p>
     </article>
   <% end %>
 </div>

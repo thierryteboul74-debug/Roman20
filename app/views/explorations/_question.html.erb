@@ -1,8 +1,8 @@
 <%# Question déjà posée sur ce livre.
       - Sa conversation existe encore (chat_id) : elle se rouvre dans le chat de l'Explorer (data-explorer-chat-link),
         ou dans le Chat si l'Explorer n'est pas à l'écran.
-      - Sinon : la question est pré-remplie dans le chat de l'Explorer (data-explorer-ask), ou dans une nouvelle
-        conversation du Chat ; envoyée seulement si le lecteur le décide (une réponse conservée est gratuite).
+      - Sinon : la question est posée aussitôt dans le chat de l'Explorer (data-explorer-ask), ou dans une nouvelle
+        conversation du Chat.
     compact : présentation de la barre latérale (« Mes questions »). %>
 <% compact = local_assigns.fetch(:compact, false) %>
 <% if chat_id %>

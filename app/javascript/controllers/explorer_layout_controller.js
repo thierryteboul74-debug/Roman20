@@ -1,98 +1,101 @@
 import { Controller } from "@hotwired/stimulus"
 
-// Écran Explorer (graphs/show) : disposition des quatre zones.
-//  - le chat grandit tout seul avec la conversation, jusqu'à ne laisser à la zone d'information que la hauteur de
-//    la frise (--chat-rows) ; la conversation reste ainsi visible sans défiler tant que c'est possible ;
-//  - triangle du chat : ▲ déplie (le chat monte et prend la place de la zone d'information, réduite à la hauteur
-//    de la frise) ; ▼ replie, dès que le chat est déplié, par le lecteur ou tout seul. Replié, il ne grandit plus
-//    tout seul jusqu'à ce que le lecteur le déplie de nouveau (choix retenu dans le navigateur) ;
+// Écran Explorer (graphs/show) : la frise en tête sur toute la largeur, puis trois colonnes
+// (zone d'information, chat, carte de l'univers).
+//  - la frise s'escamote vers le haut : il n'en reste que sa ligne de titre et ses commandes ;
+//  - la carte peut être masquée entièrement (bouton de la frise, ou croix posée sur la carte) ; elle réapparaît
+//    d'un clic sur le bouton de la frise, ou d'elle-même quand le lecteur demande à voir quelque chose sur la carte ;
 //  - plein écran d'une zone : elle occupe tout l'écran à côté de la barre latérale ; Échap ou le même bouton revient.
-// L'état est porté par des classes (is-chat-tall, is-chat-grown, is-chat-collapsed, has-max / is-max) : les boutons
-// rendus de nouveau (chat rechargé) montrent la bonne icône sans rien synchroniser.
-const CHAT_KEY = "roman.explorerChat" // "tall" (déplié), "collapsed" (replié) ou "" (suit la conversation)
-const TIMELINE_KEY = "roman.explorerTimeline" // "vertical" ou "horizontal"
+// Les deux choix sont retenus dans le navigateur. L'état est porté par des classes (is-story-collapsed,
+// is-map-hidden, has-max / is-max).
+const MAP_KEY = "roman.explorerMap"     // "hidden" ou ""
+const STORY_KEY = "roman.explorerStory" // "collapsed" ou ""
 
 export default class extends Controller {
   connect() {
-    this.chat = this.element.querySelector(".explorer__chat")
-    this.fitSoon = this.fitSoon.bind(this)
-    this.observer = new MutationObserver(this.fitSoon) // messages ajoutés, réponse en cours d'écriture, cadre rechargé
-    this.observer.observe(this.chat, { childList: true, subtree: true, characterData: true })
-    window.addEventListener("resize", this.fitSoon)
-    this.fitSoon()
-    try { this.setChatMode(localStorage.getItem(CHAT_KEY) || "") } catch (_) { /* stockage indisponible */ }
-    try { this.setTimelineMode(localStorage.getItem(TIMELINE_KEY) || "horizontal") } catch (_) { /* stockage indisponible */ }
+    this.setMapHidden(this.stored(MAP_KEY) === "hidden")
+    this.setStoryCollapsed(this.stored(STORY_KEY) === "collapsed")
     this.onKey = (event) => { if (event.key === "Escape" && this.maximized && !document.querySelector("dialog[open]")) this.restore() }
     document.addEventListener("keydown", this.onKey)
   }
 
   disconnect() {
     document.removeEventListener("keydown", this.onKey)
-    window.removeEventListener("resize", this.fitSoon)
-    this.observer.disconnect()
-    cancelAnimationFrame(this.frame)
+    clearTimeout(this.settle)
   }
 
-  fitSoon() {
-    cancelAnimationFrame(this.frame)
-    this.frame = requestAnimationFrame(() => this.fitChat())
+  toggleMap() {
+    if (!this.mapHidden && this.element.querySelector(".explorer__map.is-max")) this.restore()
+    this.setMapHidden(!this.mapHidden)
+    this.store(MAP_KEY, this.mapHidden ? "hidden" : "")
   }
 
-  // Hauteur voulue = en-tête et saisie du chat + toute la conversation ; au moins la part habituelle (1 / 2,1 de la
-  // colonne), au plus toute la colonne sous la frise. Ordinateur seulement (ailleurs, les zones s'empilent).
-  fitChat() {
-    const scroller = this.chat.querySelector(".explorer-chat__messages")
-    const thread = scroller?.firstElementChild
-    if (!thread || this.maximized || this.chatMode === "collapsed" || !window.matchMedia("(min-width: 992px)").matches) {
-      return this.setChatRows(null)
+  // Le lecteur demande à voir quelque chose sur la carte (exploration, entité révélée) : elle réapparaît
+  expandMap() {
+    if (!this.mapHidden) return
+    this.setMapHidden(false)
+    this.store(MAP_KEY, "")
+  }
+
+  setMapHidden(hidden) {
+    this.element.classList.toggle("is-map-hidden", hidden)
+    const toggle = this.element.querySelector(".explorer__map-toggle")
+    if (toggle) {
+      const label = hidden ? "Afficher la carte de l'univers" : "Masquer la carte de l'univers"
+      toggle.setAttribute("aria-pressed", String(!hidden))
+      toggle.setAttribute("aria-label", label)
+      toggle.title = label
     }
-    const styles = getComputedStyle(this.element)
-    const gap = parseFloat(styles.rowGap) || 0
-    const inner = this.element.clientHeight - parseFloat(styles.paddingTop) - parseFloat(styles.paddingBottom)
-    const below = inner - this.element.querySelector(".explorer__story").offsetHeight - gap // lignes 2 et 3
-    const usual = (below - gap) / 2.1
-    const padding = parseFloat(getComputedStyle(scroller).paddingTop) + parseFloat(getComputedStyle(scroller).paddingBottom)
-    const wanted = this.chat.offsetHeight - scroller.clientHeight + thread.scrollHeight + padding
-    this.setChatRows(wanted > usual + 1 ? Math.round(Math.min(wanted, below - gap)) : null)
-  }
-
-  setChatRows(height) {
-    const value = height === null ? "" : `${height}px`
-    this.element.classList.toggle("is-chat-grown", height !== null)
-    if (this.element.style.getPropertyValue("--chat-rows") === value) return
-    if (value) this.element.style.setProperty("--chat-rows", value)
-    else this.element.style.removeProperty("--chat-rows")
     this.relayout()
   }
 
-  // ▲ / ▼ : déplié (par le lecteur, ou tout seul avec la conversation) -> replié ; sinon -> déplié
-  toggleTall() {
-    const unfolded = this.chatMode === "tall" || this.element.classList.contains("is-chat-grown")
-    this.setChatMode(unfolded ? "collapsed" : "tall")
-    try { localStorage.setItem(CHAT_KEY, this.chatMode) } catch (_) { /* stockage indisponible */ }
-    this.fitSoon()
+  get mapHidden() {
+    return this.element.classList.contains("is-map-hidden")
+  }
+
+  toggleStory() {
+    const collapsed = !this.element.classList.contains("is-story-collapsed")
+    this.setStoryCollapsed(collapsed)
+    this.store(STORY_KEY, collapsed ? "collapsed" : "")
+  }
+
+  setStoryCollapsed(collapsed) {
+    this.element.classList.toggle("is-story-collapsed", collapsed)
+    const toggle = this.element.querySelector(".explorer__story-toggle")
+    if (toggle) {
+      const label = collapsed ? "Déployer la frise" : "Escamoter la frise"
+      toggle.setAttribute("aria-expanded", String(!collapsed))
+      toggle.setAttribute("aria-label", label)
+      toggle.title = label
+      toggle.querySelector("i")?.classList.replace(collapsed ? "fa-chevron-up" : "fa-chevron-down",
+                                                   collapsed ? "fa-chevron-down" : "fa-chevron-up")
+    }
     this.relayout()
   }
 
+  stored(key) {
+    try { return localStorage.getItem(key) || "" } catch (_) { return "" } // stockage indisponible
+  }
+
+  store(key, value) {
+    try { localStorage.setItem(key, value) } catch (_) { /* stockage indisponible */ }
+  }
+
+  // Le chat reprend ou démarre une conversation : une autre zone en plein écran le masquerait
   expandChat() {
-    if (this.maximized && !this.chat.classList.contains("is-max")) this.restore()
-    this.setChatMode("tall")
-    try { localStorage.setItem(CHAT_KEY, this.chatMode) } catch (_) { /* stockage indisponible */ }
-    this.fitSoon()
-    this.relayout()
+    if (this.maximized && !this.element.querySelector(".explorer__chat.is-max")) this.restore()
   }
 
-  setChatMode(mode) {
-    this.chatMode = mode
-    this.element.classList.toggle("is-chat-tall", mode === "tall")
-    this.element.classList.toggle("is-chat-collapsed", mode === "collapsed")
+  // Un élément est choisi sur la carte : sa fiche, sous la carte, doit être visible
+  showSheet() {
+    this.restore()
   }
 
-  // Le compagnon de lecture (companion_controller.js) se recale sur l'en-tête du chat déplacé
+  // La carte, la frise et le compagnon de lecture (companion_controller.js) se recalent après le changement de disposition
   relayout() {
     requestAnimationFrame(() => window.dispatchEvent(new Event("resize")))
     clearTimeout(this.settle)
-    this.settle = setTimeout(() => window.dispatchEvent(new Event("resize")), 400) // après la transition des lignes
+    this.settle = setTimeout(() => window.dispatchEvent(new Event("resize")), 400) // après le changement de disposition
   }
 
   maximize({ currentTarget }) {
@@ -103,38 +106,6 @@ export default class extends Controller {
     this.element.classList.add("has-max")
     window.scrollTo({ top: 0 })
     this.relayout()
-  }
-
-  showSheet() {
-    if (this.maximized && !this.element.querySelector(".explorer__sheet.is-max")) this.restore()
-    this.setChatMode("collapsed")
-    try { localStorage.setItem(CHAT_KEY, this.chatMode) } catch (_) { /* stockage indisponible */ }
-    this.fitSoon()
-    this.relayout()
-  }
-
-  chatSubmit({ target }) {
-    if (!target.closest(".explorer__chat")) return
-    if (target.matches("form[data-explorer-new-chat]")) return this.expandChat()
-    const zone = this.element.querySelector(".explorer__chat")
-    if (zone && !zone.classList.contains("is-max")) this.maximize({ currentTarget: zone.querySelector(".explorer__max") })
-  }
-
-  toggleTimeline() {
-    this.setTimelineMode(this.timelineMode === "vertical" ? "horizontal" : "vertical")
-    try { localStorage.setItem(TIMELINE_KEY, this.timelineMode) } catch (_) { /* stockage indisponible */ }
-    this.relayout()
-  }
-
-  setTimelineMode(mode) {
-    this.timelineMode = mode
-    this.element.classList.toggle("is-timeline-vertical", mode === "vertical")
-    const button = this.element.querySelector(".book-strip__orientation")
-    if (!button) return
-    const vertical = mode === "vertical"
-    button.setAttribute("aria-pressed", String(vertical))
-    button.setAttribute("aria-label", `Afficher la frise ${vertical ? "horizontalement" : "verticalement"}`)
-    button.title = `Afficher la frise ${vertical ? "horizontalement" : "verticalement"}`
   }
 
   restore() {
