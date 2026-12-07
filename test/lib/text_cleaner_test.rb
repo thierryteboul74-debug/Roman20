@@ -1,5 +1,4 @@
 require "test_helper"
-require Rails.root.join("lib/roman_pipeline/text_cleaner").to_s
 
 # Nettoyage /4 : les filigranes de site (ligne réduite à un domaine, répétée sur plusieurs pages) disparaissent.
 class TextCleanerTest < ActiveSupport::TestCase

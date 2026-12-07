@@ -4,10 +4,19 @@
   </div>
 <% else %>
   <div id="<%= dom_id(message) %>" class="message message--assistant message-content">
+    <%# Qui a répondu (Narrateur, Auteur ou personnage), et jusqu'où s'il y avait un marque-page %>
+    <% if message.persona.present? %>
+      <p class="message__persona">
+        <%= message.persona["label"] %>
+        <% if message.persona["reading_limit_chapter"] %>
+          <i class="fa-solid fa-bookmark" aria-hidden="true" title="Réponse limitée au marque-page"></i>
+        <% end %>
+      </p>
+    <% end %>
     <% if message.content.blank? %>
       <span class="message__thinking">
         <span class="spinner-grow spinner-grow-sm" role="status"></span>
-        L'assistant réfléchit...
+        <%= thinking_label(message) %>
       </span>
     <% else %>
       <%= format_message(reader_text(message.content)) %>
@@ -16,6 +25,12 @@
         <button type="button" data-action="clipboard#copy">
           <i class="fa-regular fa-copy" aria-hidden="true"></i> <span data-clipboard-target="label">Copier</span>
         </button>
+        <%# Sources de la réponse, en références dans le livre (tiroir de droite) %>
+        <% if Roman::Rag::ReaderSources.new(message).any? %>
+          <%= link_to_source sources_chat_message_path(message.chat_id, message), title: "Les passages du livre sur lesquels s'appuie cette réponse" do %>
+            <i class="fa-solid fa-circle-info" aria-hidden="true"></i> Sources
+          <% end %>
+        <% end %>
       </div>
     <% end %>
   </div>

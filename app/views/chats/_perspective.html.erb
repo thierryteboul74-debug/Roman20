@@ -1,0 +1,93 @@
+<%# En-tête du chat : qui répond (Auteur | Narrateur | Personnage ▾) et anti-spoiler lié au marque-page.
+    Remplacé en Turbo Stream après chaque choix (ChatsController#persona / #spoiler_guard, BookmarksController). %>
+<% data = chat_perspective(chat) %>
+<div id="chat_perspective" class="chat-perspective">
+  <% if data %>
+    <% perspective = data[:perspective] %>
+    <div class="persona-switch" role="group" aria-label="Qui vous répond ?">
+      <% ChatsHelper::PERSONA_OPTIONS.each do |option| %>
+        <% active = perspective.kind == option[:kind] %>
+        <%= button_to persona_chat_path(chat), method: :patch, params: { kind: option[:kind] },
+              form_class: "persona-switch__form", title: option[:hint],
+              class: class_names("persona-switch__option", "is-active": active), aria: { pressed: active } do %>
+          <i class="<%= option[:icon] %>" aria-hidden="true"></i><span class="persona-switch__label"><%= option[:label] %></span>
+        <% end %>
+      <% end %>
+
+      <%# Personnage : liste déroulante (ceux de la conversation, puis les principaux) %>
+      <div class="dropdown persona-switch__character">
+        <button type="button" data-bs-toggle="dropdown" aria-expanded="false"
+                class="<%= class_names('persona-switch__option', 'dropdown-toggle', 'is-active': perspective.character?) %>"
+                aria-pressed="<%= perspective.character? %>" title="Un personnage répond, avec ce qu'il sait">
+          <i class="fa-solid fa-user" aria-hidden="true"></i>
+          <span class="persona-switch__label"><%= perspective.character? ? perspective.entity.name : "Personnage" %></span>
+        </button>
+        <div class="dropdown-menu dropdown-menu-end persona-menu" data-explorer-chat-target="characterMenu">
+          <template data-explorer-chat-target="characterOptionTemplate">
+            <%= button_to persona_chat_path(chat), method: :patch, params: { kind: "character" },
+                  form_class: "m-0", class: "dropdown-item" do %>
+              <span></span>
+            <% end %>
+          </template>
+          <% groups = data[:characters].group_by(&:last) %>
+          <% { conversation: "Dans cette conversation", main: "Personnages principaux" }.each do |group, heading| %>
+            <% next if groups[group].blank? %>
+            <div data-persona-group>
+              <h6 class="dropdown-header"><%= heading %></h6>
+              <% groups[group].each do |entity, _| %>
+                <%= button_to entity.name, persona_chat_path(chat), method: :patch,
+                      params: { kind: "character", entity_id: entity.id }, form_class: "m-0",
+                      class: class_names("dropdown-item", active: perspective.character? && perspective.entity.id == entity.id) %>
+              <% end %>
+            </div>
+          <% end %>
+          <% if data[:characters].empty? %>
+            <p class="persona-menu__empty">Aucun personnage rencontré pour le moment.</p>
+          <% end %>
+        </div>
+      </div>
+    </div>
+
+    <%# Anti-spoiler : les réponses s'arrêtent au chapitre du marque-page (Narrateur et Personnage) %>
+    <div class="dropdown spoiler-guard">
+      <button type="button" data-bs-toggle="dropdown" data-bs-auto-close="outside" aria-expanded="false"
+              class="<%= class_names('spoiler-guard__toggle', 'is-on': data[:guard]) %>"
+              title="<%= data[:guard] ? "Anti-spoiler activé : jusqu'au chapitre #{data[:bookmark_title]}" : 'Anti-spoiler désactivé' %>">
+        <i class="<%= data[:guard] ? 'fa-solid' : 'fa-regular' %> fa-bookmark" aria-hidden="true"></i>
+        <span class="spoiler-guard__label"><%= data[:guard] ? "Ch. #{data[:bookmark_title]}" : "Anti-spoiler" %></span>
+      </button>
+      <div class="dropdown-menu dropdown-menu-end spoiler-menu">
+        <% if data[:bookmark] %>
+          <%= button_to spoiler_guard_chat_path(chat), method: :patch, params: { enabled: data[:guard] ? "0" : "1" },
+                form_class: "m-0", class: class_names("spoiler-menu__switch", "is-on": data[:guard]),
+                role: "switch", aria: { checked: data[:guard] } do %>
+            <span class="spoiler-menu__track" aria-hidden="true"><span class="spoiler-menu__thumb"></span></span>
+            <span>Anti-spoiler</span>
+          <% end %>
+          <p class="spoiler-menu__text">
+            <% if !data[:guard] %>
+              Les réponses peuvent porter sur tout le livre.
+            <% elsif perspective.author? %>
+              L'auteur parle de toute son œuvre : le marque-page ne s'applique pas à ses réponses.
+            <% else %>
+              Les réponses ne vont pas au-delà du chapitre <strong><%= data[:bookmark_title] %></strong>,
+              pour le narrateur comme pour les personnages.
+            <% end %>
+          </p>
+        <% else %>
+          <p class="spoiler-menu__title">Où en êtes-vous dans le livre ?</p>
+          <p class="spoiler-menu__text">Les réponses n'iront pas plus loin que le chapitre choisi.</p>
+        <% end %>
+
+        <%= form_with url: book_bookmark_path(chat.book), method: :patch, class: "spoiler-menu__form" do |f| %>
+          <%= f.hidden_field :chat_id, value: chat.id %>
+          <%= f.label :chapter, "Dernier chapitre lu", class: "visually-hidden" %>
+          <%= f.select :chapter, options_for_select(data[:chapters].map { |position, title| [title, position] }, data[:bookmark]),
+                { prompt: data[:bookmark] ? nil : "Choisir un chapitre" },
+                class: "form-select form-select-sm", required: true %>
+          <%= f.button data[:bookmark] ? "Déplacer le marque-page" : "Activer l'anti-spoiler", class: "btn btn-primary btn-sm" %>
+        <% end %>
+      </div>
+    </div>
+  <% end %>
+</div>

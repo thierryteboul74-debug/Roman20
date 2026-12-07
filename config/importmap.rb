@@ -12,3 +12,4 @@ pin "d3-force", preload: false # @3.0.0
 pin "d3-dispatch", preload: false # @3.0.2
 pin "d3-quadtree", preload: false # @3.0.2
 pin "d3-timer", preload: false # @3.0.2
+pin "confirm_dialog" # confirmations dans une fenêtre de l'application (Turbo.config.forms.confirm)

@@ -1,0 +1,11 @@
+<%# Catalogue : invitation à importer un livre absent, à côté de la barre de recherche %>
+<aside class="import-bubble" aria-label="Importer un livre">
+  <i class="fa-duotone fa-solid fa-book-medical import-bubble__icon" aria-hidden="true"></i>
+  <p class="import-bubble__text">
+    Vous ne trouvez pas ce que vous cherchez dans le catalogue ?
+    <strong>Importez-le !</strong>
+  </p>
+  <%= link_to new_book_path, class: "btn btn-primary btn-sm import-bubble__cta" do %>
+    <i class="fa-duotone fa-solid fa-download" aria-hidden="true"></i> Importer
+  <% end %>
+</aside>

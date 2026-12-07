@@ -1,5 +1,5 @@
 require "securerandom"
-require_relative "structure_parser"
+require_relative "structure_parser" unless defined?(Rails)
 
 module RomanPipeline
   # RomanPipeline::Chunker
@@ -103,6 +103,8 @@ module RomanPipeline
       all_chunks = []
 
       sections.each do |section|
+        next if section[:kind] == :part && section[:has_body] == false
+
         text = section[:text].to_s
         next if text.strip.empty?
 

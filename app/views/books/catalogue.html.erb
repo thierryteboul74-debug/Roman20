@@ -1,111 +1,30 @@
-<div class="page" data-controller="catalogue-search">
+<%# Catalogue : tous les livres disponibles sur Roman 2.0 — GET /books/catalogue %>
+<div class="page page--collection">
+  <%# Le catalogue s'ouvre depuis la bibliothèque %>
+  <%= link_to books_path, class: "back-link" do %>
+    <i class="fa-solid fa-arrow-left" aria-hidden="true"></i> Bibliothèque
+  <% end %>
 
   <div class="page-head">
-    <h1 class="page-title">Catalogue</h1>
-
-    <%= link_to new_book_path, class: "btn btn-primary" do %>
-      <i class="fa-duotone fa-solid fa-download"></i>
-      Importer un livre
-    <% end %>
+    <div>
+      <h1 class="page-title">Catalogue</h1>
+      <p class="page-lead">Découvrez les livres disponibles sur Roman 2.0 et ajoutez-les à votre bibliothèque.</p>
+    </div>
   </div>
-
-  <p>Découvrez les livres disponibles sur Roman 2.0.</p>
-
-  <%# Barre de recherche %>
-  <div class="catalogue-search">
-
-    <i class="fa-solid fa-magnifying-glass catalogue-search__icon"></i>
-
-    <input type="search"
-           class="catalogue-search__input"
-           placeholder="Rechercher un livre, un auteur, un genre…"
-           aria-label="Rechercher dans le catalogue"
-           autocomplete="off"
-           data-catalogue-search-target="input"
-           data-action="input->catalogue-search#filter">
-
-    <button type="button"
-            class="catalogue-search__clear"
-            data-action="click->catalogue-search#clear"
-            aria-label="Effacer la recherche">
-
-      <i class="fa-solid fa-xmark"></i>
-
-    </button>
-
-  </div>
-
-  <%# Nombre de résultats %>
-  <p class="catalogue-search__count"
-     data-catalogue-search-target="count"
-     aria-live="polite">
-    <%= pluralize(@books.size, "livre") %>
-  </p>
 
   <% if @books.empty? %>
 
-    <p class="empty-state">Aucun livre disponible.</p>
+    <div class="empty-state">
+      <p>Aucun livre disponible pour le moment.</p>
+      <%= link_to "Importer le premier livre", new_book_path, class: "btn btn-outline-primary" %>
+    </div>
 
   <% else %>
 
-    <div class="row g-4">
-
-      <% @books.each do |book| %>
-
-        <div class="col-6 col-md-4 col-lg-3"
-             data-catalogue-search-target="item"
-             data-title="<%= book.title %>"
-             data-author="<%= book.author.first_name %> <%= book.author.last_name %>"
-             data-genres="<%= book.genres.map(&:name).join(', ') %>">
-
-          <div class="card h-100">
-
-            <% if book.image.present? %>
-              <%= image_tag book.image,
-                    alt: book.title,
-                    class: "card-img-top" %>
-            <% end %>
-
-            <div class="card-body d-flex flex-column">
-
-              <h3 class="card-title"><%= book.title %></h3>
-
-              <%# Import en cours : visible seulement de son importateur, jusqu'à ce que le livre soit prêt %>
-              <% if book.importing? %>
-                <div class="chips"><span class="chip">En cours de traitement</span></div>
-              <% end %>
-
-              <p class="card-text">
-                <%= book.author.first_name %>
-                <%= book.author.last_name %>
-              </p>
-
-              <%= link_to (book.importing? ? "Suivre l'analyse" : "Découvrir"),
-                    (book.importing? ? analysis_book_path(book) : book_path(book)),
-                    class: "btn btn-primary mt-auto align-self-start" %>
-
-            </div>
-
-          </div>
-
-        </div>
-
-      <% end %>
-
-    </div>
+    <%= render "books/collection", books: @books, library_book_ids: @library_book_ids,
+          placeholder: "Rechercher un livre, un auteur, un genre…", label: "le catalogue",
+          aside: "books/import_bubble" %>
 
   <% end %>
-
-  <%# Aucun résultat de recherche %>
-  <div class="catalogue-search__empty d-none"
-       data-catalogue-search-target="empty">
-
-    <i class="fa-solid fa-magnifying-glass"></i>
-
-    <h3>Aucun livre trouvé</h3>
-
-    <p>Essayez une autre recherche.</p>
-
-  </div>
 
 </div>

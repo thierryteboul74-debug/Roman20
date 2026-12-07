@@ -70,4 +70,40 @@ class Roman::ConsolidatorTest < ActiveSupport::TestCase
     Roman::KnowledgeGraph::Consolidator.call(@graph)
     assert_equal 3, @graph.entities.count
   end
+
+  # Cas Fondation : « Seldon » ⊂ « Hari Seldon » (39 occurrences) et « Cassandre Seldon » (1).
+  def fogg_family!(phileas_occurrences)
+    c0, c1, = @micros
+    phileas = { "name" => "Phileas Fogg", "type" => "character", "aliases" => [], "description" => "",
+                "mentions" => [mention(c0, "Phileas Fogg")] }
+    extraction!(c0, Array.new(phileas_occurrences, phileas))
+    extraction!(c1, [entity(c1, "Fogg", "character", ["Fogg"]),
+                     { "name" => "Helen Fogg", "type" => "character", "aliases" => [], "description" => "",
+                       "mentions" => [mention(c1, "Fogg")] }])
+    Roman::KnowledgeGraph::Consolidator.call(@graph)
+  end
+
+  test "inclusion ambiguë avec porteur dominant : « Fogg » rejoint le nom 5 fois plus cité" do
+    fogg_family!(5)
+    assert_equal ["Helen Fogg", "Phileas Fogg"], @graph.entities.order(:name).pluck(:name)
+    phileas = @graph.entities.find_by!(name: "Phileas Fogg")
+    assert_includes EntityMention.where(entity: phileas).pluck(:surface_text), "Fogg"
+  end
+
+  test "nom canonique : la forme complète bien attestée l'emporte sur la forme courte plus fréquente" do
+    c0, c1, = @micros
+    full = { "name" => "Phileas Fogg", "type" => "character", "aliases" => [], "description" => "",
+             "mentions" => [mention(c0, "Phileas Fogg")] }
+    short = { "name" => "Fogg", "type" => "character", "aliases" => [], "description" => "",
+              "mentions" => [mention(c1, "Fogg")] }
+    extraction!(c0, Array.new(3, full))
+    extraction!(c1, Array.new(6, short))
+    Roman::KnowledgeGraph::Consolidator.call(@graph)
+    assert_equal ["Phileas Fogg"], @graph.entities.pluck(:name)
+  end
+
+  test "inclusion ambiguë sans dominance nette : pas de fusion" do
+    fogg_family!(4)
+    assert_equal ["Fogg", "Helen Fogg", "Phileas Fogg"], @graph.entities.order(:name).pluck(:name)
+  end
 end

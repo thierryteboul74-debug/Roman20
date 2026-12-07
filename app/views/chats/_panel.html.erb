@@ -1,0 +1,60 @@
+<%# Chat de l'Explorer : une conversation du chat du livre (même contexte RAG + graphe, mêmes réponses diffusées
+    par ChatResponseJob), en version compacte dans le turbo-frame « explorer_chat ».
+    Rendu dans la page Explorer (graphs/show), ou par ChatsController#show quand le cadre change de conversation
+    (« Mes questions », « Nouvelle conversation »). Questions de la fiche : pré-remplies ici (explorer_chat_controller.js).
+    Variables : book, chat, messages. %>
+<%= turbo_frame_tag "explorer_chat", class: "explorer-chat", data: {
+      controller: "explorer-chat", action: "graph:opened@window->explorer-chat#promoteCharacter"
+    } do %>
+  <%= turbo_stream_from chat %>
+  <header class="explorer-chat__head">
+    <%# Place du compagnon de lecture sur cet écran (companion_controller.js) %>
+    <span class="explorer-chat__companion" data-companion-slot aria-hidden="true"></span>
+    <div class="explorer-chat__titles">
+      <h2 class="explorer__title">En parler</h2>
+      <%# Titre donné par l'IA après la première réponse (ChatResponseJob met à jour #chat_title) %>
+      <p id="chat_title" class="explorer-chat__subtitle"><%= chat.title unless chat.untitled? %></p>
+    </div>
+    <div class="explorer-chat__actions">
+      <% if messages.any? %>
+        <%# Passerelle : la même conversation, en plein écran dans le Chat %>
+        <%= link_to book_chat_path(book, chat), class: "graph__icon", data: { turbo_frame: "_top" },
+              title: "Continuer dans le Chat", aria: { label: "Continuer dans le Chat" } do %>
+          <i class="fa-solid fa-up-right-from-square" aria-hidden="true"></i>
+        <% end %>
+        <%= button_to book_chats_path(book), method: :post, class: "graph__icon",
+              form: { class: "m-0", data: { explorer_new_chat: true } },
+              title: "Nouvelle conversation", aria: { label: "Nouvelle conversation" } do %>
+          <i class="fa-regular fa-pen-to-square" aria-hidden="true"></i>
+        <% end %>
+      <% end %>
+      <%# Disposition de l'Explorer (explorer_layout_controller.js) : sans effet si le cadre est affiché ailleurs %>
+      <button type="button" class="graph__icon explorer-chat__tall" data-action="explorer-layout#toggleTall"
+              aria-label="Déplier ou replier la discussion" title="Déplier la discussion vers le haut / la replier">
+        <i class="fa-solid fa-caret-up explorer-chat__tall-on" aria-hidden="true"></i>
+        <i class="fa-solid fa-caret-down explorer-chat__tall-off" aria-hidden="true"></i>
+      </button>
+      <%= render "graphs/maximize" %>
+    </div>
+  </header>
+
+  <%# Qui répond (Auteur, Narrateur, Personnage) et anti-spoiler, comme dans le Chat %>
+  <div class="explorer-chat__perspective">
+    <span class="persona-title">Sélection persona</span>
+    <%= render "chats/perspective", chat: chat %>
+  </div>
+
+  <div class="explorer-chat__messages" data-controller="chat-scroll">
+    <div id="messages" class="explorer-chat__thread">
+      <% if messages.empty? %>
+        <p id="welcome" class="explorer-chat__welcome">
+          Une question sur ce que vous explorez ? Posez-la ici, ou choisissez-en une sur la fiche d'un élément.
+        </p>
+      <% end %>
+      <%= render partial: "messages/message", collection: messages %>
+    </div>
+  </div>
+
+  <%= render "messages/form", chat: chat, message: Message.new,
+             busy: messages.last&.role == "assistant" && messages.last.content.blank?, autofocus: false %>
+<% end %>

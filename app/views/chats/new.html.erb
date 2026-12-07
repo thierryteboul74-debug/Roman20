@@ -9,7 +9,7 @@
   }
 </style>
 <div class="container my-5" style="max-width: 760px;">
-  <%= link_to "← #{@book.title}", book_path(@book), class: "small text-decoration-none" %>
+  <%= link_to "← #{@book.title}", universe_book_path(@book), class: "small text-decoration-none" %>
   <h1 class="h4 mt-2 mb-1">Changer l'histoire</h1>
   <p class="text-muted mb-4">Que veux-tu changer dans « <%= @book.title %> » ?</p>
 
@@ -18,7 +18,7 @@
 
     <%# Les 3 types d'altération, sous forme de cartes à choisir %>
     <div class="d-flex flex-column gap-3 mb-4">
-      <% Chat::ALTERATION_TYPES.each_with_index do |(key, type), index| %>
+      <% Chat::OFFERED_ALTERATION_TYPES.each_with_index do |(key, type), index| %>
         <label class="card alteration-card p-3 d-flex flex-row align-items-start gap-3" for="type_<%= key %>" style="cursor: pointer;">
           <%= radio_button_tag :alteration_type, key, index.zero?, id: "type_#{key}", class: "form-check-input mt-1" %>
           <div>

@@ -16,19 +16,26 @@ module Roman
       GRAPH_INTENTS = %i[identification relation chronology exploration interpretation].freeze
       UNIT_WEIGHTS = [1.0, 0.5, 0.25].freeze
 
-      def initialize(graph_version, chat:, gateway: Roman::Ai::Gateway.new)
+      def initialize(graph_version, chat:, gateway: Roman::Ai::Gateway.new, perspective: Perspective.new)
         @graph = graph_version
         @corpus = graph_version.corpus_version
         @chat = chat
         @gateway = gateway
         @settings = RomanAi.config.retrieval
-        @navigator = GraphNavigator.new(graph_version)
+        @perspective = perspective
+        @allowed_chapter_ids = perspective.allowed_chapter_ids(@corpus)
+        @navigator = GraphNavigator.new(graph_version, allowed_chapter_ids: @allowed_chapter_ids,
+                                                       min_fact_confidence: self.class.quality.min_fact_confidence)
       end
+
+      # Seuils du contrôle qualité (config/roman_ai.yml, retrieval.quality)
+      def self.quality = RomanAi.config.retrieval.quality
 
       # analysis et query_vectors peuvent être fournis par l'appelant (Answerer : déjà calculés pour le cache).
       def call(question, preferred_entity_ids: [], analysis: nil, query_vectors: nil)
         analysis ||= QueryAnalyzer.call(question)
         query_vectors ||= self.class.embed(analysis, chat: @chat, gateway: @gateway)
+        preferred_entity_ids = [@perspective.entity.id, *preferred_entity_ids] if @perspective.character?
         matches = Roman::AliasResolver.new(@graph, preferred_entity_ids: preferred_entity_ids).resolve(question)
         entity_ids = matches.map(&:entity_id).uniq
         channels = {
@@ -42,6 +49,7 @@ module Roman
           facts = @navigator.facts(entity_ids)
           channels[:graph] = graph_chunk_ids(facts, entity_ids)
         end
+        channels[:persona] = @perspective.character_chunk_ids(@graph, limit: @settings.per_channel_limit) if @perspective.character?
         active = channels.reject { |_, ids| ids.empty? }
         units = group_into_units(fuse(active))
         Retrieval.new(candidates: units, facts: facts, entity_matches: matches, active_channels: active.keys,
@@ -67,7 +75,10 @@ module Roman
 
       private
 
-      def micro_chunks = Chunk.micro.where(corpus_version_id: @corpus.id)
+      def micro_chunks
+        scope = Chunk.micro.where(corpus_version_id: @corpus.id)
+        @allowed_chapter_ids ? scope.where(chapter_id: @allowed_chapter_ids) : scope
+      end
 
       def vector_hits(vector)
         Chunk.transaction do
@@ -98,7 +109,8 @@ module Roman
       def graph_chunk_ids(facts, entity_ids)
         evidence = facts.flat_map { |r| r.relation_evidences.map(&:chunk_id) }
         mentions = EntityMention.where(graph_version_id: @graph.id, entity_id: entity_ids)
-                                .group(:chunk_id).order(Arel.sql("count(*) DESC")).limit(@settings.per_channel_limit).pluck(:chunk_id)
+        mentions = mentions.where(chunk_id: micro_chunks.select(:id)) if @allowed_chapter_ids
+        mentions = mentions.group(:chunk_id).order(Arel.sql("count(*) DESC")).limit(@settings.per_channel_limit).pluck(:chunk_id)
         (evidence + mentions).uniq.first(@settings.per_channel_limit)
       end
 
@@ -141,6 +153,7 @@ module Roman
         k = @settings.rrf_k.to_f
         rankings = [units.filter_map { |u| u.chunk.parent_id }.uniq.first(10)]
         summaries = self.class.macro_summaries(@corpus).where.not(embedding: nil)
+        summaries = summaries.where(chunk_id: Chunk.where(chapter_id: @allowed_chapter_ids).select(:id)) if @allowed_chapter_ids
         rankings << summaries.nearest_neighbors(:embedding, question_vector, distance: "cosine").first(10).map(&:chunk_id) if summaries.exists?
         scores = Hash.new(0.0)
         rankings.each { |ids| ids.each_with_index { |id, i| scores[id] += 1.0 / (k + i + 1) } }
@@ -153,6 +166,7 @@ module Roman
         # Co-présence utile seulement pour 2 entités ou plus (un héros seul est présent partout).
         rankings << @navigator.chapter_ranks(entity_ids) if entity_ids.size >= 2
         summaries = self.class.chapter_summaries(@corpus).where(level: "chapter").where.not(embedding: nil)
+        summaries = summaries.where(chapter_id: @allowed_chapter_ids) if @allowed_chapter_ids
         if summaries.exists?
           rankings << summaries.nearest_neighbors(:embedding, question_vector,
                                                   distance: "cosine").first(10).map(&:chapter_id)

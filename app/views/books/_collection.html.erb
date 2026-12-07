@@ -1,0 +1,119 @@
+<%# Collection de livres avec recherche en direct, filtres par genre et vue grille / liste.
+    Utilisée par le Catalogue et par Ma bibliothèque. Variables :
+    books            : les livres
+    library_book_ids : ids des livres de la bibliothèque du lecteur (bouton « Ajouter / Dans ma bibliothèque »)
+    placeholder      : texte du champ de recherche
+    label            : nom de la collection pour les lecteurs d'écran
+    context          : "library" sur Ma bibliothèque (un retrait y fait disparaître la carte)
+    aside            : gabarit affiché à côté de la recherche (ex. "books/import_bubble" dans le Catalogue) %>
+<% genres = books.flat_map(&:genres).uniq.sort_by { |genre| I18n.transliterate(genre.name).downcase } %>
+
+<div class="collection" data-controller="catalogue-search" data-action="turbo:morph@document->catalogue-search#restore">
+
+  <div class="<%= class_names("collection__search-row", "has-aside": local_assigns[:aside]) %>">
+  <%# Recherche : titre, auteur ou genre, résultats en direct %>
+  <div class="catalogue-search" role="search">
+    <i class="fa-solid fa-magnifying-glass catalogue-search__icon" aria-hidden="true"></i>
+
+    <%# Permanent : la saisie est conservée quand la bibliothèque est rafraîchie après un retrait %>
+    <input type="search"
+           id="collection_search"
+           data-turbo-permanent
+           class="catalogue-search__input"
+           placeholder="<%= placeholder %>"
+           aria-label="Rechercher dans <%= label %>"
+           autocomplete="off"
+           data-catalogue-search-target="input"
+           data-action="input->catalogue-search#filter">
+
+    <button type="button"
+            class="catalogue-search__clear"
+            data-action="click->catalogue-search#clear"
+            aria-label="Effacer la recherche">
+      <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+    </button>
+  </div>
+
+  <% if local_assigns[:aside] %>
+    <%= render local_assigns[:aside] %>
+  <% end %>
+  </div>
+
+  <div class="collection__bar">
+    <%# Filtres par genre : un seul à la fois ; les genres sans résultat pour la recherche sont désactivés %>
+    <% if genres.size > 1 %>
+      <div class="filter-chips" role="group" aria-label="Filtrer par genre">
+        <% genres.each do |genre| %>
+          <button type="button"
+                  class="filter-chip"
+                  aria-pressed="false"
+                  data-catalogue-search-target="genre"
+                  data-genre="<%= genre.name %>"
+                  data-action="catalogue-search#toggleGenre">
+            <span><%= genre.name %></span>
+            <i class="fa-solid fa-xmark filter-chip__remove" aria-hidden="true"></i>
+          </button>
+        <% end %>
+      </div>
+    <% end %>
+
+    <div class="collection__meta">
+      <div class="collection__sort">
+        <label for="collection_sort" class="visually-hidden">Trier les livres</label>
+        <%= select_tag :sort,
+                       options_for_select([
+                         ["Titre (A → Z)", "title_asc"],
+                         ["Titre (Z → A)", "title_desc"],
+                         ["Auteur (A → Z)", "author_asc"],
+                         ["Auteur (Z → A)", "author_desc"]
+                       ], @sort || "title_asc"),
+                       id: "collection_sort",
+                       class: "collection__sort-select",
+                       aria: { label: "Trier les livres" },
+                       data: { catalogue_search_target: "sort", action: "change->catalogue-search#sort" } %>
+      </div>
+
+      <p class="catalogue-search__count" data-catalogue-search-target="count" aria-live="polite">
+        <%= pluralize(books.size, "livre") %>
+      </p>
+
+      <%# Vue grille (repérage visuel) ou liste (comparaison) ; le choix est mémorisé dans le navigateur %>
+      <div class="view-toggle" role="group" aria-label="Affichage">
+        <button type="button" class="view-toggle__button" aria-pressed="true" aria-label="Afficher en grille"
+                data-catalogue-search-target="viewButton" data-view="grid" data-action="catalogue-search#setView">
+          <i class="fa-solid fa-grip" aria-hidden="true"></i>
+        </button>
+        <button type="button" class="view-toggle__button" aria-pressed="false" aria-label="Afficher en liste"
+                data-catalogue-search-target="viewButton" data-view="list" data-action="catalogue-search#setView">
+          <i class="fa-solid fa-list" aria-hidden="true"></i>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <div class="book-grid" data-catalogue-search-target="grid">
+    <% books.each do |book| %>
+      <%= render "books/card", book: book, searchable: true,
+            library: true, in_library: library_book_ids.include?(book.id), context: local_assigns[:context] %>
+    <% end %>
+  </div>
+
+  <%# Aucun résultat : on propose toujours une sortie %>
+  <div class="catalogue-search__empty d-none" data-catalogue-search-target="empty">
+    <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
+    <h3 data-catalogue-search-target="emptyTitle">Aucun livre trouvé</h3>
+    <p>Essayez un autre mot<span data-catalogue-search-target="emptyGenreHint" class="d-none"> ou retirez le filtre</span>.</p>
+    <div class="catalogue-search__empty-actions">
+      <button type="button" class="btn btn-outline-primary btn-sm" data-catalogue-search-target="clearQueryButton"
+              data-action="catalogue-search#clear">Effacer la recherche</button>
+      <button type="button" class="btn btn-outline-primary btn-sm d-none" data-catalogue-search-target="clearGenreButton"
+              data-action="catalogue-search#clearGenre">Retirer le filtre</button>
+      <% if local_assigns[:aside] == "books/import_bubble" %>
+        <%= link_to "Importer un livre", new_book_path, class: "btn btn-primary btn-sm" %>
+      <% end %>
+    </div>
+  </div>
+
+  <%# Fin de la collection : pas de défilement ambigu %>
+  <p class="collection__end" data-catalogue-search-target="end"></p>
+</div>

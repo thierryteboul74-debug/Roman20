@@ -36,6 +36,14 @@ module Roman
         /\best-(il|elle)\b/i
       )
 
+      # Questions sur l'ŒUVRE elle-même (intention, thèmes, construction, titre…) : une interprétation de tout le
+      # livre, qui demande le synopsis et les résumés de chapitres plutôt qu'un passage précis.
+      WORK = Regexp.union(
+        /intention|en écrivant|(avez-vous|as-tu|a-t-il) écrit|écrire (ce|cette|votre|ton|son)|inspir/i,
+        /\bth[èe]mes?\b|pourquoi ce titre|(message|morale|portée|construction|structure|style|titre) (du|de ce|de votre|de ton) (livre|roman|récit)/i,
+        /\b(ce|votre|ton|son) (livre|roman|récit)\b|\b(cette|votre|ton|son) œuvre\b|sens (du|de ce) (livre|roman|récit)/i
+      )
+
       EXPANSIONS = {
         identification: "biographie identité origine rôle fonction",
         causality: "cause raison motivation origine objectif conséquence",
@@ -56,6 +64,10 @@ module Roman
         intent = :interpretation if %i[general explanation identification
                                        causality].include?(intent) && original.match?(INTERPRETATION)
         scope = original.match?(GLOBAL) ? :global : :local
+        if original.match?(WORK) && %i[general explanation causality interpretation].include?(intent)
+          intent = :interpretation
+          scope = :global
+        end
         # Noms propres ; élision initiale retirée (« L'Inde » -> « Inde », « Qu'est-ce » écarté).
         keywords = original.scan(/\b[A-ZÀ-ÖØ-Þ][\p{L}\-']+\b/)
                            .map { |w| w.sub(/\A(?:Qu|[LDJMNSTC])'/, "") }

@@ -1,0 +1,167 @@
+// Compagnon de lecture (shared/_companion, companion_controller.js) : avatar global, au-dessus des pages.
+// Inspiré du prototype « compagnon de lecture », aux couleurs de la charte : coque crème, contour prune,
+// yeux prune, halos sable / pêche, cuivre de l'Explorer pour la joie.
+// Placement : position fixe, déplacé par le contrôleur (variables --companion-x / --companion-y) ;
+// il glisse d'une place à l'autre plutôt que de sauter.
+$companion-w: 52px;
+$companion-h: 46px;
+
+.companion {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 900; // au-dessus des pages, sous les menus déroulants (1000) et les fenêtres (1050)
+  width: $companion-w;
+  height: $companion-h;
+  pointer-events: none; // ne gêne jamais un clic
+  opacity: 0;
+  transform: translate3d(var(--companion-x, -200px), var(--companion-y, -200px), 0);
+  transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.3s ease;
+
+  &.is-placed { opacity: 1; }
+  // Suivi du défilement : sans délai, sinon il traîne derrière la réponse
+  &.is-tracking { transition: opacity 0.3s ease; }
+  @include on-mobile { width: 44px; height: 39px; }
+}
+
+// Chat sur petit écran : l'avatar se loge devant le nom de qui répond (ou au-dessus d'une réponse sans nom)
+.message--assistant.is-companion-host {
+  > .message__persona {
+    display: flex;
+    align-items: center;
+    min-height: $companion-h;
+    padding-left: $companion-w + 8px;
+  }
+  &:not(:has(> .message__persona))::before {
+    content: "";
+    display: block;
+    height: $companion-h + 6px;
+  }
+}
+
+.companion__svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.companion__head { transform-origin: 95px 83px; transition: transform 0.35s cubic-bezier(0.34, 1.56, 0.64, 1); }
+.companion__shell {
+  fill: $surface;
+  stroke: url(#avatar-grad-neutral);
+  stroke-width: 9;
+  transition: stroke-width 0.3s ease, opacity 0.3s ease, filter 0.3s ease;
+  filter: drop-shadow(0 2px 4px rgba($prune, 0.18));
+}
+.companion__glow { transform-origin: 95px 83px; opacity: 0.6; transition: opacity 0.35s ease, transform 0.35s ease; }
+.companion__eyes { transform-origin: 95px 83px; transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1); }
+.companion__eye {
+  fill: $prune;
+  transform-box: fill-box;
+  transform-origin: center;
+  transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1), opacity 0.25s ease, fill 0.3s ease;
+}
+.companion__arc {
+  fill: none;
+  stroke: $prune;
+  stroke-width: 7;
+  stroke-linecap: round;
+  opacity: 0;
+  transform: scale(0.5);
+  transform-box: fill-box;
+  transform-origin: center;
+  transition: opacity 0.25s ease, transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+.companion__halo { opacity: 0; transition: opacity 0.3s ease; }
+.companion__halo-outer, .companion__halo-core { transform-box: fill-box; transform-origin: center; }
+
+// --- Neutre : respiration lente, clignement naturel
+.companion__svg[data-state="neutral"] {
+  .companion__head { animation: companion-float 4s ease-in-out infinite; }
+  .companion__eye { animation: companion-blink 5s infinite; }
+}
+
+// --- Réflexion : regard levé, halo au-dessus de la tête
+.companion__svg[data-state="thinking"] {
+  .companion__head { animation: companion-focus 2.4s ease-in-out infinite; }
+  .companion__shell { stroke: url(#avatar-grad-thinking); stroke-width: 9.5; filter: drop-shadow(0 0 6px rgba($prune, 0.35)); }
+  .companion__glow { opacity: 0.95; animation: companion-glow 1.6s ease-in-out infinite; }
+  .companion__eyes { transform: translateY(-9px); }
+  .companion__eye { transform: scale(0.92, 0.84); }
+  .companion__halo { opacity: 1; }
+  .companion__halo-outer { animation: companion-halo 1.6s ease-in-out infinite; }
+  .companion__halo-core { animation: companion-halo 1.6s ease-in-out infinite reverse; }
+}
+
+// --- Hésitation : yeux désaxés, petite secousse (rien dans le texte pour répondre)
+.companion__svg[data-state="confused"] {
+  .companion__head { animation: companion-jitter 2.4s ease-in-out infinite; }
+  .companion__eye--left { transform: translate(-3px, -5px) rotate(-15deg) scale(0.94, 1.1); }
+  .companion__eye--right { transform: translate(3px, 5px) rotate(17deg) scale(1.06, 0.56); }
+}
+
+// --- Joie : rebond, yeux rieurs, contour cuivré (clic dans le graphe)
+.companion__svg[data-state="joy"] {
+  .companion__head { animation: companion-bounce 0.8s cubic-bezier(0.28, 0.84, 0.42, 1) infinite; }
+  .companion__shell { stroke: url(#avatar-grad-joy); stroke-width: 9.5; filter: drop-shadow(0 0 6px rgba(#A0562B, 0.35)); }
+  .companion__glow { fill: url(#avatar-glow-warm); opacity: 0.95; animation: companion-glow 0.8s ease-in-out infinite; }
+  .companion__eye { opacity: 0; transform: scaleY(0.1) translateY(-6px); }
+  .companion__arc { opacity: 1; transform: scale(1) translateY(-2px); }
+}
+
+// --- Surprise : la tête s'étire, grands yeux ronds (une suite What If arrive)
+.companion__svg[data-state="surprise"] {
+  .companion__head { animation: companion-pop 0.55s cubic-bezier(0.18, 1.45, 0.35, 1) forwards; }
+  .companion__shell { stroke: $prune; stroke-width: 10.5; animation: companion-flash 1.2s ease-in-out infinite; }
+  .companion__glow { fill: url(#avatar-glow-warm); opacity: 1; transform: scale(1.16); }
+  .companion__eye--left { transform: translateX(-4px) scale(1.36, 1.16); }
+  .companion__eye--right { transform: translateX(4px) scale(1.36, 1.16); }
+}
+
+// --- Assoupi : tête penchée, yeux mi-clos, couleurs éteintes (longue inactivité)
+.companion__svg[data-state="sleepy"] {
+  .companion__head { animation: companion-breath 5s ease-in-out infinite; }
+  .companion__shell { stroke-width: 7; opacity: 0.6; filter: none; }
+  .companion__glow { opacity: 0.2; }
+  .companion__eye { opacity: 0.7; transform: translateY(8px) scale(1.18, 0.14); }
+}
+
+@keyframes companion-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-4px); } }
+@keyframes companion-blink {
+  0%, 45%, 49%, 93%, 97%, 100% { transform: scaleY(1); }
+  47%, 95% { transform: scaleY(0.08); }
+}
+@keyframes companion-focus { 0%, 100% { transform: translateY(3px); } 50% { transform: translateY(0); } }
+@keyframes companion-glow { 0%, 100% { opacity: 0.6; } 50% { opacity: 1; } }
+@keyframes companion-halo { 0%, 100% { transform: scale(0.82); opacity: 0.55; } 50% { transform: scale(1.3); opacity: 1; } }
+@keyframes companion-jitter {
+  0%, 74%, 100% { transform: translateX(0) rotate(0); }
+  78% { transform: translateX(-5px) rotate(-2.5deg); }
+  82% { transform: translateX(5px) rotate(2.5deg); }
+  86% { transform: translateX(-3px) rotate(-1.5deg); }
+}
+@keyframes companion-bounce {
+  0%, 100% { transform: translateY(0) scale(1, 1); }
+  25% { transform: translateY(3px) scale(1.05, 0.94); }
+  55% { transform: translateY(-12px) scale(0.96, 1.05); }
+}
+@keyframes companion-pop {
+  0% { transform: scale(0.92, 0.92) translateY(4px); }
+  45% { transform: scale(0.92, 1.12) translateY(-10px); }
+  100% { transform: scale(0.95, 1.08) translateY(-6px); }
+}
+@keyframes companion-flash {
+  0%, 100% { filter: drop-shadow(0 0 8px rgba(#E9B98E, 0.95)); }
+  50% { filter: drop-shadow(0 0 3px rgba($prune, 0.4)); }
+}
+@keyframes companion-breath {
+  0%, 100% { transform: translateY(10px) rotate(-6deg) scale(0.97); }
+  50% { transform: translateY(14px) rotate(-8deg) scale(0.96); }
+}
+
+// Mouvements réduits : états visibles, sans animation ni glissement
+@media (prefers-reduced-motion: reduce) {
+  .companion { transition: opacity 0.3s ease; }
+  .companion__svg * { animation: none !important; }
+}

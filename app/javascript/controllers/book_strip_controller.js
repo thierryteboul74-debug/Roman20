@@ -4,22 +4,55 @@ import { Controller } from "@hotwired/stimulus"
 // pour le livre entier.
 //  - clic : ce chapitre seul (re-clic : livre entier) ; Maj + clic : plage depuis le chapitre déjà choisi ;
 //  - marque-page : un clic choisit « du début jusqu'à ce chapitre », ce que le lecteur a déjà lu.
+// Le marque-page est un paramètre lecteur/livre partagé avec le chat (anti-spoiler) : la frise s'ouvre sur le
+// marque-page enregistré (saved) et un nouveau choix est enregistré (PATCH bookmarkUrl).
 export default class extends Controller {
-  static targets = ["bar", "label", "summary", "clear", "bookmark", "help"]
+  static targets = ["bar", "bars", "clear", "bookmark", "help"]
+  static values = { bookmarkUrl: String, saved: String }
 
   connect() {
+    this.resizeObserver = new ResizeObserver(() => this.updateOverflow())
+    this.resizeObserver.observe(this.barsTarget)
+    this.updateOverflow()
     this.chapters = null
-    this.bookmarkTarget.checked = false
+    this.setBookmarkActive(false)
+    const saved = this.savedPosition
+    if (saved !== null) {
+      this.setBookmarkActive(true)
+      this.change({ from: this.start, to: Math.max(saved, this.start) })
+    }
     this.render()
     this.dispatch("ready")
   }
 
+  disconnect() {
+    this.resizeObserver?.disconnect()
+  }
+
+  updateOverflow() {
+    const explorer = this.element.closest(".explorer")
+    const vertical = explorer?.classList.contains("is-timeline-vertical") && !explorer.classList.contains("has-max")
+    const styles = getComputedStyle(this.barsTarget)
+    const gap = parseFloat(vertical ? styles.rowGap : styles.columnGap) || 0
+    const contentSize = this.barTargets.reduce((total, bar) => total + (parseFloat(getComputedStyle(bar).flexBasis) || 0), 0) +
+      Math.max(0, this.barTargets.length - 1) * gap
+    const availableSize = vertical ? this.barsTarget.clientHeight : this.barsTarget.clientWidth
+    const scrollable = availableSize > 0 && contentSize > availableSize * 1.5
+    this.barsTarget.classList.toggle("is-scrollable", scrollable)
+    this.barsTarget.classList.toggle("is-fit", !scrollable)
+  }
+
   // Barre de la frise, ou barre de présence d'une fiche d'entité
-  pick(event) {
+  // Marque-page : enregistré AVANT d'annoncer le changement (le résumé affiché s'arrête au marque-page enregistré)
+  async pick(event) {
     const position = Number(event.currentTarget.dataset.position)
+    const isPart = event.currentTarget.dataset.part === "true"
     const scope = this.chapters
-    if (this.bookmarkTarget.checked) {
-      this.change({ from: this.start, to: Math.max(position, this.start) })
+    if (this.bookmarkActive) {
+      if (isPart) return
+      const to = Math.max(position, this.start)
+      await this.save(to)
+      this.change({ from: this.start, to })
     } else if (event.shiftKey && scope) {
       this.change({ from: Math.min(scope.from, position), to: Math.max(scope.to, position) })
     } else if (scope && scope.from === position && scope.to === position) {
@@ -29,15 +62,61 @@ export default class extends Controller {
     }
   }
 
-  toggleBookmark() {
-    if (this.bookmarkTarget.checked && this.chapters) {
-      this.change({ from: this.start, to: Math.max(this.chapters.to, this.start) })
+  // Activer : le marque-page enregistré, sinon la sélection en cours (enregistrée). Désactiver : tout le livre.
+  // « book-strip:bookmark » : la zone d'information passe en mode anti-spoiler (ou en sort)
+  async toggleBookmark() {
+    const active = !this.bookmarkActive
+    this.setBookmarkActive(active)
+    const saved = this.savedPosition
+    if (active && saved !== null) {
+      this.change({ from: this.start, to: Math.max(saved, this.start) })
+    } else if (active && this.chapters) {
+      const to = Math.max(this.chapters.to, this.start)
+      await this.save(to)
+      this.change({ from: this.start, to })
     } else {
       this.change(null)
     }
+    this.dispatch("bookmark")
+  }
+
+  get bookmarkActive() {
+    return this.bookmarkTarget.getAttribute("aria-pressed") === "true"
+  }
+
+  setBookmarkActive(active) {
+    this.bookmarkTarget.setAttribute("aria-pressed", String(active))
+    this.bookmarkTarget.setAttribute("aria-label", `${active ? "Désactiver" : "Activer"} le marque-page`)
+    this.bookmarkTarget.title = active ? "Afficher tout le livre" : "Ne montrer que ce que vous avez déjà lu"
+  }
+
+  get savedPosition() {
+    return this.hasSavedValue && this.savedValue !== "" ? Number(this.savedValue) : null
+  }
+
+  async save(position) {
+    if (!this.hasBookmarkUrlValue || this.savedPosition === position) return
+    this.savedValue = String(position)
+    const token = document.querySelector("meta[name='csrf-token']")?.content
+    try {
+      await fetch(this.bookmarkUrlValue, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json", Accept: "application/json", "X-CSRF-Token": token },
+        body: JSON.stringify({ chapter: position })
+      })
+    } catch (error) {
+      console.warn("Marque-page non enregistré", error)
+    }
+  }
+
+  // Le graphe vient de démarrer (« graph:ready ») : s'il a manqué le marque-page annoncé à l'ouverture (contrôleurs
+  // connectés dans l'autre ordre), on le lui redonne
+  announce() {
+    if (this.chapters) this.dispatch("change", { detail: this.chapters })
   }
 
   clear() {
+    this.setBookmarkActive(false)
     this.change(null)
   }
 
@@ -52,6 +131,7 @@ export default class extends Controller {
   showCoverage({ detail: { map } }) {
     const coverage = new Map((map?.chapters || []).map((chapter) => [chapter.position, chapter.coverage]))
     this.barTargets.forEach((bar) => {
+      if (bar.dataset.part === "true") return
       const part = coverage.get(Number(bar.dataset.position)) || 0
       bar.style.setProperty("--coverage", part === 0 ? 0 : Math.min(1, 0.2 + part * 2))
       bar.dataset.label ||= bar.title
@@ -59,34 +139,30 @@ export default class extends Controller {
     })
   }
 
-  // Premier vrai chapitre : le préambule (table des matières) dévoile toute l'intrigue
+  // Premier vrai chapitre : le préambule (table des matières) et les séparateurs de partie sont exclus
   get start() {
-    const first = this.barTargets.find((bar) => bar.dataset.preamble !== "true") || this.barTargets[0]
+    const first = this.barTargets.find((bar) => bar.dataset.preamble !== "true" && bar.dataset.part !== "true") ||
+                  this.barTargets[0]
     return Number(first.dataset.position)
   }
 
   render() {
     const scope = this.chapters
-    const bookmark = this.bookmarkTarget.checked
+    const bookmark = this.bookmarkActive
     this.barTargets.forEach((bar) => {
       const position = Number(bar.dataset.position)
       const chosen = scope !== null && position >= scope.from && position <= scope.to
       bar.classList.toggle("is-chosen", chosen)
       bar.classList.toggle("is-faded", scope !== null && !chosen)
+      bar.classList.toggle("is-bookmark", bookmark && scope !== null && position === scope.to)
       bar.setAttribute("aria-pressed", chosen)
     })
-    const bar = (position) => this.barTargets.find((item) => Number(item.dataset.position) === position)
-    const first = scope && bar(scope.from)
-    const last = scope && bar(scope.to)
-    this.labelTarget.textContent = !scope ? "Tout le livre"
-      : first === last ? first.dataset.title
-      : `${first.dataset.title} → ${last.dataset.title}`
-    const summaryUrl = scope && first === last && first.dataset.summaryUrl
-    this.summaryTarget.hidden = !summaryUrl
-    if (summaryUrl) this.summaryTarget.href = summaryUrl
+    if (scope) {
+      this.barTargets.find((bar) => Number(bar.dataset.position) === scope.to)
+        ?.scrollIntoView({ block: "nearest", inline: "nearest" })
+    }
     this.clearTarget.hidden = !scope
-    this.helpTarget.textContent = bookmark
-      ? "Cliquez sur le dernier chapitre que vous avez lu."
-      : "Clic : un chapitre · Maj + clic : une plage de chapitres"
+    // Consigne seulement pendant le choix du marque-page ; le reste est dans l'aide de la carte (icône ⓘ)
+    this.helpTarget.textContent = bookmark ? "Cliquez sur le dernier chapitre que vous avez lu." : ""
   }
 }

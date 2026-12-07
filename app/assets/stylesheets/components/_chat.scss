@@ -66,11 +66,13 @@
   max-width: 78%;
   padding: 0.75rem 1.1rem;
   line-height: 1.55;
+  // Question du lecteur : teinte prune légère, distincte des boutons d'action (prune plein) et des réponses (sable)
   &--user {
     align-self: flex-end;
+    border: 1px solid rgba($prune, 0.14);
     border-radius: 18px 18px 4px 18px;
-    background: $prune;
-    color: $surface;
+    background: mix($prune, $surface, 10%);
+    color: $ink;
   }
   &--assistant {
     align-self: flex-start;

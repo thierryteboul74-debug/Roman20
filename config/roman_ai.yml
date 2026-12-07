@@ -14,7 +14,7 @@ default: &default
     use_batch_api: false        # appels synchrones (reprise par chunk) ; Batch API possible plus tard
     concurrency: 4              # appels simultanés
   kg_consolidation:
-    strategy: deterministic-v3  # fusion en Ruby (noms et alias compatibles) : aucun appel API
+    strategy: deterministic-v4  # fusion en Ruby (noms et alias compatibles, porteur dominant) : aucun appel API
     prompt_version: kg-consolidate-v1
   summarization:                # étape 4.5 : résumés par chapitre + synopsis du livre (contexte large)
     provider: openai
@@ -42,6 +42,13 @@ default: &default
     rrf_k: 60
     per_channel_limit: 20       # micro-chunks par canal avant fusion
     graph_channel: auto
+    # Contrôle qualité du contexte : un passage qui n'aide pas à répondre n'est jamais transmis au modèle.
+    # Mesure en dev (déc. 2026) : 41 passages sur 86 transmis avaient un rerank ≈ 0.
+    #  min_rerank             : note minimale du reclassement IA (0-1) ;
+    #  min_rrf_without_rerank : si le reclassement est indisponible, score RRF normalisé minimal (0-1) ;
+    #  min_fact_confidence    : confiance minimale d'un fait du graphe (0-100).
+    # Si plus rien n'atteint le seuil, le modèle répond « Je ne dispose pas des éléments nécessaires… ».
+    quality: { min_rerank: 0.3, min_rrf_without_rerank: 0.5, min_fact_confidence: 50 }
     # Profils de contexte selon la question (étape 4.5) :
     #  passages        : nombre d'unités méso (après rerank) ; macro_top : les N premières élargies au macro
     #  chapter_summaries : résumés de chapitres (0 = tous, dans l'ordre du récit) ; synopsis : résumé du livre

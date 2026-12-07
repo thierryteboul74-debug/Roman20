@@ -1,0 +1,46 @@
+<%# Sources d'une réponse du chat : GET /chats/:chat_id/messages/:id/sources (tiroir de droite, shared/_source_drawer).
+    Des références dans le livre, dans l'ordre où elles ont été données au modèle ; aucune donnée technique.
+    Sections repliables (Résumés, Extraits, Faits) ; chaque source montre quelques lignes : « Afficher la suite »
+    / « Réduire » (clamp_controller.js). %>
+<%= turbo_frame_tag "source_drawer" do %>
+  <div class="answer-sources">
+    <h2 class="source-title">Sources de la réponse</h2>
+    <p class="answer-sources__intro">
+      Les passages du livre sur lesquels s'appuie cette réponse, dans l'ordre où ils ont été consultés.
+    </p>
+
+    <% if @groups.empty? %>
+      <p class="answer-sources__empty">Aucun passage du livre n'a été retenu pour cette réponse.</p>
+    <% end %>
+
+    <% @groups.each do |group| %>
+      <details class="answer-sources__group" open>
+        <summary class="answer-sources__group-title">
+          <%= group.title %> <span class="answer-sources__count"><%= group.items.size %></span>
+          <i class="fa-solid fa-chevron-down answer-sources__chevron" aria-hidden="true"></i>
+        </summary>
+        <ol class="answer-sources__list">
+          <% group.items.each do |item| %>
+            <li class="answer-source answer-source--<%= item.kind %>" data-controller="clamp">
+              <p class="answer-source__head">
+                <span class="answer-source__title"><%= item.title %></span>
+                <% if item.tag %><span class="answer-source__tag"><%= item.tag %></span><% end %>
+                <% if item.location %><span class="answer-source__location"><%= item.location %></span><% end %>
+              </p>
+              <div class="answer-source__body is-clamped" data-clamp-target="content">
+                <% if item.quote.present? %>
+                  <blockquote class="message-quote message-quote--excerpt answer-source__quote"><%= item.quote %></blockquote>
+                <% end %>
+                <% if item.text.present? %>
+                  <p class="answer-source__text"><%= item.text %></p>
+                <% end %>
+              </div>
+              <button type="button" class="answer-source__toggle" hidden aria-expanded="false"
+                      data-clamp-target="toggle" data-action="clamp#toggle">Afficher la suite</button>
+            </li>
+          <% end %>
+        </ol>
+      </details>
+    <% end %>
+  </div>
+<% end %>

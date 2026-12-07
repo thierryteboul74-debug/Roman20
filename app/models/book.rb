@@ -13,6 +13,7 @@ class Book < ApplicationRecord
   # (Roman::Catalog::PdfCover). Active Storage : aucune colonne ajoutée. Service « covers » : Cloudinary en
   # production (config/storage.yml). Supprimée après l'enrichissement si elle n'est pas la couverture retenue.
   has_one_attached :pdf_cover, service: :covers
+  has_one_attached :custom_cover, service: :covers
 
   has_many :users_books, dependent: :destroy
   has_many :users, through: :users_books

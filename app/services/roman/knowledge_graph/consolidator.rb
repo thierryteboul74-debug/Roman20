@@ -1,12 +1,15 @@
 # Étape 5 : consolidation DÉTERMINISTE (aucun appel API) des extractions validées en un graphe.
-# Stratégie deterministic-v3 (la v1 fusionnait en cascade via des alias erronés du LLM ; la v2
-# laissait des doublons « Mr. Fogg » / « inspecteur Fix ») :
+# Stratégie deterministic-v4 (la v1 fusionnait en cascade via des alias erronés du LLM ; la v2
+# laissait des doublons « Mr. Fogg » / « inspecteur Fix » ; la v3 laissait « Seldon » à part de
+# « Hari Seldon » dès qu'un second porteur du nom apparaissait, même cité une seule fois) :
 #  - un alias (et ses mentions) n'est gardé que s'il partage un mot significatif avec le nom de l'entité
 #    (« Mr. Fogg » pour « Phileas Fogg » oui ; « Mr. Fogg » pour « Passepartout », « île » pour « Hong-Kong » non) ;
 #  - type d'un nom = type majoritaire dans les extractions ;
 #  - fusion si mêmes mots distinctifs (titres ignorés : « Mr. Fogg » = « sieur Fogg » = « Fogg »), ou si
 #    ces mots sont inclus dans ceux d'UN SEUL autre nom du même type (« Fogg » ⊂ « Phileas Fogg ») ;
-#    en cas d'ambiguïté (« Fogg » ⊂ « Phileas Fogg » et « Mrs. Fogg »… si distincts), pas de fusion ;
+#    en cas d'ambiguïté (« Fogg » ⊂ « Phileas Fogg » et « Helen Fogg »), fusion seulement avec un porteur
+#    DOMINANT, pour les personnages seulement : cité au moins DOMINANCE_RATIO fois plus que tous les autres réunis (« Seldon » rejoint
+#    « Hari Seldon », 39 occurrences, et non « Cassandre Seldon », 1) ; sinon, pas de fusion ;
 #  - alias normalisés (entity_aliases), marqués ambigus s'ils désignent plusieurs entités ;
 #  - mentions et preuves avec leur provenance (chunk_extraction) ;
 #  - relations dédoublonnées, score E/P/C/X calculé (formule en base).
@@ -16,6 +19,13 @@ module Roman
     class Consolidator
       ASSERTION_RANK = { "explicit" => 3, "inferred" => 2, "interpreted" => 1 }.freeze
       NATURE_SCORE = { "explicit" => 100, "inferred" => 60, "interpreted" => 30 }.freeze
+      # Nom court ambigu : rattaché au porteur dominant s'il est cité au moins 5 fois plus que les autres
+      # réunis, et au moins 3 fois (en nombre d'extractions).
+      DOMINANCE_RATIO = 5
+      DOMINANCE_MIN_OCCURRENCES = 3
+      # Convention propre aux personnes (le nom seul désigne le porteur principal) ; pour les lieux et les
+      # notions, « Bretagne » n'est pas « Grande-Bretagne », ni « Homo » « Homo sapiens ».
+      DOMINANCE_TYPE = "character"
 
       def self.call(graph)
         new(graph).call
@@ -42,7 +52,7 @@ module Roman
       STOPWORDS = %w[le la les l d de du des un une et en au aux mr mrs m sir monsieur madame mistress miss master lord].freeze
       # Titres et fonctions : ils ne distinguent pas une entité (« inspecteur Fix » = « Fix »).
       TITLES = %w[sieur inspecteur agent detective policeman colonel capitaine commandant general brigadier juge
-                  consul docteur reverend gentleman].freeze
+                  consul docteur reverend gentleman seigneur].freeze
 
       def tokens(text)
         words = TextNormalizer.normalize(text).split
@@ -63,8 +73,8 @@ module Roman
         end
       end
 
-      # Union-find : mêmes mots distinctifs (« Mr. Fogg » = « Fogg »), puis inclusion non ambiguë des mots
-      # d'un nom dans ceux d'un autre (« Fogg » ⊂ « Phileas Fogg »).
+      # Union-find : mêmes mots distinctifs (« Mr. Fogg » = « Fogg »), puis inclusion des mots d'un nom dans
+      # ceux d'un autre (« Fogg » ⊂ « Phileas Fogg »), non ambiguë ou au profit d'un porteur dominant.
       def group_entities(raw_items)
         items = clean(raw_items)
         type_of = items.group_by { |i| i["key"] }.transform_values do |group|
@@ -72,6 +82,7 @@ module Roman
         end
         parent = type_of.keys.index_with { |k| k }
         find = ->(k) { parent[k] == k ? k : (parent[k] = find.call(parent[k])) }
+        occurrences = items.map { |i| i["key"] }.tally
         token_sets = type_of.keys.index_with { |k| tokens(k).to_set }
         token_sets.keys.group_by { |k| [type_of[k], token_sets[k]] }.each_value do |same|
           same.drop(1).each { |k| parent[find.call(k)] = find.call(same.first) }
@@ -83,10 +94,23 @@ module Roman
             type_of[other] == type_of[key] && token_sets[key] < set
           end
           roots = supersets.keys.map { |other| find.call(other) }.uniq
-          parent[find.call(key)] = roots.first if roots.size == 1 && roots.first != find.call(key)
+          target = if roots.size <= 1 then roots.first
+                   elsif type_of[key] == DOMINANCE_TYPE then dominant_root(roots, occurrences, find)
+                   end
+          parent[find.call(key)] = target if target && target != find.call(key)
         end
         items.each { |i| i["type"] = type_of[i["key"]] }
         items.group_by { |i| find.call(i["key"]) }.values
+      end
+
+      # Parmi plusieurs groupes candidats, celui qui domine nettement (en occurrences cumulées), ou nil.
+      def dominant_root(roots, occurrences, find)
+        weight = roots.index_with do |root|
+          occurrences.sum { |key, count| find.call(key) == root ? count : 0 }
+        end
+        best, best_weight = weight.max_by { |root, w| [w, root] }
+        others = weight.values.sum - best_weight
+        best if best_weight >= DOMINANCE_MIN_OCCURRENCES && best_weight >= DOMINANCE_RATIO * others
       end
 
       def create_entities(groups)
@@ -95,7 +119,7 @@ module Roman
           mentions = items.flat_map { |i| i["mentions"].map { |m| [i["extraction"], m] } }.uniq { |ex, m| [ex.id, m["start"]] }
           next if mentions.empty?
 
-          name = items.map { |i| i["name"] }.tally.max_by { |n, count| [count, n.length] }.first
+          name = canonical_name(items)
           entity = @graph.entities.find_by(entity_type: items.first["type"], normalized_name: TextNormalizer.normalize(name)) ||
                    Entity.create!(graph_version: @graph, name: name, entity_type: items.first["type"],
                                   description: items.map { |i| i["description"] }.max_by(&:length))
@@ -105,6 +129,18 @@ module Roman
         end
         mark_ambiguous_aliases
         entity_for
+      end
+
+      # Nom le plus fréquent ; pour un personnage, la forme courte cède devant une forme complète bien
+      # attestée (« Jorane Sutt » plutôt que « Sutt », « Hari Seldon » plutôt que « docteur Seldon »).
+      def canonical_name(items)
+        counts = items.map { |i| i["name"] }.tally
+        return counts.max_by { |n, count| [count, n.length] }.first unless items.first["type"] == DOMINANCE_TYPE
+
+        complete = counts.reject do |name, _|
+          counts.any? { |other, n| n >= DOMINANCE_MIN_OCCURRENCES && tokens(name).to_set < tokens(other).to_set }
+        end
+        (complete.presence || counts).max_by { |n, count| [count, n.length] }.first
       end
 
       def create_mentions(entity, mentions)

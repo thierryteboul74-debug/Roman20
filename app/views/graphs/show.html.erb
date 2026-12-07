@@ -1,60 +1,101 @@
-<%# Graphe d'un livre : GET /books/:book_id/graph. Dessin et navigation : graph_controller.js %>
-<% content_for :title, "#{@book.title} : graphe" %>
-<div class="page page--wide">
-  <%= link_to book_path(@book), class: "back-link" do %>
-    <i class="fa-solid fa-arrow-left"></i> <%= @book.title %>
-  <% end %>
+<%# Explorer : GET /books/:book_id/graph. Quatre zones isolées (components/_graph.scss) :
+      - la frise du récit (en haut) : une barre par chapitre, pour situer et filtrer l'exploration ;
+      - la carte de l'univers (graphe) : dessin et navigation dans graph_controller.js ;
+      - la fiche de l'élément choisi (clic sur un nœud) ;
+      - un chat pour en parler sans quitter la carte (chats/_panel), avec le même contexte que le Chat.
+    « Mon exploration » et « Mes questions » sont dans la barre latérale (explorations/_sidebar) ;
+    filtres, légende et consignes s'ouvrent à la demande, depuis des icônes posées sur la carte. %>
+<% content_for :title, "#{@book.title} : explorer" %>
+<% content_for :head do %>
+  <%# Police des réponses du chat (comme sur la page du Chat) %>
+  <link href="https://fonts.googleapis.com/css2?family=Lora:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
+<% end %>
 
-  <div class="graph" data-controller="graph book-strip exploration"
-       data-action="book-strip:change->graph#changeChapters book-strip:change->exploration#chapters
-                    graph:opened->exploration#opened graph:expanded->exploration#expanded graph:linked->exploration#linked
-                    pageshow@window->exploration#restored graph:ready->exploration#share book-strip:ready->exploration#share
-                    exploration:map->graph#showMap exploration:map->book-strip#showCoverage"
-       data-exploration-url-value="<%= api_v1_work_exploration_path(@book) %>"
-       data-graph-fact-url-value="<%= book_fact_path(@book, "RELATION_ID") %>"
-       data-graph-data-url-value="<%= api_v1_work_graph_path(@book) %>"
-       data-graph-entity-url-value="<%= book_entity_path(@book, "ENTITY_ID") %>">
-    <aside class="graph__sheet">
-      <%= turbo_frame_tag "entity_sheet", data: { graph_target: "sheet",
-                                                  action: "turbo:frame-missing->graph#leave" } %>
-      <div class="graph__hint" data-graph-target="hint">
-        <h1 class="section-title">Explorer le graphe</h1>
-        <p>Les personnages et les lieux les plus présents du roman, et les liens les plus sûrs entre eux.</p>
-        <ul>
-          <li><strong>Clic</strong> sur une entité : ouvrir sa fiche</li>
-          <li><strong>Double-clic</strong> : ajouter ses voisins au graphe</li>
-          <li><strong>Clic sur un lien</strong> : voir la citation qui le prouve</li>
-          <li><strong>Glisser une entité</strong> : la fixer à un endroit</li>
-          <li><strong>Glisser le fond</strong>, <strong>molette</strong> : se déplacer, zoomer</li>
-        </ul>
-        <%= turbo_frame_tag "exploration", src: book_exploration_path(@book), target: "_top",
-                                           data: { exploration_target: "frame" } %>
-      </div>
-    </aside>
+<div class="explorer graph" data-controller="graph book-strip explorer-layout"
+     data-action="book-strip:change->graph#changeChapters
+                  exploration:map@window->graph#showMap exploration:map@window->book-strip#showCoverage
+                  exploration:reveal@window->graph#revealMap explorer-chat:answered@window->graph#refreshSheetSoon
+                  book-strip:bookmark->graph#showStory graph:ready->book-strip#announce
+                  graph:opened->explorer-layout#showSheet
+                  explorer-chat:open@window->explorer-layout#expandChat submit->explorer-layout#chatSubmit"
+     data-book-strip-bookmark-url-value="<%= book_bookmark_path(@book) %>"
+     data-book-strip-saved-value="<%= @reading_limit %>"
+     data-graph-fact-url-value="<%= book_fact_path(@book, "RELATION_ID") %>"
+     data-graph-data-url-value="<%= api_v1_work_graph_path(@book) %>"
+     data-graph-entity-url-value="<%= book_entity_path(@book, "ENTITY_ID") %>"
+     data-graph-story-url-value="<%= book_story_path(@book) %>">
 
-    <section class="graph__pane" aria-label="Graphe">
-      <header class="graph__bar">
+  <%# 1. Progression du récit %>
+  <section class="explorer__zone explorer__story" aria-label="Progression du récit">
+    <%= render "graphs/strip", chapters: @chapters, maximize: true %>
+  </section>
+
+  <%# 2. Carte de l'univers : filtres repliables à gauche, légende et aide en icônes %>
+  <section class="explorer__zone explorer__map graph__pane" aria-label="Carte de l'univers">
+    <svg class="graph__svg" data-graph-target="svg"
+         data-action="wheel->graph#wheel:!passive pointerdown->graph#grab pointermove->graph#drag pointerup->graph#release pointercancel->graph#release keydown->graph#key">
+      <g data-graph-target="world"><g data-graph-target="edges"></g><polyline class="graph-trail" data-graph-target="trail"></polyline><g data-graph-target="nodes"></g></g>
+    </svg>
+    <div class="graph__overlay graph__overlay--start">
+      <div class="graph__heading">
+        <%# Téléphone : « Mon exploration » et « Mes questions » s'ouvrent en tiroir %>
+        <button type="button" class="graph__icon graph__open-sidebar" data-controller="history-drawer"
+                data-action="history-drawer#toggle" aria-label="Mon exploration" aria-controls="nav_exploration">
+          <i class="fa-solid fa-route" aria-hidden="true"></i>
+        </button>
+        <h1 class="explorer__title">Carte de l'univers</h1>
+        <%# Mon parcours : marqué sur la carte, ses entités ajoutées (choix retenu ; exploration_controller.js l'applique) %>
+        <label class="nav-switch graph__trail-switch" title="Montrer sur la carte les entités et liens déjà explorés">
+          <input type="checkbox" role="switch" data-graph-target="trailSwitch" data-action="graph#toggleTrail">
+          <span class="nav-switch__track" aria-hidden="true"><span class="nav-switch__thumb"></span></span>
+          <span>Mon parcours</span>
+        </label>
         <span class="graph__status" data-graph-target="status" role="status">Chargement…</span>
-        <div class="graph__tools">
-          <button type="button" data-action="graph#zoomOut" aria-label="Zoom arrière">−</button>
-          <button type="button" data-action="graph#zoomIn" aria-label="Zoom avant">+</button>
-          <button type="button" data-action="graph#fit">Recentrer</button>
-          <button type="button" data-action="graph#reset">Réinitialiser</button>
-        </div>
-      </header>
-      <%= render "graphs/strip", chapters: @chapters, summary_ids: @summary_ids, book: @book %>
-      <%= render "graphs/filters" %>
-      <svg class="graph__svg" data-graph-target="svg"
-           data-action="wheel->graph#wheel:!passive pointerdown->graph#grab pointermove->graph#drag pointerup->graph#release pointercancel->graph#release keydown->graph#key">
-        <g data-graph-target="world"><g data-graph-target="edges"></g><polyline class="graph-trail" data-graph-target="trail"></polyline><g data-graph-target="nodes"></g></g>
-      </svg>
-      <footer class="graph__legend">
-        <% GraphsHelper::ENTITY_TYPES.each do |type, label| %>
-          <span><i class="entity-dot entity-dot--<%= type %>"></i> <%= label %></span>
-        <% end %>
-        <span class="text-muted">Taille d'une entité : nombre de mentions · épaisseur d'un lien : nombre de relations</span>
-      </footer>
-    </section>
-  </div>
+      </div>
+    </div>
+    <details class="graph__overlay graph__overlay--filters graph-filter-drawer">
+      <summary class="graph-filter-drawer__toggle">
+        <i class="fa-solid fa-sliders" aria-hidden="true"></i>
+        <span>Filtres</span>
+      </summary>
+      <div class="graph-filter-drawer__panel">
+        <%= render "graphs/filters" %>
+      </div>
+    </details>
+    <div class="graph__overlay graph__overlay--end graph__tools">
+      <%= render "graphs/legend" %>
+      <%= render "graphs/help" %>
+      <%= render "graphs/maximize" %>
+    </div>
+    <div class="graph__overlay graph__overlay--bottom graph__tools" role="group" aria-label="Vue">
+      <button type="button" class="graph__icon" data-action="graph#zoomIn" aria-label="Zoom avant" title="Zoom avant">
+        <i class="fa-solid fa-plus" aria-hidden="true"></i>
+      </button>
+      <button type="button" class="graph__icon" data-action="graph#zoomOut" aria-label="Zoom arrière" title="Zoom arrière">
+        <i class="fa-solid fa-minus" aria-hidden="true"></i>
+      </button>
+      <button type="button" class="graph__icon" data-action="graph#fit" aria-label="Recentrer" title="Recentrer">
+        <i class="fa-solid fa-expand" aria-hidden="true"></i>
+      </button>
+      <button type="button" class="graph__icon" data-action="graph#reset" aria-label="Réinitialiser" title="Réinitialiser">
+        <i class="fa-solid fa-rotate-left" aria-hidden="true"></i>
+      </button>
+    </div>
+  </section>
+
+  <%# 3. Zone d'information : fiche de l'élément choisi ; sinon « Le récit » (synopsis ou résumé des chapitres de la
+         frise, marque-page respecté : stories/show) %>
+  <aside class="explorer__zone explorer__sheet graph__sheet" aria-label="Fiche de l'élément choisi ou résumé du récit">
+    <div class="explorer__sheet-toolbar">
+      <%= render "graphs/maximize", extra_class: "explorer__max--corner" %>
+    </div>
+    <%= turbo_frame_tag "entity_sheet", src: book_story_path(@book, bookmark: (1 if @reading_limit)),
+                        data: { graph_target: "sheet", action: "turbo:frame-missing->graph#leave" } %>
+  </aside>
+
+  <%# 4. En parler : le chat du livre (RAG + graphe), sans quitter la carte %>
+  <section class="explorer__zone explorer__chat" aria-label="En parler">
+    <%= render "chats/panel", book: @book, chat: @chat, messages: @chat.messages.order(:created_at) %>
+  </section>
 </div>
 <%= render "shared/source_drawer" %>

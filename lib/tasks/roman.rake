@@ -75,6 +75,35 @@ namespace :roman do
     puts JSON.pretty_generate(report[:summary]), "Coût : #{report[:cost_usd].round(5)} $ · détail : #{path}"
   end
 
+  desc "Persona Auteur : intentions déduites du texte (evaluation/author_intentions_*.yml) — PAYANT (≈ 0,02 $)"
+  task author_eval: :environment do
+    book = Book.find(ENV.fetch("BOOK_ID"))
+    user = User.find_by!(email: ENV.fetch("USER_EMAIL", "lucas@example.com"))
+    spec = YAML.load_file(Rails.root.join(ENV.fetch("QUESTIONS", "evaluation/author_intentions_tour_du_monde_v1.yml")))
+    ids = ENV["IDS"].to_s.split(",").presence
+    persona = { "persona" => Roman::Rag::Perspective.setup_value("author"), "spoiler_guard" => false }
+    chats = []
+    results = spec["questions"].select { |q| ids.nil? || ids.include?(q["id"]) }.map do |item|
+      # Conversation neuve, recalcul forcé : on évalue le prompt actuel, pas une réponse conservée
+      chat = Chat.create!(book: book, user: user, title: "Évaluation Auteur #{item['id']}", setup: persona)
+      chats << chat
+      answerer = Roman::Rag::Answerer.new(chat)
+      answer = answerer.call(item["question"], fresh: true)
+      payload = answerer.last_payload || {}
+      puts "\n[#{item['id']}] (#{item['family']}) #{item['question']}\n#{answer.content}"
+      item.merge("answer" => answer.content, "profile" => payload.dig("analysis", "profile"),
+                 "passages" => Array(payload["passages"]).map { |p| p.slice("label", "chapter", "rerank") },
+                 "summaries" => Array(payload["summaries"]).pluck("label"))
+    end
+    report = { book: book.title, prompt_sha256: Roman::Rag::Answerer.prompt_sha256(Roman::Rag::Perspective.new(kind: "author")),
+               measured_at: Time.current, cost_usd: AiSpendEntry.where(chat_id: chats.map(&:id)).sum(:actual_usd).to_f,
+               results: results }
+    path = Rails.root.join("evaluation/results/author_eval_#{Time.current.strftime('%Y%m%d_%H%M%S')}.json")
+    FileUtils.mkdir_p(path.dirname)
+    File.write(path, JSON.pretty_generate(report))
+    puts "\nCoût : #{report[:cost_usd].round(5)} $ · détail (à noter avec la grille du fichier de questions) : #{path}"
+  end
+
   namespace :budget do
     desc "Affiche l'état du budget IA de la campagne"
     task status: :environment do

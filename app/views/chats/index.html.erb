@@ -1,6 +1,6 @@
 <div class="container my-5" style="max-width: 760px;">
   <h1 class="h4 mb-3"><%= @book.title %></h1>
-  <%= link_to book_path(@book), class: "back-link" do %>
+  <%= link_to universe_book_path(@book), class: "back-link" do %>
     <i class="fa-solid fa-arrow-left"></i> <%= @book.title %>
   <% end %>
 
@@ -20,7 +20,11 @@
     <% if @mode == "alternative" %>
       <%= link_to "Changer l'histoire", new_book_chat_path(@book), class: "btn btn-primary btn-sm" %>
     <% else %>
-      <%= button_to "Nouvelle conversation", book_chats_path(@book), method: :post, class: "btn btn-primary btn-sm" %>
+      <%# Nouvelle conversation : bulle + « + », comme dans l'en-tête du chat %>
+      <%= button_to book_chats_path(@book), method: :post, class: "chat-app__new-icon", form: { class: "m-0" },
+            title: "Nouvelle conversation", aria: { label: "Nouvelle conversation" } do %>
+        <span class="chat-app__new-glyph" aria-hidden="true"><i class="fa-regular fa-comment"></i><i class="fa-solid fa-plus"></i></span>
+      <% end %>
     <% end %>
   </div>
 
@@ -43,7 +47,8 @@
               <%= button_to "Supprimer", chat_path(chat), method: :delete,
                   class: "btn btn-outline-danger btn-sm rounded-pill py-0 px-2",
                   style: "font-size: 0.75rem;",
-                  form: { data: { turbo_confirm: "Supprimer cette conversation ?" } } %>
+                  form: { data: { turbo_confirm: "Supprimer cette conversation ?", confirm_button: "Supprimer",
+                                  confirm_tone: "danger" } } %>
             </div>
           </div>
         </li>

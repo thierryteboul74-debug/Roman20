@@ -18,7 +18,7 @@ Rails.application.routes.draw do
   # get "manifest" => "rails/pwa#manifest", as: :pwa_manifest
   # get "service-worker" => "rails/pwa#service_worker", as: :pwa_service_worker
 
-  resources :books, only: [:index, :show, :new, :create, :destroy] do
+  resources :books, only: [:index, :show, :new, :create, :edit, :update, :destroy] do
 
     # Catalogue : tous les livres disponibles sur Roman 2.0
     collection do
@@ -31,6 +31,8 @@ Rails.application.routes.draw do
       get :analysis
       get :analysis_progress
       get :confirm_destroy # avertissements avant la suppression définitive (admin)
+      get :universe        # Mon univers : accueil du livre (reprendre, Chat, Explorer, What If)
+      patch :cover         # Remplacer / charger la couverture du livre (Cloudinary)
     end
 
     # Roman 2.0 : contrôle de l'import d'un PDF
@@ -64,8 +66,16 @@ Rails.application.routes.draw do
 
     # Roman 2.0 : graphe des personnages et des lieux (données JSON : api/v1/works/:id/graph)
     resource :graph, only: [:show]
-    resource :exploration, only: [:show] # carte du lecteur (turbo-frame à côté du graphe)
+    resource :exploration, only: [:show, :destroy] do # carte du lecteur (sous-menu « Explorer » de la barre latérale)
+      resources :questions, only: [:destroy], controller: "exploration_questions" # retirer une question de « Mes questions »
+    end
     resources :entities, only: [:show]   # fiche d'une entité (turbo-frame à côté du graphe)
+    resource :story, only: [:show]       # « Le récit » : synopsis ou résumés des chapitres choisis (zone d'information)
+
+    # Ma bibliothèque : ajouter le livre du Catalogue (POST) ou l'en retirer (DELETE) — /books/:book_id/library_entry
+    resource :library_entry, only: [:create, :destroy]
+    # Marque-page du lecteur pour ce livre (anti-spoiler du chat et de l'Explorer) — PATCH /books/:book_id/bookmark
+    resource :bookmark, only: [:update]
 
     resources :chats, only: [:index, :show, :new, :create] do
       # index   GET  /books/:book_id/chats
@@ -79,10 +89,15 @@ Rails.application.routes.draw do
     member do
       patch :theme              # Choisir un thème de questions
       patch :toggle_suggestions # Mode libre on/off
+      patch :persona            # Qui répond : Narrateur, Auteur ou un personnage
+      patch :spoiler_guard      # Anti-spoiler (marque-page) on/off pour cette conversation
     end
 
-    resources :messages, only: [:create]
-    # create POST /chats/:chat_id/messages
+    resources :messages, only: [:create] do
+      get :sources, on: :member # Sources d'une réponse, en références dans le livre (tiroir à droite)
+    end
+    # create  POST /chats/:chat_id/messages
+    # sources GET  /chats/:chat_id/messages/:id/sources
 
     resources :artefacts, only: [:create]
     # create POST /chats/:chat_id/artefacts

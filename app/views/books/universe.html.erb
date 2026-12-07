@@ -1,0 +1,106 @@
+<%# Mon univers : accueil du livre sélectionné — GET /books/:id/universe (BooksController#universe)
+    Trois questions : où en étais-je ? (Reprendre), qu'est-ce que cet univers ? (présentation),
+    que puis-je faire maintenant ? (Chat, Explorer, What If). La fiche complète reste sur demande. %>
+<% content_for :title, "#{@book.title} · Mon univers" %>
+<% author = @book.author.unknown? ? nil : @book.author.full_name %>
+
+<div class="page universe">
+
+  <%# Zone A — L'univers : présentation éditoriale %>
+  <section class="universe-hero">
+    <%= link_to book_path(@book), class: "universe-hero__cover-link", title: "À propos du livre" do %>
+      <% if @book.image.present? %>
+        <%= image_tag @book.image, alt: "Voir la fiche de #{@book.title}", class: "universe-hero__cover" %>
+      <% else %>
+        <span class="universe-hero__cover universe-hero__cover--empty" role="img" aria-label="Voir la fiche de <%= @book.title %>">
+          <i class="fa-solid fa-book" aria-hidden="true"></i>
+        </span>
+      <% end %>
+    <% end %>
+
+    <div class="universe-hero__content">
+      <p class="universe-hero__kicker">Mon univers</p>
+      <h1 class="universe-hero__title"><%= @book.title %></h1>
+      <% if author %>
+        <p class="universe-hero__author"><%= author %></p>
+      <% end %>
+      <% if @book.description.present? %>
+        <p class="universe-hero__lead"><%= truncate(@book.description, length: 320, separator: " ") %></p>
+      <% end %>
+      <%= link_to book_path(@book), class: "universe-hero__about" do %>
+        À propos du livre <i class="fa-solid fa-arrow-right" aria-hidden="true"></i>
+      <% end %>
+    </div>
+  </section>
+
+  <div class="<%= class_names("universe-body", "universe-body--fresh": @activities.empty?) %>">
+
+    <%# Zone B — Reprendre : l'élément le plus important de l'accueil %>
+    <section class="universe-resume" aria-labelledby="universe-resume-title">
+      <h2 id="universe-resume-title" class="section-title">
+        <%= @activities.any? ? "Reprendre là où vous en étiez" : "Votre exploration commence ici" %>
+      </h2>
+
+      <% if @activities.any? %>
+        <ol class="activity-list">
+          <% @activities.each do |item| %>
+            <% kind = activity_kind(item) %>
+            <% path = activity_path(@book, item, can_explore: @can_explore) %>
+            <li class="activity-card activity-card--<%= item.kind.to_s.dasherize %>">
+              <%= link_to_if path, tag.span(item.title, class: "activity-card__title"), path, class: "activity-card__link" %>
+              <p class="activity-card__meta">
+                <span class="activity-card__kind">
+                  <i class="<%= kind[:icon] %>" aria-hidden="true"></i> <%= kind[:label] %>
+                </span>
+                <% if item.label %><span><%= item.label %></span><% end %>
+                <span><%= relative_day(item.at) %></span>
+                <span><%= item.details %></span>
+              </p>
+              <% if item.preview %>
+                <p class="activity-card__preview"><%= item.preview %></p>
+              <% end %>
+            </li>
+          <% end %>
+        </ol>
+      <% else %>
+        <p class="universe-resume__empty">
+          Vos conversations, vos explorations et vos histoires alternatives apparaîtront ici :
+          vous pourrez les reprendre exactement là où vous les avez laissées.
+        </p>
+      <% end %>
+    </section>
+
+    <%# Zone C — Que faire maintenant ? Trois portes vers le même univers %>
+    <section class="universe-next" aria-labelledby="universe-next-title">
+      <h2 id="universe-next-title" class="section-title">Que faire maintenant ?</h2>
+
+      <div class="door-list">
+        <%= button_to book_chats_path(@book), method: :post, class: "door door--chat", form_class: "door-form" do %>
+          <i class="fa-regular fa-comments door__icon" aria-hidden="true"></i>
+          <span class="door__body">
+            <span class="door__title">Poser une nouvelle question</span>
+            <span class="door__text">Comprendre un personnage, un événement, une décision.</span>
+          </span>
+        <% end %>
+
+        <% if @can_explore %>
+          <%= link_to book_graph_path(@book), class: "door door--explorer" do %>
+            <i class="fa-solid fa-diagram-project door__icon" aria-hidden="true"></i>
+            <span class="door__body">
+              <span class="door__title"><%= @suggested_entity ? "Explorer autour de #{@suggested_entity.name}" : "Explorer l'univers" %></span>
+              <span class="door__text">Découvrir les personnages, les lieux et ce qui les relie.</span>
+            </span>
+          <% end %>
+        <% end %>
+
+        <%= link_to new_book_chat_path(@book), class: "door door--what-if" do %>
+          <i class="fa-solid fa-wand-magic-sparkles door__icon" aria-hidden="true"></i>
+          <span class="door__body">
+            <span class="door__title">Imaginer une autre trajectoire</span>
+            <span class="door__text">Et si l'histoire avait pris un autre chemin ?</span>
+          </span>
+        <% end %>
+      </div>
+    </section>
+  </div>
+</div>

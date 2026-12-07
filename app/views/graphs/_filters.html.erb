@@ -1,25 +1,46 @@
-<%# Filtres du graphe. Valeurs par défaut et effets : graph_controller.js %>
-<details class="graph-filters">
-  <summary>Filtres</summary>
-  <div class="graph-filters__body">
-    <fieldset>
-      <legend>Entités affichées</legend>
-      <% GraphsHelper::ENTITY_TYPES.each do |type, label| %>
-        <label class="graph-filters__type">
-          <input type="checkbox" value="<%= type %>" data-graph-target="type" data-action="graph#filterTypes">
-          <i class="entity-dot entity-dot--<%= type %>"></i> <%= label %>
-          <span class="text-muted" data-graph-target="typeCount" data-type="<%= type %>"></span>
-        </label>
-      <% end %>
-    </fieldset>
-    <% [["nodeCount", "Nombre d'entités", 5, 150, 5], ["edgeCount", "Nombre de relations", 5, 400, 5],
-        ["minConfidence", "Confiance minimale", 0, 95, 5],
-        ["expandLimit", "Relations ajoutées par « Développer »", 1, 20, 1]].each do |name, label, min, max, step| %>
+<%# Chaque bouton coloré active son type ; le chevron ouvre son réglage de quantité. %>
+<div class="graph-filters" role="group" aria-label="Filtres de la carte"
+     data-action="click@document->graph#closeFilterSliders">
+  <% GraphsHelper::ENTITY_TYPES.each do |type, label| %>
+    <div class="graph-filters__item">
+      <div class="graph-filters__type graph-filters__type--<%= type %>" data-enabled="false">
+        <button type="button" class="graph-filters__toggle" aria-pressed="false"
+                aria-label="Afficher ou masquer : <%= label.downcase %>" data-label="<%= label %>" data-type="<%= type %>"
+                data-graph-target="typeToggle" data-action="click->graph#filterType">
+          <span><%= label %></span>
+          <span class="graph-filters__active-count" data-active-count>0</span>
+        </button>
+      </div>
+      <details class="graph-filters__slider graph-filters__slider--<%= type %>">
+        <summary class="graph-filters__slider-toggle" aria-label="Régler le nombre de <%= label.downcase %>"
+                 title="Régler le nombre de <%= label.downcase %>">
+          <i class="fa-solid fa-chevron-down" aria-hidden="true"></i>
+        </summary>
+        <div class="graph-filters__panel">
+          <label class="graph-filters__range">
+            <span><%= label %> affichés <span class="text-muted" data-total></span></span>
+            <input type="range" min="0" max="100" step="1" data-type="<%= type %>" aria-label="<%= label %> affichés"
+                   data-graph-target="count" data-action="input->graph#filterCount">
+            <output></output>
+          </label>
+        </div>
+      </details>
+    </div>
+  <% end %>
+  <details class="graph-filters__item graph-filters__slider graph-filters__links">
+    <summary class="graph-filters__links-toggle" aria-label="Régler le nombre de liens" title="Régler le nombre de liens">
+      <span>Liens</span>
+      <span class="graph-filters__active-count" data-graph-target="linkCount">0</span>
+      <i class="fa-solid fa-chevron-down" aria-hidden="true"></i>
+    </summary>
+    <div class="graph-filters__panel">
       <label class="graph-filters__range">
-        <span><%= label %> : <output></output></span>
-        <input type="range" name="<%= name %>" min="<%= min %>" max="<%= max %>" step="<%= step %>"
+        <span>Liens dessinés <span class="text-muted">· les plus sûrs d'abord</span></span>
+        <input type="range" name="edgeCount" min="0" max="200" step="5" aria-label="Liens dessinés"
                data-graph-target="range" data-action="input->graph#filterRange">
+        <output></output>
       </label>
-    <% end %>
-  </div>
-</details>
+      <p class="graph-filters__note">Chaque entité garde au moins son lien le plus sûr.</p>
+    </div>
+  </details>
+</div>

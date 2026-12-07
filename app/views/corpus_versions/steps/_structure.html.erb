@@ -6,14 +6,19 @@
   <thead><tr><th>#</th><th>Titre</th><th>Pages</th><th class="text-end">Caractères</th><th class="text-end">macro / méso / micro</th><th>Résumé</th><th></th></tr></thead>
   <tbody>
     <% @corpus.chapters.each do |chapter| %>
-      <tr class="<%= 'table-warning' if chapter.preamble? %>">
+      <% counts = %w[macro meso micro].map { |l| chunk_counts[[chapter.id, l]].to_i } %>
+      <tr class="<%= class_names('table-warning': chapter.preamble?, 'table-light fw-semibold': chapter.part?) %>">
         <td><%= chapter.position %></td>
-        <td><%= chapter.title %> <% if chapter.preamble? %><span class="badge text-bg-warning">préambule (exclu du marque-page)</span><% end %></td>
-        <td><%= pages[chapter.id]&.uniq&.join("–") %></td>
+        <td class="<%= 'ps-4' if chapter.parent_id.present? %>">
+          <%= chapter.title %>
+          <% if chapter.preamble? %><span class="badge text-bg-warning">préambule (exclu du marque-page)</span><% end %>
+          <% if chapter.part? %><span class="badge text-bg-secondary">partie</span><% end %>
+        </td>
+        <td><%= pages[chapter.id]&.uniq&.join("–") || "—" %></td>
         <td class="text-end"><%= @report.number(chapter.end_char - chapter.start_char) %></td>
-        <td class="text-end"><%= %w[macro meso micro].map { |l| chunk_counts[[chapter.id, l]].to_i }.join(" / ") %></td>
+        <td class="text-end"><%= counts.any?(&:positive?) ? counts.join(" / ") : "—" %></td>
         <td><%= summarized.include?(chapter.id) ? "✓" : "—" %></td>
-        <td><%= link_to "chunks", book_corpus_version_path(@book, @corpus, step: "chunks", chapter_id: chapter.id) %></td>
+        <td><%= counts.any?(&:positive?) ? link_to("chunks", book_corpus_version_path(@book, @corpus, step: "chunks", chapter_id: chapter.id)) : "—" %></td>
       </tr>
     <% end %>
   </tbody>

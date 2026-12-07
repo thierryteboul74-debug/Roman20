@@ -6,11 +6,26 @@
   <% end %>
 
   <section class="book-hero">
-    <% if @book.image.present? %>
-      <%= image_tag @book.image, alt: "Couverture de #{@book.title}", class: "book-hero__cover" %>
-    <% else %>
-      <div class="book-hero__cover book-hero__cover--empty" aria-hidden="true"><i class="fa-solid fa-book"></i></div>
-    <% end %>
+    <div class="book-hero__cover-wrap">
+      <% if @book.image.present? %>
+        <%= image_tag @book.image, alt: "Couverture de #{@book.title}", class: "book-hero__cover" %>
+      <% else %>
+        <div class="book-hero__cover book-hero__cover--empty" aria-hidden="true"><i class="fa-solid fa-book"></i></div>
+      <% end %>
+      <% if policy(@book).update_cover? %>
+        <% upload_label = @book.image.present? ? "Changer la couverture" : "Charger une couverture" %>
+        <%= form_with model: @book, url: cover_book_path(@book), method: :patch,
+                      html: { multipart: true, class: "book-hero__cover-form" },
+                      data: { controller: "cover-upload" } do |f| %>
+          <label class="book-hero__cover-upload" title="<%= upload_label %>" data-cover-upload-target="button">
+            <%= f.file_field :cover, accept: "image/jpeg,image/png,image/gif,image/webp",
+                             class: "visually-hidden", aria: { label: upload_label },
+                             data: { cover_upload_target: "input", action: "change->cover-upload#submit" } %>
+            <i class="fa-solid fa-camera" aria-hidden="true" data-cover-upload-target="icon"></i>
+          </label>
+        <% end %>
+      <% end %>
+    </div>
 
     <div class="book-hero__content">
       <% if @book.genres.any? %>
@@ -21,6 +36,10 @@
         </div>
       <% end %>
       <h1 class="book-hero__title"><%= @book.title %></h1>
+      <%# Ma bibliothèque : ajouter ou retirer ce livre sans quitter la fiche %>
+      <div class="book-hero__library">
+        <%= render "books/library_button", book: @book, in_library: @in_library %>
+      </div>
       <%# Import en cours : la fiche se complète pendant l'analyse du roman %>
       <% if @book.importing? %>
         <div class="chips">
@@ -53,16 +72,29 @@
       <% end %>
       <%# Deux modules : discuter du livre (POST /books/:book_id/chats) ou changer l'histoire (GET /books/:book_id/chats/new) %>
       <div class="book-hero__actions">
-        <%= button_to book_chats_path(@book), method: :post, class: "btn btn-primary" do %>
+        <% unless @book.importing? %>
+          <%= link_to universe_book_path(@book), class: "btn btn-primary" do %>
+            <i class="fa-solid fa-door-open" aria-hidden="true"></i> Entrer dans l'univers
+          <% end %>
+        <% end %>
+        <%= button_to book_chats_path(@book), method: :post, class: "btn btn-outline-primary" do %>
           <i class="fa-regular fa-paper-plane"></i> Discuter avec Roman 2.0
         <% end %>
         <%= link_to new_book_chat_path(@book), class: "btn-story" do %>
           <i class="fa-solid fa-wand-magic-sparkles" aria-hidden="true"></i><span>Changer l'histoire</span>
         <% end %>
         <%# Roman 2.0 : graphe et chapitres, réservés aux administrateurs, si le livre a été traité par le pipeline %>
-        <% if policy(:corpus_exploration).show? && @book.active_graph_version %>
+        <%# Explorer : lecteurs, si le graphe est finalisé ; chapitres et résumés : administrateurs %>
+        <% if @book.active_graph_version && CorpusExplorationPolicy.new(current_user, @book).explore? %>
           <%= link_to "Explorer le graphe", book_graph_path(@book), class: "btn btn-outline-primary" %>
+        <% end %>
+        <% if policy(:corpus_exploration).show? && @book.active_graph_version %>
           <%= link_to "Chapitres et résumés", book_chapters_path(@book), class: "btn btn-outline-primary" %>
+        <% end %>
+        <% if policy(@book).update? %>
+          <%= link_to edit_book_path(@book), class: "btn btn-outline-secondary" do %>
+            <i class="fa-regular fa-pen-to-square" aria-hidden="true"></i> Modifier la fiche
+          <% end %>
         <% end %>
       </div>
       <%# Analyse du PDF : progression en direct, affichée uniquement pendant l'analyse %>

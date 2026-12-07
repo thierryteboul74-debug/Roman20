@@ -156,7 +156,7 @@ module Roman
         @graph.corpus_version.chapters.order(:position).map do |c|
           entities = Array(pairs[c.id]).map(&:last)
           explored = entities.count { |id| seen.include?(id) }
-          { position: c.position, title: c.title, preamble: c.preamble?, entities: entities.size,
+          { position: c.position, title: c.title, preamble: c.preamble?, part: c.part?, entities: entities.size,
             explored: explored, coverage: entities.empty? ? 0 : (explored.to_f / entities.size).round(3),
             viewed: viewed[c.position].to_i }
         end
@@ -167,7 +167,7 @@ module Roman
     # (passage ouvert dans ce chapitre).
     def viewed_positions
       counts = Hash.new(0)
-      positions = @graph.corpus_version.chapters.where.not(title: Chapter::PREAMBLE_TITLE).pluck(:position)
+      positions = @graph.corpus_version.chapters.leaves.where.not(title: Chapter::PREAMBLE_TITLE).pluck(:position)
       events.select { |e| e.kind == "chapters_viewed" }.each do |e|
         from = e.chapter_from || positions.min.to_i
         to = e.chapter_to || positions.max.to_i
@@ -182,7 +182,7 @@ module Roman
       current = current_questions.last(QUESTIONS_LIMIT).reverse
       live = Message.where(id: current.map(&:message_id)).pluck(:id).to_set
       current.map do |e|
-        { message_id: e.message_id, chat_id: e.chat_id, question: e.payload["question"], at: e.created_at,
+        { id: e.id, message_id: e.message_id, chat_id: e.chat_id, question: e.payload["question"], at: e.created_at,
           cached: e.payload["cached"] == true, available: live.include?(e.message_id),
           entity_ids: Array(e.payload["entity_ids"]), relation_ids: Array(e.payload["relation_ids"]) }
       end
@@ -190,7 +190,7 @@ module Roman
 
     def stats
       characters = @graph.entities.where(entity_type: "character").pluck(:id)
-      readable = chapters.reject { |c| c[:preamble] }
+      readable = chapters.reject { |c| c[:preamble] || c[:part] }
       { characters_total: characters.size, characters_visited: (characters & visited.keys).size,
         entities_total: @graph.entities.count, entities_visited: visited.size,
         relations_total: @graph.relations.count, relations_traversed: traversed.size,

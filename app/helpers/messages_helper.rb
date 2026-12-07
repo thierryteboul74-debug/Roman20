@@ -2,13 +2,26 @@
 # **gras**, *italique*, listes (- ou 1.), titres (# ou « Chapitre N — … »),
 # citations (> …), paragraphes et retours à la ligne.
 module MessagesHelper
-  ALLOWED_TAGS = %w[p br strong em ul ol li h6 blockquote].freeze
+  ALLOWED_TAGS = %w[p br strong em ul ol li h6 blockquote mark].freeze
 
   # Repères de sources du contexte RAG ([S2], [F1], [C12], [M3], [R], [T], [I], ou groupés : [S1, F2]).
   # Ils servent à la traçabilité interne (message_sources) et ne sont pas montrés au lecteur.
   SOURCE_LABEL = /(?:[SMCF]\d+|[RTI])/
   SOURCE_TAGS = /[ \t]*\[#{SOURCE_LABEL}(?:\s*[,;]\s*#{SOURCE_LABEL})*\]/
   EMPTY_PARENS = /[ \t]*\(\s*(?:(?:voir|cf\.?)\s*)?[\s,;]*\)/i
+
+  # Attente d'une réponse, à la voix de la persona : « Jules Verne réfléchit… », « Le narrateur réfléchit… »,
+  # « Passepartout réfléchit… ». Histoire alternative (sans persona) : le conteur du What If.
+  def thinking_label(message)
+    persona = message.persona.to_h
+    who = case persona["kind"]
+          when "author"
+            author = message.chat.book.author
+            author.unknown? ? "L'auteur" : author.full_name
+          when "narrator", "character" then persona["label"]
+          end
+    who.present? ? "#{who} réfléchit…" : "Le conteur imagine la suite…"
+  end
 
   # Texte de la réponse tel que le lecteur le lit : sans les repères de sources.
   def reader_text(text)
@@ -26,7 +39,7 @@ module MessagesHelper
       paragraph.clear
     end
     flush_quote = lambda do
-      blocks << %(<blockquote class="message-quote">#{quote.join('<br>')}</blockquote>) if quote.any?
+      blocks << quote_block(quote) if quote.any?
       quote.clear
     end
     flush_list = lambda do
@@ -47,7 +60,7 @@ module MessagesHelper
       elsif (match = line.match(/\A\s*>\s?(.*)\z/))
         flush_paragraph.call
         flush_list.call
-        quote << inline_format(match[1])
+        quote << inline_format(match[1], citations: false) # déjà présentée comme un extrait
       elsif (match = line.match(/\A\s*[-*•]\s+(.*)\z/))
         flush_paragraph.call
         flush_quote.call
@@ -80,10 +93,29 @@ module MessagesHelper
 
   private
 
-  # On échappe d'abord le HTML (sécurité), puis on transforme **gras** et *italique*
-  def inline_format(line)
+  # Citation (> …) : extrait du livre, ou note quand elle commence par un libellé en gras
+  # (« > **Ce qui a changé :** … », « > **Dans le vrai livre :** … » des histoires alternatives).
+  def quote_block(lines)
+    note = lines.first.match?(%r{\A<strong>[^<]{1,60}\s?:\s?</strong>})
+    kind = note ? "message-quote--note" : "message-quote--excerpt"
+    %(<blockquote class="message-quote #{kind}">#{lines.join('<br>')}</blockquote>)
+  end
+
+  # Citation dans une phrase : « … », “ … ” ou "…" (guillemets droits échappés en &quot;), sans traverser
+  # de balise. Au moins trois mots : un nom entre guillemets (« Mongolia ») n'est pas une citation.
+  INLINE_CITATION = /«[^«»<>]+?»|“[^“”<>]+?”|&quot;(?:(?!&quot;)[^<>])+?&quot;/
+  CITATION_MIN_WORDS = 3
+
+  # On échappe d'abord le HTML (sécurité), puis on transforme **gras**, *italique* et les citations
+  def inline_format(line, citations: true)
     escaped = ERB::Util.html_escape(line).to_str
     escaped = escaped.gsub(/\*\*(.+?)\*\*/, '<strong>\1</strong>')
-    escaped.gsub(/(?<![*\w])\*(?!\s)(.+?)(?<!\s)\*(?![*\w])/, '<em>\1</em>')
+    escaped = escaped.gsub(/(?<![*\w])\*(?!\s)(.+?)(?<!\s)\*(?![*\w])/, '<em>\1</em>')
+    return escaped unless citations
+
+    escaped.gsub(INLINE_CITATION) do |citation|
+      words = citation.gsub(/&quot;|[«»“”]/, " ").split.size
+      words >= CITATION_MIN_WORDS ? %(<mark class="message-citation">#{citation}</mark>) : citation
+    end
   end
 end

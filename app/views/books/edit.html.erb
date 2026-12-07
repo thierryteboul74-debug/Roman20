@@ -1,0 +1,80 @@
+<%# Édition libre de la fiche d'un livre (admin) : GET /books/:id/edit %>
+<% content_for :title, "Modifier #{@book.title}" %>
+<div class="page page--narrow">
+  <%= link_to book_path(@book), class: "back-link" do %>
+    <i class="fa-solid fa-arrow-left" aria-hidden="true"></i> Retour à la fiche
+  <% end %>
+
+  <h1 class="page-title">Modifier la fiche</h1>
+
+  <%= form_with model: @book, url: book_path(@book), method: :patch, class: "book-edit-form" do |f| %>
+    <% if @book.errors.any? %>
+      <div class="alert alert-danger" role="alert">
+        <ul class="mb-0">
+          <% @book.errors.full_messages.each do |message| %>
+            <li><%= message %></li>
+          <% end %>
+        </ul>
+      </div>
+    <% end %>
+
+    <div class="mb-3">
+      <%= f.label :title, "Titre du livre", class: "form-label" %>
+      <%= f.text_field :title, class: "form-control", required: true %>
+    </div>
+
+    <div class="mb-3">
+      <%= label_tag :book_author_name, "Auteur", class: "form-label" %>
+      <%= text_field_tag "book[author_name]", (@book.author&.unknown? ? "" : @book.author&.full_name),
+                         id: "book_author_name", class: "form-control",
+                         placeholder: "Ex. J.R.R. Tolkien (laisser vide si inconnu)" %>
+    </div>
+
+    <div class="row g-3 mb-3">
+      <div class="col-sm-6">
+        <%= f.label :publication_year, "Année de parution", class: "form-label" %>
+        <%= f.number_field :publication_year, class: "form-control", min: 0, max: 3000 %>
+      </div>
+      <div class="col-sm-6">
+        <%= f.label :page_number, "Nombre de pages", class: "form-label" %>
+        <%= f.number_field :page_number, class: "form-control", min: 1 %>
+      </div>
+    </div>
+
+    <div class="mb-3">
+      <%= f.label :awards, "Distinctions", class: "form-label" %>
+      <%= f.text_field :awards, class: "form-control", placeholder: "Prix littéraires ou distinctions" %>
+    </div>
+
+    <div class="mb-3">
+      <%= f.label :description, "Résumé", class: "form-label" %>
+      <%= f.text_area :description, class: "form-control", rows: 6 %>
+    </div>
+
+    <div class="mb-3">
+      <span class="form-label d-block">Genres</span>
+      <% if @genres.any? %>
+        <div class="book-edit-form__genres">
+          <%= hidden_field_tag "book[genre_ids][]", "" %>
+          <% selected_ids = @book.genre_ids %>
+          <% @genres.each do |genre| %>
+            <label class="book-edit-form__genre-chip">
+              <%= check_box_tag "book[genre_ids][]", genre.id, selected_ids.include?(genre.id), id: "book_genre_#{genre.id}" %>
+              <span><%= genre.name %></span>
+            </label>
+          <% end %>
+        </div>
+      <% end %>
+      <div class="mt-2">
+        <%= label_tag :book_new_genres, "Ajouter d'autres genres (séparés par des virgules)", class: "form-label small text-muted" %>
+        <%= text_field_tag "book[new_genres]", nil, id: "book_new_genres", class: "form-control form-control-sm",
+                           placeholder: "Ex. Fantasy, Roman policier" %>
+      </div>
+    </div>
+
+    <div class="book-edit-form__actions">
+      <%= f.submit "Enregistrer les modifications", class: "btn btn-primary" %>
+      <%= link_to "Annuler", book_path(@book), class: "btn btn-outline-secondary" %>
+    </div>
+  <% end %>
+</div>

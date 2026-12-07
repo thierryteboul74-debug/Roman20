@@ -1,5 +1,7 @@
 <%# busy = true pendant que l'assistant écrit : le champ et le bouton sont désactivés %>
 <% busy = local_assigns.fetch(:busy, false) %>
+<%# autofocus : false dans le chat de l'Explorer (la page ne doit pas défiler jusqu'au champ à l'ouverture) %>
+<% autofocus = local_assigns.fetch(:autofocus, true) %>
 <div id="message_form" class="chat-form">
   <%= simple_form_for [chat, message], html: { class: "chat-form__form" } do |f| %>
     <%= f.input :content, label: false,
@@ -7,7 +9,7 @@
           placeholder: (busy ? "L'assistant écrit…" : (chat.alternative? ? "Une nouvelle histoire ? Décris ce que tu veux changer" : "Tout commence par une question…")),
           input_html: {
             rows: 2,
-            autofocus: true,
+            autofocus: autofocus,
             disabled: busy,
             data: { controller: "submit-on-enter", action: "keydown->submit-on-enter#submit" }
           } %>

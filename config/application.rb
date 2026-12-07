@@ -19,8 +19,8 @@ module Roman20
     # Please, add to the `ignore` list any other `lib` subdirectories that do
     # not contain `.rb` files, or that should not be reloaded or eager loaded.
     # Common ones are `templates`, `generators`, or `middleware`, for example.
-    # roman_pipeline : code d'ingestion PDF repris du laboratoire, chargé par require (pas par Zeitwerk)
-    config.autoload_lib(ignore: %w[assets tasks roman_pipeline])
+    # roman_pipeline est autoloadé par Zeitwerk (rechargé en développement sans redémarrer Puma).
+    config.autoload_lib(ignore: %w[assets tasks])
 
     # Configuration for the application, engines, and railties goes here.
     #

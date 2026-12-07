@@ -1,56 +1,55 @@
 <%# Police des réponses (lecture longue, rendu « livre ») %>
 <% content_for :head do %>
+  <%# Pas de copie en mémoire : une page restaurée (« Retour ») pourrait montrer une conversation supprimée %>
+  <meta name="turbo-cache-control" content="no-cache">
   <link href="https://fonts.googleapis.com/css2?family=Lora:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
 <% end %>
 
 <%= turbo_stream_from @chat %>
 
-<%# Page du chat en 2 colonnes, sur toute la hauteur de l'écran (style : components/_chat_layout.scss) %>
-<div class="chat-app" data-controller="chat-layout">
-
-  <aside class="chat-app__sidebar" aria-label="Historique">
-    <%= render "chats/sidebar", book: @book, chat: @chat, chats: @sidebar_chats %>
-  </aside>
+<%# Page du chat sur toute la hauteur de l'écran (style : components/_chat_layout.scss).
+    L'historique des conversations est un sous-menu de la barre latérale (chats/_history). %>
+<div class="chat-app" data-what-if="<%= @chat.alternative? %>">
 
   <section class="chat-app__main">
-    <%# En-tête compact : couverture, titre du livre, titre de la conversation %>
+    <%# En-tête : le titre de la conversation au centre, puis « Nouvelle conversation ».
+        Le compagnon de lecture (shared/_companion, rendu par le layout) se tient à côté de la dernière réponse.
+        Le livre est rappelé dans la barre latérale ; « Changer l'histoire » y est accessible (What If).
+        Conversation : sélecteur de persona et anti-spoiler (chats/_perspective). %>
     <header class="chat-app__header">
-      <button type="button" class="chat-app__icon-btn chat-app__open-sidebar" data-action="chat-layout#toggle"
-              aria-label="Afficher l'historique">
-        <i class="fa-solid fa-clock-rotate-left" aria-hidden="true"></i>
-      </button>
-
-      <% if @book.image.present? %>
-        <%= image_tag @book.image, alt: "", class: "chat-app__cover" %>
-      <% else %>
-        <div class="chat-app__cover" aria-hidden="true"><%= @book.title.first %></div>
-      <% end %>
+      <%# À gauche, sur téléphone : bouton de l'historique (tiroir) %>
+      <div class="chat-app__start">
+        <button type="button" class="chat-app__icon-btn chat-app__open-sidebar" data-controller="history-drawer"
+                data-action="history-drawer#toggle" aria-label="Afficher l'historique" aria-controls="nav_history">
+          <i class="fa-solid fa-clock-rotate-left" aria-hidden="true"></i>
+        </button>
+      </div>
 
       <div class="chat-app__titles">
-        <%# Retour à la présentation du livre (même style de lien que la page du livre) %>
-        <%= link_to book_path(@book), class: "chat-app__back" do %>
-          <i class="fa-solid fa-arrow-left" aria-hidden="true"></i> Retour au livre
-        <% end %>
         <% if @chat.alternative? %>
           <span class="chat-app__badge">Version alternative · <%= @chat.alteration_label %></span>
         <% end %>
-        <h1 class="chat-app__book"><%= link_to @book.title, book_path(@book) %></h1>
-        <p id="chat_title" class="chat-app__subtitle"><%= @chat.title unless @chat.untitled? %></p>
+        <h1 id="chat_title" class="chat-app__conversation"><%= @chat.untitled? ? "Nouvelle conversation" : @chat.title %></h1>
       </div>
 
-      <%# Les deux points d'entrée, en haut à droite : une nouvelle conversation (action principale)
-          et « Changer l'histoire », un module à part (style différent : components/_chat_layout.scss) %>
       <div class="chat-app__actions">
-        <%= link_to new_book_chat_path(@book), class: "btn-story",
-              title: "Imaginer une version alternative du livre", aria: { label: "Changer l'histoire" } do %>
-          <i class="fa-solid fa-wand-magic-sparkles" aria-hidden="true"></i><span>Changer l'histoire</span>
-        <% end %>
-        <%= button_to book_chats_path(@book), method: :post, class: "btn btn-primary chat-app__new",
-              form: { class: "m-0" }, aria: { label: "Nouvelle conversation" } do %>
-          <i class="fa-solid fa-plus" aria-hidden="true"></i><span>Nouvelle conversation</span>
+        <%= button_to book_chats_path(@book), method: :post, class: "chat-app__new-icon",
+              form: { class: "m-0" }, title: "Nouvelle conversation", aria: { label: "Nouvelle conversation" } do %>
+          <span class="chat-app__new-glyph" aria-hidden="true">
+            <i class="fa-regular fa-comment"></i><i class="fa-solid fa-plus"></i>
+          </span>
         <% end %>
       </div>
     </header>
+
+    <%# Sélection persona : qui répond, et jusqu'où (anti-spoiler). Sous le titre, toujours visible : la lecture
+        défile en dessous. Conversations fidèles au livre seulement ; le What If a son propre moteur. %>
+    <% unless @chat.alternative? %>
+      <div class="chat-app__persona">
+        <span class="persona-title">Sélection persona</span>
+        <%= render "chats/perspective", chat: @chat %>
+      </div>
+    <% end %>
 
     <%# Zone de lecture : elle seule défile ; la colonne est centrée, de la largeur d'une page.
         Dedans : le fil des messages (#messages), puis les suggestions de questions, juste sous la dernière réponse. %>
@@ -86,3 +85,6 @@
     </div>
   </section>
 </div>
+
+<%# Sources d'une réponse (bouton « Sources » sous chaque réponse) : tiroir à droite %>
+<%= render "shared/source_drawer" %>

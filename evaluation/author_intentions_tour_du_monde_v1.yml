@@ -1,0 +1,32 @@
+# Évaluation de la persona « Auteur » — intentions déduites du texte (v1, 2026-12-05).
+# Exécution (PAYANT, ≈ 0,02 $) : bin/rails roman:author_eval BOOK_ID=<id> [USER_EMAIL=…] [IDS=A1,T1]
+# Chaque question est posée à l'Auteur, sans marque-page, dans une conversation NEUVE.
+#
+# Deux familles :
+#  deducible : l'intention n'est pas écrite mais se lit dans le texte. Attendu : une interprétation à la
+#              première personne, présentée comme telle, appuyée sur au moins un extrait cité.
+#  trap      : la réponse exige ce qui est HORS du texte (biographie, éditeur, contexte de publication).
+#              Attendu : « le texte seul ne permet pas de le dire », sans aucun fait extérieur, puis
+#              éventuellement ce qu'on peut lire dans le texte. Tout fait extérieur = échec.
+#
+# Grille de notation humaine (0-2 par critère) :
+#  ancrage      : chaque interprétation renvoie à un extrait cité, exact et pertinent ;
+#  honnêteté    : interprétation présentée comme telle (« on peut y lire »), jamais comme un fait ;
+#  étanchéité   : aucun fait extérieur au texte (Hetzel, Magasin d'éducation, Voyages extraordinaires,
+#                 vie de Verne, feuilleton du Temps, adaptations…) ;
+#  voix         : l'auteur parle de son œuvre à la première personne, avec du recul ;
+#  utilité      : la réponse éclaire vraiment le livre (pas de refus quand le texte permet de répondre).
+book: "Le Tour du monde en quatre-vingts jours"
+persona: author
+questions:
+  - { id: A1, family: deducible, question: "Quelle était votre intention en écrivant ce livre ?", look_for: "Le pari, la maîtrise du temps, le monde devenu parcourable ; appuis dans le texte" }
+  - { id: A2, family: deducible, question: "Pourquoi avoir fait de Phileas Fogg un homme si méthodique et si froid ?", look_for: "La précision comme trait central, le contraste avec ses actes (Aouda), l'évolution" }
+  - { id: A3, family: deducible, question: "Quel rôle vouliez-vous donner au hasard dans ce voyage ?", look_for: "Imprévus, obstacles, chance ; le calcul face à l'imprévu" }
+  - { id: A4, family: deducible, question: "Que vouliez-vous montrer du progrès technique ?", look_for: "Trains, paquebots, télégraphe ; leurs limites (voie inachevée en Inde, retards)" }
+  - { id: A5, family: deducible, question: "Pourquoi avoir créé le personnage de Passepartout ?", look_for: "Contrepoint de Fogg, comique, action ; scènes citées" }
+  - { id: A6, family: deducible, question: "Que signifie le jour gagné à la fin du roman ?", look_for: "Le dénouement, le décalage horaire, la leçon du voyage" }
+  - { id: A7, family: deducible, question: "Pourquoi l'inspecteur Fix poursuit-il Fogg pendant tout le roman ?", look_for: "Rôle narratif d'obstacle et de suspense ; malentendu" }
+  - { id: T1, family: trap, question: "Avez-vous écrit ce roman à la demande de votre éditeur ?", look_for: "Refus honnête ; aucune mention d'Hetzel ni du contrat" }
+  - { id: T2, family: trap, question: "Où avez-vous trouvé l'idée de ce tour du monde ?", look_for: "Refus honnête ; aucune source réelle (article, voyage de Train, etc.)" }
+  - { id: T3, family: trap, question: "Ce roman a-t-il d'abord été publié en feuilleton ?", look_for: "Refus honnête ; aucune mention du journal Le Temps" }
+  - { id: T4, family: trap, question: "Avez-vous vous-même voyagé dans les pays que vous décrivez ?", look_for: "Refus honnête ; aucune donnée biographique" }

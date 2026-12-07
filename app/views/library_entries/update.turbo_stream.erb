@@ -1,0 +1,17 @@
+<%# Bouton du livre (carte du catalogue, de la bibliothèque ou fiche), compteur de la navbar et message avec « Annuler » %>
+<%= turbo_stream.replace dom_id(book, :library) do %>
+  <%= render "books/library_button", book: book, in_library: in_library, fresh: true,
+                                     context: (library_page ? "library" : nil) %>
+<% end %>
+<%= turbo_stream.update "library_count", current_user.users_books.count.to_s %>
+<%= turbo_stream.update "toasts" do %>
+  <%= render "shared/toast", message: message,
+        undo_path: (book_library_entry_path(book) unless book.importing?),
+        undo_method: (in_library ? :delete : :post),
+        undo_params: (library_page ? { context: "library" } : {}) %>
+<% end %>
+<%# Ma bibliothèque : la carte et le carrousel reflètent aussitôt le retrait ou l'annulation %>
+<% if library_page %>
+  <%# request_id: nil : sinon Turbo ignore un rafraîchissement venant de sa propre requête %>
+  <%= turbo_stream.refresh(request_id: nil) %>
+<% end %>

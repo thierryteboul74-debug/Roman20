@@ -53,6 +53,11 @@ class Chat < ApplicationRecord
     }
   }.freeze
 
+  # Types proposés pour une NOUVELLE histoire alternative. « Dans la tête de… » n'est plus proposé : parler avec un
+  # personnage, limité à ce qu'il sait, est désormais la persona « Personnage » du chat (Roman::Rag::Perspective).
+  # Les conversations existantes de ce type restent valides et consultables.
+  OFFERED_ALTERATION_TYPES = ALTERATION_TYPES.except("tete").freeze
+
   belongs_to :book
   belongs_to :user
 

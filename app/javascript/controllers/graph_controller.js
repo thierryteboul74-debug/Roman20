@@ -15,7 +15,9 @@ const MAX_EDGES = 400     // relations demandées au serveur, filtrées ensuite 
 const TRAIL_LENGTH = 12   // dernières fiches ouvertes reliées sur la carte
 const FRONTIER_ADDED = 15 // entités « à découvrir » ajoutées avec le parcours
 const MIN_ZOOM = 0.15
-const DENSE = 80         // au-delà, seuls les noms des grandes entités sont affichés
+const DENSE = 80
+const TRAIL_KEY = "roman.explorationShown" // « Mon parcours sur la carte » (exploration_controller.js)
+const MAX_PER_TYPE = 100  // entités d'un type sur la carte (Roman::GraphExplorer::MAX_PER_TYPE)         // au-delà, seuls les noms des grandes entités sont affichés
 
 const radius = (node) => 6 + Math.sqrt(node.mentions || 1) * 1.1
 const clamp = (value, min, max) => Math.min(max, Math.max(min, value))
@@ -29,15 +31,14 @@ function svg(name, attributes = {}, parent = null) {
 }
 
 export default class extends Controller {
-  static targets = ["svg", "world", "edges", "nodes", "status", "sheet", "hint", "entity", "focus", "trail",
-                    "type", "typeCount", "range"]
+  static targets = ["svg", "world", "edges", "nodes", "status", "sheet", "entity", "story", "focus", "trail",
+                    "count", "range", "typeToggle", "linkCount", "expander", "trailSwitch"]
   static values = {
-    dataUrl: String, entityUrl: String, factUrl: String,
-    types: { type: String, default: "character,location" },
-    nodeCount: { type: Number, default: 20 },
+    dataUrl: String, entityUrl: String, factUrl: String, storyUrl: String,
+    counts: { type: Object, default: { character: 20, location: 15 } }, // entités affichées par type
     edgeCount: { type: Number, default: 40 },
     minConfidence: { type: Number, default: 60 },
-    expandLimit: { type: Number, default: 6 },
+    expandLimit: { type: Number, default: 15 }, // voisins proposés par « Afficher ses liens » (la fiche en liste 6)
     focus: Object // entités et relations d'une réponse du chat, mises en évidence
   }
 
@@ -83,13 +84,19 @@ export default class extends Controller {
     this.autoFit = true    // cadrage automatique tant que le lecteur n'a pas bougé la vue
     this.nodesTarget.replaceChildren()
     this.edgesTarget.replaceChildren()
+    this.showActiveCounts()
   }
 
   async load() {
     this.request?.abort()
     this.request = new AbortController()
-    const query = new URLSearchParams({ types: this.typesValue, nodes: this.nodeCountValue,
-                                        edges: MAX_EDGES, min_confidence: 0, ...this.chapterParams })
+    const enabled = new Set(this.types)
+    const counts = this.countTargets.map((range) => {
+      const count = enabled.has(range.dataset.type) ? Number(range.value) : 0
+      return `${range.dataset.type}:${count}`
+    }).join(",")
+    const query = new URLSearchParams({ counts: counts || "none", edges: MAX_EDGES, min_confidence: 0,
+                                        ...this.chapterParams })
     try {
       const response = await fetch(`${this.dataUrlValue}?${query}`,
                                    { headers: { Accept: "application/json" }, signal: this.request.signal })
@@ -99,6 +106,14 @@ export default class extends Controller {
     } catch (error) {
       if (error.name !== "AbortError") this.statusTarget.textContent = "Le graphe n'a pas pu être chargé. Rechargez la page."
     }
+  }
+
+  // Types affichés sur la carte (au moins une entité demandée)
+  get types() {
+    return this.typeToggleTargets
+      .filter((toggle) => toggle.getAttribute("aria-pressed") === "true"
+        && Number(this.countTargets.find((range) => range.dataset.type === toggle.dataset.type)?.value) > 0)
+      .map((toggle) => toggle.dataset.type)
   }
 
   get chapterParams() {
@@ -112,13 +127,16 @@ export default class extends Controller {
     this.links = new Map(data.edges.map((edge) => [edge.id, edge]))
     this.nodesTarget.replaceChildren()
     const focus = this.hasFocusValue ? this.focusValue : { nodes: [], edges: [] }
-    const nodes = new Map([...focus.nodes, ...data.nodes].map((node) => [node.id, node]))
+    const enabled = new Set(this.types)
+    const focusedNodes = focus.nodes.filter((node) => enabled.has(node.type))
+    const nodes = new Map([...focusedNodes, ...data.nodes].map((node) => [node.id, node]))
     nodes.forEach((node, id) => {
       const { x = this.jitter(), y = this.jitter(), fx, fy } = previous.get(id) || {}
       this.nodes.set(id, { ...node, x, y, fx, fy })
     })
     focus.edges.forEach((edge) => this.links.set(edge.id, edge))
-    this.typeCountTargets.forEach((count) => { count.textContent = data.types[count.dataset.type] || 0 })
+    this.showTotals(data.types)
+    this.showActiveCounts()
     this.autoFit = true
     this.draw()
     this.showCounts()
@@ -129,25 +147,36 @@ export default class extends Controller {
     return (Math.random() - 0.5) * 60
   }
 
-  // Relations affichées : assez sûres, dans la limite choisie. Celles ajoutées par « Développer » (pinned) ne
-  // comptent pas dans la limite ; celles de la réponse mise en évidence sont toujours là.
+  // Relations affichées : assez sûres, les plus sûres dans la limite choisie, plus celles ajoutées par « Afficher ses
+  // liens » (pinned) et celles de la réponse mise en évidence. Épingler un lien ne libère pas de place pour un autre.
+  // Chaque entité garde au moins son lien le plus sûr vers une autre entité de la carte : sinon les liens les plus
+  // sûrs, tous autour des personnages principaux, laissent la moitié des entités sans aucun trait.
   visibleLinks() {
     const shown = [...this.links.values()].filter((link) => this.nodes.has(link.source) && this.nodes.has(link.target))
     const sure = shown.filter((link) => link.confidence >= this.minConfidenceValue)
-    const best = sure.filter((link) => !link.pinned).sort((a, b) => b.confidence - a.confidence).slice(0, this.edgeCountValue)
+    const sorted = [...sure].sort((a, b) => b.confidence - a.confidence)
+    const best = sorted.slice(0, this.edgeCountValue)
+    if (this.edgeCountValue > 0) {
+      const linked = new Set(best.flatMap((link) => [link.source, link.target]))
+      sorted.forEach((link) => {
+        if (linked.has(link.source) && linked.has(link.target)) return
+        best.push(link)
+        linked.add(link.source).add(link.target)
+      })
+    }
     return new Set([...best, ...sure.filter((link) => link.pinned), ...shown.filter((link) => this.isFocusLink(link.id))])
   }
 
   // Ajoute entités et relations ; ce qui est déjà affiché garde sa position. Retourne le nombre d'ajouts visibles.
   merge({ nodes, edges }, aroundId = null) {
-    const before = this.visibleLinks().size
+    const before = new Set([...this.visibleLinks()].map((link) => link.id))
     const anchor = this.nodes.get(aroundId) || { x: 0, y: 0 }
     const added = nodes.filter((node) => !this.nodes.has(node.id))
     added.forEach((node) => {
       this.nodes.set(node.id, { ...node, x: anchor.x + this.jitter(), y: anchor.y + this.jitter() })
     })
     edges.forEach((edge) => this.links.set(edge.id, { ...edge, pinned: true }))
-    const linked = Math.max(0, this.visibleLinks().size - before)
+    const linked = [...this.visibleLinks()].filter((link) => !before.has(link.id)).length
     if (added.length || linked) this.draw()
     return { nodes: added.length, links: linked }
   }
@@ -259,6 +288,16 @@ export default class extends Controller {
 
   // ---------- Carte du lecteur ----------
 
+  // Interrupteur « Mon parcours » posé sur la carte : même choix que celui retenu par exploration_controller.js
+  trailSwitchTargetConnected(input) {
+    try { input.checked = localStorage.getItem(TRAIL_KEY) === "1" } catch (_) { input.checked = false }
+  }
+
+  toggleTrail({ target }) {
+    try { localStorage.setItem(TRAIL_KEY, target.checked ? "1" : "0") } catch (_) { /* stockage indisponible */ }
+    this.dispatch("trail", { detail: { shown: target.checked } })
+  }
+
   showMap({ detail: { map } }) {
     this.map = map && map.visited.length > 0 ? map : null // rien à montrer tant que rien n'est exploré
     this.paintMap()
@@ -293,7 +332,7 @@ export default class extends Controller {
   // Ajoute au graphe les entités visitées et les plus proches à découvrir (types cochés seulement)
   revealMap() {
     if (!this.map || !this.d3) return
-    const types = this.typesValue.split(",")
+    const types = this.types
     const nodes = [...this.map.visited, ...this.map.frontier.slice(0, FRONTIER_ADDED)].filter((node) => types.includes(node.type))
     this.autoFit = true
     const added = this.merge({ nodes, edges: this.map.traversed })
@@ -304,51 +343,116 @@ export default class extends Controller {
 
   showCounts(prefix = "") {
     const counts = `${prefix}${plural(this.nodes.size, "entité")} · ${plural(this.pairs.length, "lien")}`
+    this.linkCountTarget.textContent = this.pairs.length
     this.statusTarget.textContent = this.nodes.size === 0 ? "Aucune entité à afficher avec ces filtres."
-      : this.pairs.length === 0 ? `${counts} : cochez « Personnages » ou baissez la confiance minimale`
+      : this.pairs.length === 0 ? `${counts} : affichez plus de personnages (filtres) pour voir leurs liens`
       : counts
   }
 
   // ---------- Filtres ----------
 
-  // Cases et curseurs à l'image des réglages (la page peut avoir été restaurée par Turbo)
+  closeFilterSliders({ target }) {
+    const clickedSlider = target.closest?.(".graph-filters__slider")
+    this.element.querySelectorAll(".graph-filters__slider[open]").forEach((slider) => {
+      if (slider !== clickedSlider) slider.open = false
+    })
+  }
+
+  // Curseurs à l'image des réglages (la page peut avoir été restaurée par Turbo)
   showFilters() {
-    const types = this.typesValue.split(",")
-    this.typeTargets.forEach((box) => { box.checked = types.includes(box.value) })
+    this.countTargets.forEach((range) => {
+      range.value = this.countsValue[range.dataset.type] || 0
+      this.showRange(range)
+    })
+    this.typeToggleTargets.forEach((toggle) => {
+      if (toggle.dataset.initialized === "true") return
+      const enabled = Number(this.countsValue[toggle.dataset.type] || 0) > 0
+      toggle.setAttribute("aria-pressed", String(enabled))
+      toggle.closest(".graph-filters__type").dataset.enabled = String(enabled)
+      toggle.dataset.initialized = "true"
+    })
     this.rangeTargets.forEach((range) => {
       range.value = this[`${range.name}Value`]
       this.showRange(range)
     })
   }
 
-  showRange(range) {
-    range.closest("label").querySelector("output").textContent = range.value
+  showActiveCounts() {
+    const counts = new Map()
+    this.nodes.forEach(({ type }) => counts.set(type, (counts.get(type) || 0) + 1))
+    this.typeToggleTargets.forEach((toggle) => {
+      const active = toggle.getAttribute("aria-pressed") === "true"
+      const count = active ? counts.get(toggle.dataset.type) || 0 : 0
+      toggle.querySelector("[data-active-count]").textContent = count
+      toggle.setAttribute("aria-label", `${active ? "Masquer" : "Afficher"} les ${toggle.dataset.label.toLowerCase()} (${count} nœuds visibles)`)
+    })
   }
 
-  filterTypes(event) {
-    const types = this.typeTargets.filter((box) => box.checked).map((box) => box.value)
-    if (types.length === 0) { // au moins un type
-      event.target.checked = true
-      return
-    }
-    this.typesValue = types.join(",")
+  // Nombre d'entités de chaque type dans le livre (ou les chapitres choisis) : « Personnages (83) », curseur borné
+  showTotals(totals) {
+    this.countTargets.forEach((range) => {
+      const total = totals[range.dataset.type] || 0
+      range.max = Math.min(total, MAX_PER_TYPE)
+      range.closest("label").querySelector("[data-total]").textContent = `(${total})`
+      this.showRange(range)
+    })
+  }
+
+  showRange(range) {
+    range.closest("label").querySelector("output").textContent = Math.min(Number(range.value), Number(range.max))
+  }
+
+  // Un curseur par type : 0 retire ce type de la carte
+  filterCount({ target: range }) {
+    this.countsValue = { ...this.countsValue, [range.dataset.type]: Number(range.value) }
+    this.showRange(range)
     this.reloadSoon()
   }
 
+  filterType({ currentTarget: toggle }) {
+    const enabled = toggle.getAttribute("aria-pressed") !== "true"
+    toggle.setAttribute("aria-pressed", String(enabled))
+    toggle.closest(".graph-filters__type").dataset.enabled = String(enabled)
+    this.showActiveCounts()
+    this.reloadSoon()
+  }
+
+  // Nombre de liens dessinés (les plus sûrs d'abord) : sans recharger
   filterRange({ target: range }) {
     this[`${range.name}Value`] = Number(range.value)
     this.showRange(range)
-    if (range.name === "nodeCount") return this.reloadSoon()
-    if (range.name !== "expandLimit" && this.d3) {
-      this.draw({ alpha: 0.3 })
-      this.showCounts()
-    }
-    if (range.name !== "edgeCount") this.refreshSheetSoon()
+    if (!this.d3) return
+    this.draw({ alpha: 0.3 })
+    this.showCounts()
   }
 
+  // Chapitres choisis sur la frise (ou sur la présence d'une fiche) : la carte se recharge, la zone d'information
+  // montre leur résumé
   changeChapters({ detail }) {
     this.chapters = detail
     this.reloadSoon()
+    if (this.selected !== null) {
+      this.selected = null
+      this.expandWhenLoaded = false
+      this.highlight()
+    }
+    this.showStory()
+  }
+
+  // « Le récit » : synopsis (livre entier), résumé du chapitre ou des chapitres choisis. Marque-page actif : jamais
+  // au-delà du dernier chapitre lu (StoriesController)
+  showStory() {
+    if (this.selected !== null) return
+    const query = new URLSearchParams()
+    if (this.chapters) {
+      query.set("from", this.chapters.from)
+      query.set("to", this.chapters.to)
+    }
+    if (this.element.querySelector("[data-book-strip-target=bookmark]")?.getAttribute("aria-pressed") === "true") {
+      query.set("bookmark", "1")
+    }
+    const url = `${this.storyUrlValue}?${query}`
+    if (this.sheetTarget.getAttribute("src") !== url) this.sheetTarget.src = url
   }
 
   reloadSoon() {
@@ -356,7 +460,7 @@ export default class extends Controller {
     this.reloadTimer = setTimeout(() => { if (this.d3) this.load() }, RELOAD_MS)
   }
 
-  // Les liens de la fiche dépendent de la confiance et du nombre de voisins
+  // Fiche rechargée (une question vient d'être résolue : elle s'y range parmi les questions déjà posées)
   refreshSheetSoon() {
     clearTimeout(this.sheetTimer)
     this.sheetTimer = setTimeout(() => { if (this.selected !== null) this.select(this.selected) }, RELOAD_MS)
@@ -379,7 +483,10 @@ export default class extends Controller {
 
   // Geste du lecteur : enregistré dans son parcours (un double-clic l'est par expand)
   open(id, { expand = false } = {}) {
-    if (!expand) this.dispatch("opened", { detail: { id } })
+    if (!expand) {
+      const { name, type } = this.nodes.get(id)
+      this.dispatch("opened", { detail: { id, name, type } })
+    }
     this.select(id, { expand })
   }
 
@@ -387,7 +494,8 @@ export default class extends Controller {
     this.selected = id
     this.expandWhenLoaded = expand
     this.highlight()
-    const query = new URLSearchParams({ types: this.typesValue, min_confidence: this.minConfidenceValue,
+    // Voisins de tous types : « Afficher ses liens » peut faire apparaître un lieu ou une organisation masqués
+    const query = new URLSearchParams({ min_confidence: this.minConfidenceValue,
                                         limit: this.expandLimitValue, ...this.chapterParams })
     this.sheetTarget.src = `${this.entityUrlValue.replace("ENTITY_ID", id)}?${query}`
   }
@@ -395,20 +503,49 @@ export default class extends Controller {
   // La fiche vient d'arriver dans le turbo-frame
   entityTargetConnected(sheet) {
     if (this.selected === null) return this.close() // fermée entre-temps
-    this.hintTarget.hidden = true
-    this.sheetTarget.parentElement.scrollTop = 0
+    this.sheetTarget.scrollTop = 0
+    this.showExpander()
     if (!this.expandWhenLoaded || Number(sheet.dataset.entityId) !== this.selected) return
     this.expandWhenLoaded = false
     this.expand()
   }
 
+  // Ce que « Afficher ses liens » ajouterait : entités absentes de la carte, liens pas encore dessinés
+  pending() {
+    const { nodes, edges } = JSON.parse(this.entityTarget.dataset.neighbours)
+    const drawn = new Set([...this.visibleLinks()].map((link) => link.id))
+    return { nodes: nodes.filter((node) => !this.nodes.has(node.id)).length,
+             links: edges.filter((edge) => !drawn.has(edge.id)).length, total: edges.length }
+  }
+
+  // Le bouton dit ce qu'il fera : « Afficher ses liens (+3) », ou pourquoi il n'y a rien à faire
+  showExpander() {
+    if (!this.hasExpanderTarget || !this.hasEntityTarget) return
+    const { nodes, links, total } = this.pending()
+    const label = this.expanderTarget.querySelector("span")
+    this.expanderTarget.disabled = nodes + links === 0
+    label.textContent = total === 0 ? "Aucun lien connu"
+      : nodes + links === 0 ? "Liens déjà affichés"
+      : `Afficher ses liens (+${nodes || links})`
+  }
+
+  // Ajoute ses voisins et ses liens ; les nouveaux venus clignotent un instant, la vue s'élargit pour les montrer
   expand() {
     const id = Number(this.entityTarget.dataset.entityId)
     this.dispatch("expanded", { detail: { id } })
+    const before = new Set(this.nodes.keys())
     const added = this.merge(JSON.parse(this.entityTarget.dataset.neighbours), id)
+    const fresh = [...this.nodes.values()].filter((node) => !before.has(node.id))
+    fresh.forEach(({ element }) => {
+      element.classList.add("is-new")
+      setTimeout(() => element.classList.remove("is-new"), 2000)
+    })
+    if (fresh.length) this.autoFit = true
+    this.highlight()
+    this.showExpander()
     this.showCounts(added.nodes || added.links
-      ? `+${plural(added.nodes, "entité")}, +${plural(added.links, "relation")} — `
-      : "Ses meilleurs voisins sont déjà affichés — ")
+      ? `+${plural(added.nodes, "entité")}, +${plural(added.links, "lien")} — `
+      : "")
   }
 
   hide() {
@@ -430,13 +567,21 @@ export default class extends Controller {
     document.getElementById("source_drawer").src = this.factUrlValue.replace("RELATION_ID", id)
   }
 
+  // Citation d'un lien ouverte depuis la fiche : signalée au parcours du lecteur (exploration_controller.js)
+  quote({ currentTarget: { dataset } }) {
+    this.dispatch("quoted", { detail: { relationId: dataset.relationId, chunkId: dataset.chunkId } })
+  }
+
+  storyTargetConnected() {
+    this.sheetTarget.scrollTop = 0
+  }
+
+  // Fiche fermée : la zone d'information revient au récit
   close() {
     this.selected = null
     this.expandWhenLoaded = false
-    this.sheetTarget.removeAttribute("src")
-    this.sheetTarget.replaceChildren()
-    this.hintTarget.hidden = false
     this.highlight()
+    this.showStory()
   }
 
   // Réponse sans la fiche attendue (session expirée, graphe retiré) : on affiche la page reçue

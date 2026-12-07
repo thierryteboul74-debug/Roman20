@@ -1,0 +1,14 @@
+<%# Message discret en bas de l'écran, avec « Annuler » pendant quelques secondes. Variables :
+    message     : le texte
+    undo_path   : l'action qui annule (nil : pas de bouton)
+    undo_method : :post ou :delete
+    undo_params : paramètres de l'annulation (contexte de la page) %>
+<div class="toast-message" role="status" data-controller="toast" data-toast-delay-value="6000">
+  <span class="toast-message__text"><%= message %></span>
+  <% if undo_path %>
+    <%= button_to "Annuler", undo_path, method: undo_method, params: local_assigns.fetch(:undo_params, {}), class: "toast-message__undo", form_class: "toast-message__form" %>
+  <% end %>
+  <button type="button" class="toast-message__close" data-action="toast#close" aria-label="Fermer le message">
+    <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+  </button>
+</div>

@@ -1,0 +1,70 @@
+<%# « Le récit » (StoriesController) : zone d'information de l'Explorer quand aucune fiche n'est ouverte %>
+<% label = ->(chapter) { chapter_heading(chapter) } %>
+<div class="page page--narrow">
+  <%= link_to "← Explorer", book_graph_path(@book), class: "back-link" %>
+  <%= turbo_frame_tag "entity_sheet" do %>
+    <article class="story-card" data-graph-target="story">
+      <% if @synopsis %>
+        <header class="story-card__sticky">
+          <p class="story-card__eyebrow">Le livre</p>
+          <h2 class="source-title"><%= @book.title %></h2>
+        </header>
+        <%= render "summaries/body", summary: @synopsis %>
+      <% elsif @chapters.empty? %>
+        <header class="story-card__sticky">
+          <p class="story-card__eyebrow">Avant le récit</p>
+        </header>
+        <p class="text-muted">Ce passage précède le premier chapitre : il n'a pas de résumé.</p>
+      <% elsif @chapters.one? %>
+        <% chapter = @chapters.first %>
+        <header class="story-card__sticky">
+          <p class="story-card__eyebrow"><%= @bookmark ? "Votre lecture" : (chapter.part? ? "La partie" : "Le chapitre") %></p>
+          <h2 class="source-title"><%= label.call(chapter) %></h2>
+        </header>
+        <% if (summary = @summaries[chapter.id]) %>
+          <%= render "summaries/body", summary: summary %>
+        <% else %>
+          <p class="text-muted">Ce chapitre n'a pas encore de résumé.</p>
+        <% end %>
+      <% else %>
+        <%# Plusieurs chapitres : un résumé à la fois, flèches pour passer de l'un à l'autre (story_controller.js).
+            Marque-page : on s'ouvre sur le dernier chapitre lu ; sinon sur le premier de la sélection. %>
+        <% start = @bookmark ? @chapters.size - 1 : 0 %>
+        <div data-controller="story" data-story-index-value="<%= start %>">
+          <header class="story-card__sticky">
+            <p class="story-card__eyebrow">
+              <%= @bookmark ? "Votre lecture" : "Les chapitres" %> ·
+              <%= label.call(@chapters.first).delete_prefix("Chapitre ") %> → <%= label.call(@chapters.last).delete_prefix("Chapitre ") %>
+            </p>
+            <div class="story-card__nav" role="group" aria-label="Navigation entre les chapitres">
+              <button type="button" class="graph__icon" data-story-target="previous" data-action="story#previous"
+                      aria-label="Résumé précédent" title="Chapitre précédent">
+                <i class="fa-solid fa-chevron-left" aria-hidden="true"></i>
+              </button>
+              <h2 class="source-title story-card__current" data-story-target="title"></h2>
+              <span class="story-card__count" data-story-target="count" aria-live="polite"></span>
+              <button type="button" class="graph__icon" data-story-target="next" data-action="story#next"
+                      aria-label="Résumé suivant" title="Chapitre suivant">
+                <i class="fa-solid fa-chevron-right" aria-hidden="true"></i>
+              </button>
+            </div>
+          </header>
+          <% @chapters.each_with_index do |chapter, index| %>
+            <section class="story-card__chapter" data-story-target="chapter" data-title="<%= label.call(chapter) %>"
+                     <%= "hidden" unless index == start %>>
+              <% if (summary = @summaries[chapter.id]) %>
+                <%= render "summaries/body", summary: summary %>
+              <% else %>
+                <p class="text-muted">Pas encore de résumé.</p>
+              <% end %>
+            </section>
+          <% end %>
+        </div>
+      <% end %>
+      <p class="story-card__hint">
+        <i class="fa-regular fa-hand-pointer" aria-hidden="true"></i>
+        Un chapitre de la frise : son résumé. Une entité de la carte : sa fiche.
+      </p>
+    </article>
+  <% end %>
+</div>
