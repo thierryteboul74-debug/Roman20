@@ -39,6 +39,21 @@ class Roman::TransferBookSheetTest < ActiveSupport::TestCase
     end
   end
 
+  test "le titre est comparé sans tenir compte de la casse, des accents ni de la ponctuation" do
+    @book.update!(title: "LE PETIT PRINCE")
+    assert_no_difference -> { Book.count } do
+      assert_equal @book, Roman::Transfer::BookSheet.find_or_create!(sheet_for_new_book("Le petit prince"))
+    end
+  end
+
+  test "un livre qui a déjà ce PDF est réutilisé, même sous un autre titre" do
+    corpus = sealed_corpus!(@book)
+    assert_no_difference -> { Book.count } do
+      assert_equal @book, Roman::Transfer::BookSheet.find_or_create!(sheet_for_new_book,
+                                                                     source_sha256: corpus.source_sha256)
+    end
+  end
+
   test "une URL de blob sans le fichier correspondant n'est pas recopiée" do
     sheet = sheet_for_new_book
     sheet["attachments"] = []

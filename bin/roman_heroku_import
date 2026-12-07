@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+# Importe des exports Roman (*.roman.json.gz) dans la base d'une app Heroku, un livre par dyno one-off.
+# Aucun appel IA. Le fichier passe par l'entrée standard en base64 (le binaire brut y est corrompu).
+#   bin/roman_heroku_import [-a APP] [FICHIER|DOSSIER ...]     (défaut : tmp/roman_exports)
+set -euo pipefail
+
+app="roman20-wagon"
+if [[ "${1:-}" == "-a" ]]; then app="$2"; shift 2; fi
+[[ $# -eq 0 ]] && set -- tmp/roman_exports
+
+files=()
+for arg in "$@"; do
+  if [[ -d "$arg" ]]; then files+=("$arg"/*.roman.json.gz); else files+=("$arg"); fi
+done
+
+failures=0
+for file in "${files[@]}"; do
+  [[ -f "$file" ]] || { echo "Introuvable : $file"; failures=$((failures + 1)); continue; }
+  echo "== $(basename "$file")"
+  if ! base64 < "$file" | heroku run -a "$app" --no-tty -- \
+      'base64 -d > /tmp/book.roman.json.gz && bin/rails roman:import FILE=/tmp/book.roman.json.gz' 2>&1 \
+      | grep -v '^Running '; then
+    failures=$((failures + 1))
+  fi
+done
+echo "${#files[@]} fichier(s), ${failures} échec(s) ou refus (un livre « déjà importé » compte comme refus)"

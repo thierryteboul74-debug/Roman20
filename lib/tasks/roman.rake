@@ -186,10 +186,12 @@ namespace :roman do
       book = if book_id.present?
                Book.find(book_id)
              elsif data["book"]
-               Roman::Transfer::BookSheet.find_or_create!(data["book"])
+               Roman::Transfer::BookSheet.find_or_create!(
+                 data["book"], source_sha256: data.dig("tables", "corpus_versions", 0, "source_sha256")
+               )
              else
                title = data.dig("source", "book_title")
-               Book.find_by(title: title) or
+               Roman::Transfer::BookSheet.find_by_title(title) or
                  raise Roman::Transfer::Error, "aucun livre « #{title} » dans cette base (ancien export) : préciser BOOK_ID"
              end
       Roman::Transfer::Importer.call(path: file, book: book, activate: activate, log: log)
