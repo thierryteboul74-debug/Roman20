@@ -189,10 +189,13 @@ export default class extends Controller {
     // Le début de la réponse est passé au-dessus (réponse longue) : plutôt que de couvrir le texte en haut,
     // il se range en bas à gauche, sur la ligne du bouton « Suggestions » ; chat_scroll réserve cette bande
     // (classe is-docked) pour que la fin de la réponse reste au-dessus.
-    const pill = chat.querySelector(".chat-suggest__toggle, .chat-suggest__loading")?.getBoundingClientRect()
-    const y = pill?.height ? pill.top + pill.height / 2 - h / 2 : box.bottom - h - 8
-    const x = pill?.height ? Math.min(column.left, pill.left - w - 8) : column.left
-    return { x, y, host: answer, docked: true }
+    // Le début de la réponse est passé au-dessus de la zone visible.
+// Le compagnon se range en bas à gauche, au-dessus de la saisie.
+// chat_scroll réserve cet espace pour éviter de masquer le texte.
+      const x = column.left
+      const y = box.bottom - h - 8
+
+      return { x, y, host: answer, docked: true }
   }
 
   setHost(message) {

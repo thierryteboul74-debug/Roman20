@@ -1,6 +1,6 @@
 class ChatsController < ApplicationController
   before_action :set_book, only: [:index, :new, :create]
-  before_action :set_chat, only: [:theme, :toggle_suggestions, :persona, :spoiler_guard]
+  before_action :set_chat, only: [:persona, :spoiler_guard]
   # Conversation supprimée entre-temps (autre onglet, page restaurée par « Retour ») : pas de page d'erreur
   before_action :find_chat_or_recover, only: [:show, :destroy]
   # Les pages du chat font partie de l'univers du livre (navigation : livre actif)
@@ -15,11 +15,13 @@ class ChatsController < ApplicationController
   end
 
   def show
+    @chat.update!(suggestions_enabled: true) unless @chat.suggestions_enabled
     @book = @chat.book
     enter_universe(@book)
     @messages = @chat.messages.order(:created_at)
     # ?question=… : question proposée depuis le graphe, pré-remplie ; c'est le lecteur qui décide de l'envoyer
     @message = Message.new(content: params[:question].to_s.strip.first(500).presence)
+    prepare_discovery_questions unless @chat.alternative?
     @questions = @chat.current_suggestions
     # Colonne de gauche : les conversations du même livre et du même type (avec au moins un message)
     @sidebar_chats = current_user.chats.where(book: @book, mode: @chat.mode)
@@ -54,8 +56,9 @@ class ChatsController < ApplicationController
                      mode: mode, alteration_type: alteration_type)
 
     # Case « Me proposer des suggestions » : décochée = "0" (mode libre). Par défaut, les suggestions sont activées.
-    @chat.suggestions_enabled = params[:suggestions_enabled] != "0"
-    prepare_starters if @chat.alternative? && @chat.suggestions_enabled && @chat.setup["starters"].blank?
+    # Roman 2.0 : les suggestions sont toujours activées.
+    @chat.suggestions_enabled = true
+    prepare_starters if @chat.alternative? && @chat.setup["starters"].blank?
 
     if @chat.save
       question = params[:question].to_s.strip.presence if mode == "discussion"
@@ -67,32 +70,8 @@ class ChatsController < ApplicationController
 
   # PATCH /chats/:id/theme : l'utilisateur choisit un thème -> l'IA propose des questions.
   # Sans thème (params[:theme] vide) : on revient à la liste des thèmes.
-  def theme
-    if params[:theme].blank?
-      @chat.update!(theme: nil)
-      questions = []
-    elsif Chat::THEMES.key?(params[:theme])
-      @chat.update!(theme: params[:theme])
-      questions = suggest_for_theme
-    else
-      return head :unprocessable_entity
-    end
-
-    # open: true : le lecteur vient de cliquer, on garde les suggestions ouvertes
-    render turbo_stream: turbo_stream.replace("suggestions", partial: "chats/suggestions",
-                                                             locals: { chat: @chat, questions: questions, open: true })
-  end
 
   # PATCH /chats/:id/toggle_suggestions : active ou désactive le mode libre pour cette conversation
-  def toggle_suggestions
-    @chat.update!(suggestions_enabled: !@chat.suggestions_enabled)
-
-    render turbo_stream: [
-      turbo_stream.replace("suggestions_toggle", partial: "chats/suggestions_toggle", locals: { chat: @chat }),
-      turbo_stream.replace("suggestions", partial: "chats/suggestions",
-                                          locals: { chat: @chat, questions: @chat.current_suggestions, open: true })
-    ]
-  end
 
   # PATCH /chats/:id/persona : qui répond dans cette conversation (kind : narrator, author, character + entity_id).
   # Effet immédiat sur la prochaine réponse ; les réponses déjà données gardent leur étiquette.
@@ -178,11 +157,25 @@ class ChatsController < ApplicationController
     latest ? book_chat_path(book, latest) : universe_book_path(book)
   end
 
-  def suggest_for_theme
-    QuestionSuggester.new(@chat).for_theme(@chat.theme)
+  # Génère et conserve les trois premières questions
+# d'une conversation classique.
+  def prepare_discovery_questions
+    return if @chat.messages.exists?
+    return if @chat.setup["discovery_questions"].present?
+
+    questions = QuestionSuggester.new(@chat).discovery_questions
+
+    return if questions.blank?
+
+    @chat.update!(
+      setup: @chat.setup.merge(
+        "discovery_questions" => questions
+      )
+    )
   rescue StandardError => e
-    Rails.logger.error("[ChatsController] Suggestions indisponibles : #{e.message}")
-    []
+    Rails.logger.error(
+      "[ChatsController] Suggestions initiales non générées : #{e.message}"
+    )
   end
 
   # Les 3 points de départ proposés par l'IA pour une nouvelle histoire alternative

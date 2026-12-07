@@ -97,13 +97,20 @@ export default class extends Controller {
 
   // Haut d'écran où commencent les éléments flottants du bas (bouton / pastille des suggestions, compagnon de
   // lecture rangé en bas), s'ils chevauchent la colonne de lecture
+  // Haut du compagnon de lecture lorsqu'il chevauche
+// la colonne des messages.
+// Les suggestions sont désormais intégrées à la saisie.
   coveredFrom() {
-    const column = this.thread.getBoundingClientRect()
-    const pill = this.bottom?.querySelector(".chat-suggest__toggle, .chat-suggest__loading")
-    const tops = [pill?.getBoundingClientRect(), this.dockedCompanion()].filter(Boolean)
-      .filter(r => r.height && r.left < column.right && r.right > column.left)
-      .map(r => r.top)
-    return tops.length ? Math.min(...tops) : null
+  const column = this.thread.getBoundingClientRect()
+  const companion = this.dockedCompanion()
+
+  if (!companion || !companion.height) return null
+
+  const overlaps =
+    companion.left < column.right &&
+    companion.right > column.left
+
+  return overlaps ? companion.top : null
   }
 
   // Place visée par le compagnon rangé en bas (pas sa place en cours de glissement, qui varie)

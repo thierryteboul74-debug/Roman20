@@ -2,30 +2,65 @@
 class QuestionSuggester
   MODEL = "gpt-4o-mini".freeze
 
-  THEME_PROMPT = <<~PROMPT
+    DISCOVERY_PROMPT = <<~PROMPT
     Tu aides un lecteur à explorer le livre « %{book} » de %{author}.
-    Thème choisi : %{theme}, c'est-à-dire %{focus}.
 
-    Propose %{count} questions qu'un lecteur pourrait poser sur ce thème, propres à ce livre précis.
-    Chaque question est courte (12 mots maximum), claire et donne envie d'en savoir plus.
-    Réponds uniquement par un tableau JSON de chaînes, par exemple : ["Question 1 ?", "Question 2 ?"]
-  PROMPT
+    Propose exactement 3 questions, dans cet ordre :
+
+    1. PERSONNAGE : une question sur un personnage du roman.
+      Choisis un personnage parmi les personnages principaux
+      ou secondaires, en variant les personnages proposés.
+
+    2. HISTOIRE : une question sur l'intrigue, un événement,
+      un rebondissement ou un moment marquant du récit.
+
+    3. UNIVERS : une question sur les lieux, l'époque,
+      l'atmosphère, les traditions ou les règles du monde du livre.
+
+    Chaque question doit être courte (12 mots maximum),
+    claire, intéressante et propre à ce livre précis.
+
+    Ne révèle pas directement les réponses.
+    Respecte impérativement l'ordre des trois questions.
+
+    Réponds uniquement par un tableau JSON de 3 chaînes,
+    sans titre, sans catégorie et sans numérotation.
+
+    Exemple : ["Question 1 ?", "Question 2 ?", "Question 3 ?"]
+    PROMPT
 
   FOLLOW_UP_PROMPT = <<~PROMPT
-    Un lecteur discute du livre « %{book} » de %{author}.%{theme_line}
+  Un lecteur discute du livre « %{book} » de %{author}.
 
-    Sa dernière question : « %{question} »
-    La réponse qu'il a reçue : « %{answer} »
-    Questions déjà posées dans la conversation : %{asked}
+  Sa dernière question : « %{question} »
+  La réponse qu'il a reçue : « %{answer} »
+  Questions déjà posées dans la conversation : %{asked}
 
-    Propose exactement %{count} nouvelles questions qui prolongent sa réflexion, dans cet ordre :
-    1. une question qui approfondit un élément précis de la réponse qu'il vient de lire ;
-    2. une question qui reste dans le même fil (le thème suivi), sous un autre angle ;
-    3. une question qui ouvre une piste voisine, toujours liée à ce fil.
-    Elles doivent être différentes des questions déjà posées, courtes (12 mots maximum) et propres à ce livre.
-    Réponds uniquement par un tableau JSON de chaînes, par exemple : ["Question 1 ?", "Question 2 ?"]
+  Propose exactement 3 nouvelles questions, dans cet ordre :
+
+  1. PERSONNAGE : une question sur un personnage du roman.
+     Varie les personnages principaux et secondaires.
+     Ne te limite pas au personnage du dernier échange.
+
+  2. HISTOIRE : une question sur l'intrigue, un événement
+     ou un rebondissement du récit.
+
+  3. UNIVERS : une question sur les lieux, l'époque,
+     l'atmosphère ou les règles du monde du livre.
+
+  Tiens compte des échanges précédents lorsque c'est pertinent,
+  tout en ouvrant de nouvelles pistes de découverte.
+
+  Les questions doivent être différentes de celles déjà posées,
+  courtes (12 mots maximum), claires et propres à ce livre.
+
+  Respecte impérativement l'ordre des trois questions.
+
+  Réponds uniquement par un tableau JSON de 3 chaînes,
+  sans titre, sans catégorie et sans numérotation.
+
+  Exemple : ["Question 1 ?", "Question 2 ?", "Question 3 ?"]
   PROMPT
-
   STARTER_PROMPT = <<~PROMPT
     Tu aides un lecteur à imaginer une version alternative du livre « %{book} » de %{author}.
     Type d'expérience : %{type}, c'est-à-dire : %{description}
@@ -57,10 +92,16 @@ class QuestionSuggester
     @book = chat.book
   end
 
-  def for_theme(theme_key, count: 3)
-    theme = Chat::THEMES.fetch(theme_key)
-    ask(format(THEME_PROMPT, book: @book.title, author: author_name,
-                             theme: theme[:label], focus: theme[:focus], count: count), count)
+  # Les trois premières questions d'une conversation classique.
+  def discovery_questions
+    ask(
+      format(
+        DISCOVERY_PROMPT,
+        book: @book.title,
+        author: author_name
+      ),
+      3
+    )
   end
 
   # Les points de départ d'une nouvelle histoire alternative (selon son type d'altération)
@@ -71,13 +112,30 @@ class QuestionSuggester
   end
 
   def follow_ups(question:, answer:, count: 3)
-    return branches(question: question, answer: answer, count: count) if @chat.alternative?
+    return branches(
+      question: question,
+      answer: answer,
+      count: count
+    ) if @chat.alternative?
 
-    theme_line = @chat.theme_label ? " Thème qu'il explore : #{@chat.theme_label}." : ""
-    asked = @chat.messages.where(role: "user").order(:id).last(10).map(&:content).join(" / ")
-    ask(format(FOLLOW_UP_PROMPT, book: @book.title, author: author_name, theme_line: theme_line,
-                                 question: question, answer: answer.truncate(1500),
-                                 asked: asked, count: count), count)
+    asked = @chat.messages
+                .where(role: "user")
+                .order(:id)
+                .last(10)
+                .map(&:content)
+                .join(" / ")
+
+    ask(
+      format(
+        FOLLOW_UP_PROMPT,
+        book: @book.title,
+        author: author_name,
+        question: question,
+        answer: answer.truncate(1500),
+        asked: asked
+      ),
+      3
+    )
   end
 
   private

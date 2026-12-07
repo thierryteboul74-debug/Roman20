@@ -1,0 +1,187 @@
+// Roman, le guide (shared/_roman_guide, roman_guide_controller.js) : bulle d'aide de chaque page et tuto d'accueil.
+// Palette et mixins de la charte (config/_colors.scss, _mixins.scss).
+
+// Le compagnon devient cliquable (classe posée par roman_guide_controller.js)
+.companion.is-guide {
+  pointer-events: auto;
+  cursor: pointer;
+  @include focus-ring;
+  &:hover .companion__svg { transform: scale(1.06); }
+}
+.companion.is-guide .companion__svg { transition: transform 0.15s ease; }
+
+// Au survol (ou au clavier) : une étiquette « Besoin d'aide ? » apparaît sous Roman
+.companion.is-guide::before {
+  content: "Besoin d'aide ?";
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  padding: 0.3rem 0.65rem;
+  border-radius: 999px;
+  background: $prune;
+  color: $surface;
+  font-family: $body-font;
+  font-size: 0.75rem;
+  font-weight: 600;
+  white-space: nowrap;
+  opacity: 0;
+  transform: translateY(-4px);
+  transition: opacity 0.15s ease, transform 0.15s ease;
+  pointer-events: none;
+}
+.companion.is-guide:hover::before,
+.companion.is-guide:focus-visible::before {
+  opacity: 1;
+  transform: none;
+}
+
+// Sollicitation (classe is-calling) : un saut, deux fois, puis un petit point tant que l'aide n'a pas été ouverte
+.companion.is-guide.is-calling {
+  &::after {
+    content: "";
+    position: absolute;
+    top: 0;
+    right: 0;
+    width: 13px;
+    height: 13px;
+    border: 2px solid $surface;
+    border-radius: 50%;
+    background: #A0562B; // cuivre de l'Explorer
+  }
+  .companion__svg { animation: roman-call 0.9s ease 0.5s 2; }
+}
+@keyframes roman-call {
+  0%, 100% { transform: translateY(0); }
+  30% { transform: translateY(-12px); }
+  55% { transform: translateY(0); }
+  75% { transform: translateY(-5px); }
+}
+
+// ---------- Bulle d'aide, à côté de Roman
+.roman-guide__bubble {
+  position: fixed;
+  z-index: 1040; // au-dessus du compagnon (900) et des menus, sous les fenêtres (1050)
+  width: 22rem;
+  max-width: calc(100vw - 24px);
+  display: flex;
+  flex-direction: column;
+  gap: 0.8rem;
+  padding: 1.25rem;
+  border: 1px solid $line;
+  border-radius: 18px;
+  background: $surface;
+  color: $ink;
+  box-shadow: 0 18px 44px rgba($ink, 0.16);
+  outline: none;
+  &[hidden] { display: none; }
+}
+.roman-guide {
+  &__title { margin: 0; font-family: $headers-font; font-size: 1.2rem; font-weight: 800; }
+  &__intro { margin: 0; font-size: 0.92rem; line-height: 1.5; }
+  &__lead { margin: 0; color: $muted; font-size: 0.85rem; font-weight: 600; }
+  &__list {
+    display: flex;
+    flex-direction: column;
+    gap: 0.7rem;
+    margin: 0;
+    padding-left: 1.2rem;
+  }
+  &__item { padding-left: 0.2rem; }
+  &__what { display: block; font-size: 0.95rem; font-weight: 600; }
+  &__how { display: block; color: $muted; font-size: 0.875rem; line-height: 1.45; }
+  &__footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    padding-top: 0.2rem;
+  }
+  &__link {
+    padding: 0;
+    border: none;
+    background: none;
+    color: $prune;
+    font-size: 0.9rem;
+    text-decoration: underline;
+    @include focus-ring;
+  }
+  &__ok { border-radius: 999px; }
+}
+
+// ---------- Tuto d'accueil
+.roman-tuto {
+  width: 36rem;
+  max-width: calc(100vw - 2rem);
+  padding: 2rem;
+  border: none;
+  border-radius: 24px;
+  background: $surface;
+  color: $ink;
+  box-shadow: 0 30px 70px rgba($ink, 0.3);
+
+  &::backdrop { background: rgba($ink, 0.45); backdrop-filter: blur(2px); }
+  &[open] { display: flex; flex-direction: column; gap: 1.2rem; }
+
+  &__top { display: flex; align-items: center; justify-content: space-between; }
+  &__count { color: $muted; font-size: 0.85rem; font-weight: 600; }
+  &__skip {
+    min-height: 44px;
+    padding: 0 0.5rem;
+    border: none;
+    background: none;
+    color: $prune;
+    font-weight: 600;
+    text-decoration: underline;
+    @include focus-ring;
+  }
+  &__avatar { align-self: center; width: 88px; height: 74px; }
+  &__step { display: flex; flex-direction: column; gap: 0.8rem; }
+  &__step[hidden] { display: none; }
+  &__title { margin: 0; font-family: $headers-font; font-size: 1.8rem; font-weight: 800; line-height: 1.15; }
+  &__text { margin: 0; font-size: 1.05rem; line-height: 1.6; color: $ink; }
+  &__points {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    margin: 0;
+    padding-left: 1.2rem;
+    text-align: left;
+    line-height: 1.55;
+  }
+  &__ways {
+    display: flex;
+    flex-direction: column;
+    gap: 0.7rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    text-align: left;
+    li {
+      display: flex;
+      gap: 0.8rem;
+      align-items: flex-start;
+      padding: 0.8rem 1rem;
+      border-radius: 14px;
+      background: $sand;
+      line-height: 1.5;
+    }
+    i { margin-top: 0.2rem; color: $prune; }
+  }
+  &__nav { display: flex; align-items: center; justify-content: flex-end; gap: 1rem; }
+  &__prev {
+    margin-right: auto;
+    min-height: 44px;
+    border: none;
+    background: none;
+    color: $muted;
+    font-weight: 600;
+    @include focus-ring;
+  }
+  &__next { min-height: 48px; padding: 0 1.6rem; border-radius: 999px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .companion.is-guide .companion__svg { transition: none; }
+  .companion.is-guide.is-calling .companion__svg { animation: none; } // le point reste, sans le saut
+  .companion.is-guide:hover .companion__svg { transform: none; }
+}

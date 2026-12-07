@@ -1,8 +1,0 @@
-<%# Quand les suggestions sont désactivées (mode libre) : un petit bouton pour les réactiver, près de la saisie %>
-<div id="suggestions_toggle">
-  <% unless chat.suggestions_enabled %>
-    <%= button_to "Afficher des suggestions de questions", toggle_suggestions_chat_path(chat), method: :patch,
-          class: "btn btn-link btn-sm p-0 mb-2 text-muted text-decoration-none",
-          title: "Afficher des idées de questions" %>
-  <% end %>
-</div>
