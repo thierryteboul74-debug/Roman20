@@ -1,52 +1,74 @@
+<%# Pipeline : import et traitement des romans de la bibliothèque — GET /pipeline.
+    Présentation alignée sur le reste de l'application (page, en-tête, liste inspirée de la vue liste du Catalogue) ;
+    les écrans de détail du pipeline (corpus_versions) gardent leur propre feuille (roman_design.scss). %>
 <% content_for :title, "Pipeline Roman 2.0" %>
-<% roman_design_assets %>
-<div class="rds">
-  <div class="rds-frame">
-    <div class="rds-head mt-0">
-      <div>
-        <h1 class="rds-title">Pipeline <span class="rds-kicker">Import et traitement des romans</span></h1>
-        <p class="rds-lead">Un PDF devient un livre interrogeable : nettoyage, découpage, embeddings, résumés, Knowledge Graph.</p>
-      </div>
-      <div class="rds-stat" style="height: auto; min-width: 210px;">
-        <div class="rds-stat-value"><%= format("%.2f $", @budget.spent_usd.to_f) %></div>
-        <div class="rds-stat-label">dépensés sur <%= roman_usd(@budget.cap_usd, 0) %> de budget IA</div>
-        <div class="progress mt-2" style="height: 6px"><div class="progress-bar" style="width: <%= [(100 * @budget.spent_usd.to_f / [@budget.cap_usd.to_f, 1].max).round, 100].min %>%"></div></div>
+<div class="page page--collection pipeline">
+  <div class="page-head pipeline__head">
+    <div>
+      <h1 class="page-title">Pipeline</h1>
+      <p class="page-lead">Un PDF devient un livre interrogeable : nettoyage, découpage, embeddings, résumés, Knowledge Graph.</p>
+    </div>
+    <% share = [(100 * @budget.spent_usd.to_f / [@budget.cap_usd.to_f, 1].max).round, 100].min %>
+    <div class="pipeline-budget" aria-label="Budget IA">
+      <p class="pipeline-budget__value"><%= format("%.2f $", @budget.spent_usd.to_f) %></p>
+      <p class="pipeline-budget__label">dépensés sur <%= roman_usd(@budget.cap_usd, 0) %> de budget IA</p>
+      <div class="pipeline-budget__bar" role="progressbar" aria-valuenow="<%= share %>" aria-valuemin="0" aria-valuemax="100">
+        <span style="width: <%= share %>%"></span>
       </div>
     </div>
+  </div>
 
-    <div class="rds-legend mb-3">
-      <span><%= roman_status_badge(:done) %> étape terminée</span>
-      <span><%= roman_status_badge(:running) %> traitement actif</span>
-      <span><%= roman_status_badge(:partial) %> arrêté, reprise possible</span>
-      <span><%= roman_status_badge(:pending) %> pas encore faite</span>
+  <ul class="pipeline-legend" aria-label="Légende des étapes">
+    <li><span class="pipeline-steps__dot done"></span> étape terminée</li>
+    <li><span class="pipeline-steps__dot running"></span> traitement actif</li>
+    <li><span class="pipeline-steps__dot partial"></span> arrêté, reprise possible</li>
+    <li><span class="pipeline-steps__dot pending"></span> pas encore faite</li>
+  </ul>
+
+  <% if @books.empty? %>
+    <div class="empty-state">
+      <p>Aucun livre dans votre bibliothèque.</p>
     </div>
-
-    <div class="rds-options">
+  <% else %>
+    <ul class="pipeline-list">
       <% @books.each do |book| %>
         <% report = @reports[book.id] %>
-        <div class="rds-option d-flex flex-wrap justify-content-between align-items-center gap-3" style="padding: 16px 20px;">
-          <div style="min-width: 240px;">
-            <div class="rds-section-title mb-1"><%= book.title %></div>
-            <div class="rds-option-text"><%= [book.author&.first_name, book.author&.last_name].compact.join(" ") %>
-              <% if report %> · corpus v<%= report.corpus.version %> <% end %></div>
-          </div>
-          <div class="d-flex align-items-center gap-3">
-            <% if report %>
-              <%= roman_steps_strip(report.steps.first(7)) %>
-              <%= report.running? ? roman_status_badge(:running) : roman_raw_badge(report.corpus.status) %>
+        <% author = book.author && !book.author.unknown? ? book.author.full_name : nil %>
+        <li class="pipeline-row">
+          <%# Couverture : même vignette que la vue liste du Catalogue %>
+          <span class="pipeline-row__cover" aria-hidden="true">
+            <% if book.image.present? %>
+              <%= image_tag book.image, alt: "", loading: "lazy" %>
             <% else %>
-              <span class="rds-status rds-status--pending">aucun corpus</span>
+              <i class="fa-solid fa-book"></i>
+            <% end %>
+          </span>
+
+          <%# Titre sur une ligne : un titre long est coupé (titre complet au survol), la ligne ne s'élargit pas %>
+          <div class="pipeline-row__body">
+            <h2 class="pipeline-row__title" title="<%= book.title %>"><%= book.title %></h2>
+            <p class="pipeline-row__meta">
+              <%= [author, ("corpus v#{report.corpus.version}" if report)].compact.join(" · ") %>
+            </p>
+          </div>
+
+          <div class="pipeline-row__state">
+            <% if report %>
+              <%= pipeline_steps(report.steps.first(7)) %>
+              <%= pipeline_status(report.running? ? :running : RomanPipelineHelper::RAW_STATUS.fetch(report.corpus.status, :pending)) %>
+            <% else %>
+              <%= pipeline_status(:pending, "Aucun corpus") %>
             <% end %>
           </div>
-          <div class="d-flex gap-2">
+
+          <div class="pipeline-row__actions">
             <% if report %>
               <%= link_to "Voir les étapes", book_corpus_version_path(book, report.corpus), class: "btn btn-sm btn-outline-primary" %>
             <% end %>
             <%= link_to "Importer un PDF", new_book_corpus_version_path(book), class: "btn btn-sm btn-primary" %>
           </div>
-        </div>
+        </li>
       <% end %>
-    </div>
-    <% if @books.empty? %><p class="text-muted">Aucun livre dans votre bibliothèque.</p><% end %>
-  </div>
+    </ul>
+  <% end %>
 </div>

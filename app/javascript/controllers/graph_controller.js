@@ -351,7 +351,8 @@ export default class extends Controller {
       const count = Math.max(0, ...ids.map((id) => passes.get(id) || 0))
       element.classList.toggle("is-trod", count > 0)
       element.classList.toggle("is-unseen", this.map !== null && count === 0)
-      lines[0].setAttribute("stroke-width", count > 0 ? Math.min(4, 1.8 + 0.6 * count) : Math.min(2.2, 0.45 + 0.35 * ids.length))
+      // Épaisseur = taille des points du pointillé : assez pour les voir, sans alourdir
+      lines[0].setAttribute("stroke-width", count > 0 ? Math.min(3.5, 2 + 0.5 * count) : Math.min(2.4, 1.6 + 0.3 * (ids.length - 1)))
     })
     this.trail = steps.length > 1 ? steps.map((step) => this.nodes.get(step.id)) : []
     this.trailTarget.setAttribute("points", this.trail.map((node) => `${node.x},${node.y}`).join(" "))

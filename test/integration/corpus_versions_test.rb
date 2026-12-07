@@ -131,6 +131,12 @@ class CorpusVersionsTest < ActionDispatch::IntegrationTest
     assert_select "a[href=?]", book_graph_path(@book), text: /Explorer ce graphe/
     get pipeline_path
     assert_response :success
+    # Style de l'application (plus de feuille roman_design) ; titre complet au survol, coupé à l'affichage
+    assert_select ".rds", 0
+    assert_select ".page .pipeline-list .pipeline-row .pipeline-row__title[title=?]", @book.title, text: @book.title
+    assert_select ".pipeline-row .pipeline-steps .pipeline-steps__dot", 7
+    assert_select ".pipeline-row .pipeline-status"
+    assert_select ".pipeline-row a[href=?]", new_book_corpus_version_path(@book), text: "Importer un PDF"
   end
 
   test "PDF déjà traité redéposé : aucun traitement et aucun fichier conservé" do

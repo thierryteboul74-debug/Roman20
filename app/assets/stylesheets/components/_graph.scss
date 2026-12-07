@@ -7,9 +7,8 @@ $entity-colors: (
   "other": #B8AAA2
 );
 // Écran Explorer : zones isolées, séparées par du vide (app/views/graphs/show.html.erb).
-// Ordinateur : la frise en tête sur toute la largeur, escamotable vers le haut (is-story-collapsed : il n'en reste
-// que la ligne de titre et ses commandes) ; dessous, la zone d'information, le chat, puis la carte, qui peut être
-// masquée entièrement (is-map-hidden). L'écran tient dans la fenêtre ; seules la fiche et la conversation défilent.
+// Ordinateur : la frise en tête sur toute la largeur, sur une ligne ; dessous, la zone d'information, le chat,
+// puis la carte, qui peut être masquée entièrement (is-map-hidden). L'écran tient dans la fenêtre ; seules la fiche et la conversation défilent.
 // Tablette et téléphone : les zones s'empilent.
 $explorer-gap: 1.5rem;
 .explorer {
@@ -50,13 +49,6 @@ $explorer-gap: 1.5rem;
       "sheet chat";
     > .explorer__map,
     > .explorer__entity { display: none; }
-  }
-  // Frise escamotée : la ligne de titre et ses commandes seulement
-  &.is-story-collapsed:not(.has-max) .book-strip {
-    padding-bottom: 0.75rem;
-    &__description,
-    &__bars,
-    &__help { display: none; }
   }
   @media (max-width: 1199.98px) {
     gap: 1rem;
@@ -395,31 +387,35 @@ $explorer-gap: 1.5rem;
 }
 .graph-edge {
   cursor: pointer;
+  // Liens en pointillés clairs : la carte reste lisible, les entités passent au premier plan.
+  // Survol, entité choisie, parcours : plus foncés, toujours pointillés ; réponse du chat : tirets cuivre.
   line {
-    stroke: #8C7B76;
-    stroke-opacity: 0.6;
+    stroke: #7A5A35;
+    stroke-opacity: 0.35;
+    stroke-linecap: round;
+    stroke-dasharray: 0.1 5;
     vector-effect: non-scaling-stroke;
   }
   text {
     display: none;
   }
   &.is-unseen line {
-    stroke-opacity: 0.3;
+    stroke-opacity: 0.2;
   }
   &.is-trod line {
     stroke: $prune-dark;
-    stroke-opacity: 0.9;
+    stroke-opacity: 0.7;
   }
   &.is-near line {
     stroke: $prune;
-    stroke-opacity: 0.95;
+    stroke-opacity: 0.8;
   }
   &.is-dim line {
-    stroke-opacity: 0.15;
+    stroke-opacity: 0.12;
   }
   &.is-focus line {
     stroke: #A0562B;
-    stroke-opacity: 1;
+    stroke-opacity: 0.9;
     stroke-dasharray: 5 4;
   }
   &.is-focus:not(.is-dim) text {
@@ -427,7 +423,7 @@ $explorer-gap: 1.5rem;
   }
   &:hover line {
     stroke: $ink;
-    stroke-opacity: 0.9;
+    stroke-opacity: 0.8;
   }
   &:hover text {
     display: block;
@@ -765,15 +761,19 @@ $explorer-gap: 1.5rem;
 .book-strip {
   padding: 0.75rem 1rem 0.6rem;
   font-size: 0.875rem;
+  // Une seule ligne : titre, barres des chapitres (toute la place restante), commandes
   &__head {
     display: flex;
-    flex-wrap: wrap;
     align-items: center;
-    justify-content: space-between;
-    gap: 0.5rem 1rem;
+    gap: 0.5rem 1.25rem;
     min-height: 36px;
   }
-  &__intro { flex: 1; min-width: 0; }
+  &__intro { flex: none; max-width: 15rem; }
+  // Téléphone : les barres passent sous le titre, sur toute la largeur
+  @include on-mobile {
+    &__head { flex-wrap: wrap; }
+    &__bars { flex-basis: 100%; order: 3; }
+  }
   &__actions {
     display: flex;
     flex: none;
@@ -789,12 +789,6 @@ $explorer-gap: 1.5rem;
     font-size: 1rem;
     font-weight: 600;
   }
-  &__description {
-    margin: 0.1rem 0 0;
-    color: $muted;
-    font-size: 0.75rem;
-    line-height: 1.25;
-  }
   &__bookmark {
     color: rgba($muted, 0.55);
     &:hover { color: #A0562B; }
@@ -809,8 +803,10 @@ $explorer-gap: 1.5rem;
     align-items: flex-end;
     position: relative;
     gap: 2px;
+    flex: 1;
+    min-width: 0;
     height: 32px;
-    margin-top: 0.35rem;
+    margin-top: 0;
     padding: 0;
     overflow: clip;
     background: none;
@@ -1132,7 +1128,6 @@ $parchment-edge: #D6BA88;
   border-color: darken($parchment-edge, 8%);
   box-shadow: inset 0 0 60px rgba(#6E461C, 0.28), inset 0 0 8px rgba(#6E461C, 0.25);
   .graph__svg text { stroke: rgba($parchment-light, 0.92); }
-  .graph-edge line:not(.graph-edge__hit) { stroke: #6E5238; }
   .graph-node--location .graph-node__dot { stroke: #9C7F57; }
   .graph__status { color: darken($muted, 5%); }
   .graph__overlay--bottom { background: rgba($parchment-light, 0.85); border-color: rgba(#7A5A35, 0.3); }

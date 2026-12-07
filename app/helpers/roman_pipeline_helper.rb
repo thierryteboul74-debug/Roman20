@@ -38,6 +38,19 @@ module RomanPipelineHelper
     end
   end
 
+  # Page Pipeline (pipelines/index), dans le style de l'application (components/_pipeline.scss) :
+  # pastille de statut et frise des étapes, sans la feuille roman_design.
+  def pipeline_status(status, label = nil)
+    tag.span(label || STATUS_LABELS.fetch(status.to_sym, status.to_s), class: "pipeline-status pipeline-status--#{status}")
+  end
+
+  def pipeline_steps(steps)
+    tag.span(class: "pipeline-steps", role: "img",
+             aria: { label: steps.map { |step| "#{step.label} : #{STATUS_LABELS.fetch(step.status.to_sym, step.status)}" }.join(", ") }) do
+      safe_join(steps.map { |step| tag.span(class: "pipeline-steps__dot #{step.status}", title: "#{step.label} : #{step.summary}") })
+    end
+  end
+
   ENTITY_TYPES = {
     "character" => "Personnages", "location" => "Lieux", "object" => "Objets",
     "organization" => "Organisations", "other" => "Autres"
