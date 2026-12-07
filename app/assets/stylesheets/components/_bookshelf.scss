@@ -38,6 +38,20 @@
     overflow: hidden;
     touch-action: pan-y;
     user-select: none;
+        // Fondu progressif vers le titre
+    -webkit-mask-image: linear-gradient(
+      to bottom,
+      #000 0%,
+      #000 83%,
+      transparent 100%
+    );
+
+    mask-image: linear-gradient(
+      to bottom,
+      #000 0%,
+      #000 83%,
+      transparent 100%
+    );
   }
 
   // Positionnement des livres
