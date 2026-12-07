@@ -139,19 +139,60 @@ namespace :roman do
     puts "Fichier : #{stats[:file]} (#{(stats[:bytes] / 1024.0 / 1024).round(1)} Mo)"
   end
 
-  desc "Importe un livre exporté par roman:export, sans appel IA : FILE ; BOOK_ID facultatif (sinon livre de même titre) ; ACTIVATE=1"
+  desc "Exporte TOUS les livres qui ont un graphe actif finalisé : DIR facultatif (défaut tmp/roman_exports, hors git)"
+  task export_all: :environment do
+    dir = ENV.fetch("DIR", Rails.root.join("tmp/roman_exports").to_s)
+    books = Book.joins(:active_graph_version).where(graph_versions: { status: "finalized" }).order(:id)
+    total = books.sum do |book|
+      stats = Roman::Transfer::Exporter.call(book: book, path: File.join(dir, "#{book.title.parameterize}.roman.json.gz"))
+      puts "#{book.title} : #{(stats[:bytes] / 1024.0 / 1024).round(1)} Mo"
+      stats[:bytes]
+    end
+    puts "#{books.size} livre(s) exporté(s) dans #{dir} (#{(total / 1024.0 / 1024).round(1)} Mo)"
+  end
+
+  desc "Importe un livre exporté par roman:export, sans appel IA : FILE ; BOOK_ID facultatif (sinon livre de même titre, créé s'il manque) ; ACTIVATE=1"
   task import: :environment do
     file = ENV.fetch("FILE")
-    book = if ENV["BOOK_ID"].present?
-             Book.find(ENV["BOOK_ID"])
-           else
-             title = JSON.parse(Zlib::GzipReader.open(file, &:read)).dig("source", "book_title")
-             Book.find_by(title: title) or abort "Aucun livre « #{title} » dans cette base : préciser BOOK_ID."
-           end
-    stats = Roman::Transfer::Importer.call(path: file, book: book, activate: ENV["ACTIVATE"] == "1" ? :always : :auto,
-                                           log: ->(message) { puts "[#{Time.current.strftime('%H:%M:%S')}] #{message}" })
+    stats = roman_import(file, book_id: ENV["BOOK_ID"], activate: ENV["ACTIVATE"] == "1" ? :always : :auto,
+                               log: ->(message) { puts "[#{Time.current.strftime('%H:%M:%S')}] #{message}" })
     puts "Import terminé : #{stats}"
   rescue Roman::Transfer::Error => e
     abort "Import refusé : #{e.message}"
+  end
+
+  desc "Importe tous les exports d'un dossier (DIR, défaut tmp/roman_exports) ; les livres déjà importés sont ignorés"
+  task import_all: :environment do
+    dir = ENV.fetch("DIR", Rails.root.join("tmp/roman_exports").to_s)
+    files = Dir[File.join(dir, "*.roman.json.gz")].sort
+    abort "Aucun fichier *.roman.json.gz dans #{dir}" if files.empty?
+    failures = files.count do |file|
+      stats = roman_import(file)
+      puts "OK      #{stats[:book]} (#{stats[:entities]} entités, #{stats[:relations]} relations)"
+      false
+    rescue Roman::Transfer::Error => e
+      puts "IGNORÉ  #{File.basename(file)} : #{e.message}"
+      !e.message.include?("déjà importé")
+    end
+    puts "#{files.size} fichier(s) traité(s), #{failures} échec(s)"
+    abort if failures.positive?
+  end
+
+  # Le livre (BOOK_ID, sinon même titre, sinon créé depuis la fiche de l'export) et l'import, dans UNE
+  # transaction : un import refusé ne laisse pas de fiche orpheline.
+  def roman_import(file, book_id: nil, activate: :auto, log: ->(_message) {})
+    data = JSON.parse(Zlib::GzipReader.open(file, &:read))
+    ActiveRecord::Base.transaction do
+      book = if book_id.present?
+               Book.find(book_id)
+             elsif data["book"]
+               Roman::Transfer::BookSheet.find_or_create!(data["book"])
+             else
+               title = data.dig("source", "book_title")
+               Book.find_by(title: title) or
+                 raise Roman::Transfer::Error, "aucun livre « #{title} » dans cette base (ancien export) : préciser BOOK_ID"
+             end
+      Roman::Transfer::Importer.call(path: file, book: book, activate: activate, log: log)
+    end
   end
 end

@@ -43,6 +43,18 @@ class Roman::TransferTest < ActiveSupport::TestCase
     assert_empty Roman::Integrity.problems
   end
 
+  test "l'export embarque la fiche : la base d'arrivée peut créer le livre absent puis l'importer" do
+    Roman::Transfer::Exporter.call(book: @source, path: @file)
+    sheet = JSON.parse(Zlib::GzipReader.open(@file, &:read)).fetch("book")
+    assert_equal @source.title, sheet.dig("attributes", "title")
+    assert_equal "Verne", sheet.dig("author", "last_name")
+
+    sheet["attributes"]["title"] = "Absent de cette base #{SecureRandom.hex(4)}"
+    book = Roman::Transfer::BookSheet.find_or_create!(sheet)
+    Roman::Transfer::Importer.call(path: @file, book: book)
+    assert_equal "finalized", book.reload.active_graph_version.status
+  end
+
   test "après import, relancer le pipeline sur le même PDF ne refait (et ne repaie) rien" do
     Roman::Transfer::Exporter.call(book: @source, path: @file)
     Roman::Transfer::Importer.call(path: @file, book: @target)
