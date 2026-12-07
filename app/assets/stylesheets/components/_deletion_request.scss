@@ -1,0 +1,67 @@
+// En-tête de la fiche d'un livre : retour à gauche, suppression (ou demande de suppression) à droite
+.book-topbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 1.5rem;
+  .back-link {
+    margin-bottom: 0;
+  }
+}
+.deletion-request {
+  position: relative;
+  &__menu {
+    summary {
+      list-style: none;
+      cursor: pointer;
+      &::-webkit-details-marker {
+        display: none;
+      }
+    }
+  }
+  // Formulaire qui s'ouvre sous le bouton
+  &__form {
+    position: absolute;
+    top: calc(100% + 0.5rem);
+    right: 0;
+    z-index: 20;
+    width: 340px;
+    max-width: 90vw;
+    padding: 1.1rem;
+    border: 1px solid $line;
+    border-radius: 12px;
+    background: $surface;
+    box-shadow: 0 8px 24px rgba(46, 26, 36, 0.12);
+  }
+  &__title {
+    margin: 0 0 0.25rem;
+    font-family: $headers-font;
+    font-size: 1.1rem;
+    font-weight: 700;
+  }
+  &__hint {
+    margin: 0 0 0.9rem;
+    color: $muted;
+    font-size: 0.9rem;
+  }
+  &__done {
+    pointer-events: none;
+  }
+}
+// Bandeau sous l'en-tête : une demande est en cours
+.deletion-request-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  margin-bottom: 1.5rem;
+  padding: 0.85rem 1.1rem;
+  border: 1px solid $line;
+  border-radius: 12px;
+  background: rgba($prune, 0.06);
+  > span {
+    flex: 1 1 260px;
+  }
+}

@@ -12,4 +12,10 @@ class BookPolicy < ApplicationPolicy
   def destroy?
     user&.admin? || false
   end
+
+  # Demander la suppression d'un livre : tout lecteur connecté. Un administrateur, lui, supprime directement.
+  def request_deletion?
+    user.present? && !user.admin?
+  end
+  
 end

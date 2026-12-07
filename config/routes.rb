@@ -50,6 +50,9 @@ Rails.application.routes.draw do
       end
     end
 
+    # Demande de suppression du livre par un lecteur ; un administrateur la traite ensuite
+    resources :deletion_requests, only: [:create] # POST /books/:book_id/deletion_requests
+
     # index     GET    /books
     # show      GET    /books/:id
     # new       GET    /books/new
