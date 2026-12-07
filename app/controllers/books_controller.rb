@@ -23,27 +23,42 @@ class BooksController < ApplicationController
 
   # GET /books/:id : affiche un seul livre
   def show
-    # @book est déjà rempli par set_book
+  @in_library = current_user.users_books.exists?(book: @book)
 
-    # Suggestions : les autres livres du même auteur
-    @same_author_books = @book.author.books.visible_to(current_user).where.not(id: @book.id)
-    @in_library = current_user.users_books.exists?(book: @book)
+   if @in_library && !@book.importing?
+     return redirect_to universe_book_path(@book)
+   end
 
-    # Analyse du PDF importé : progression affichée en direct, uniquement pendant l'analyse
-    @analysis = Roman::ReaderAnalysis.new(@book)
+  @same_author_books = @book.author.books
+                            .visible_to(current_user)
+                            .where.not(id: @book.id)
+
+  @analysis = Roman::ReaderAnalysis.new(@book)
   end
 
   # GET /books/:id/universe : Mon univers, l'accueil du livre sélectionné dans la bibliothèque.
   # Répond à « où en étais-je ? » (dernières activités à reprendre) et « que faire maintenant ? ».
   # La fiche du livre (show) reste accessible sur demande (couverture, « À propos du livre »).
+ # GET /books/:id/universe : présentation du livre et espace d'exploration.
   def universe
-    return redirect_to analysis_book_path(@book) if @book.importing?
+   return redirect_to analysis_book_path(@book) if @book.importing?
 
-    enter_universe(@book)
-    activity = Roman::UniverseActivity.new(current_user, @book)
-    @activities = activity.recent(limit: 5)
-    @can_explore = CorpusExplorationPolicy.new(current_user, @book).explore?
-    @suggested_entity = activity.suggested_entity if @can_explore
+  enter_universe(@book)
+
+  # Informations du livre et de la bibliothèque
+  @in_library = current_user.users_books.exists?(book: @book)
+
+  @same_author_books = @book.author.books
+                            .visible_to(current_user)
+                            .where.not(id: @book.id)
+
+  # Historique des activités du lecteur
+  activity = Roman::UniverseActivity.new(current_user, @book)
+  @activities = activity.recent(limit: 5)
+
+  # Exploration de l'univers
+  @can_explore = CorpusExplorationPolicy.new(current_user, @book).explore?
+  @suggested_entity = activity.suggested_entity if @can_explore
   end
 
   # GET /books/new : affiche le formulaire de création
