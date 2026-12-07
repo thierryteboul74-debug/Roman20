@@ -1,0 +1,17 @@
+<%# Un résumé dans « Le récit » : le texte mis en forme (StoriesHelper#story_prose), puis personnages et thèmes.
+    Variable : summary %>
+<% data = summary.structured || {} %>
+<%= story_prose(summary.content, names: story_character_names(summary)) %>
+<% characters = Array(data["characters"]).grep(Hash) %>
+<% if characters.any? %>
+  <h3 class="story-prose__heading">Les personnages</h3>
+  <ul class="story-cast">
+    <% characters.each do |character| %>
+      <li><strong><%= character["name"] %></strong> <%= [character["role"], character["evolution"]].compact_blank.join(" — ") %></li>
+    <% end %>
+  </ul>
+<% end %>
+<% if data["themes"].present? %>
+  <h3 class="story-prose__heading">Thèmes</h3>
+  <p class="story-tags"><% data["themes"].each do |theme| %><span><%= theme %></span><% end %></p>
+<% end %>

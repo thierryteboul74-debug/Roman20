@@ -86,9 +86,9 @@ export default class extends Controller {
     if (this.maximized && !this.element.querySelector(".explorer__chat.is-max")) this.restore()
   }
 
-  // Un élément est choisi sur la carte : sa fiche doit être visible
+  // Un élément est choisi sur la carte : sa fiche, sous la carte, doit être visible
   showSheet() {
-    if (this.maximized && !this.element.querySelector(".explorer__sheet.is-max")) this.restore()
+    this.restore()
   }
 
   // La carte, la frise et le compagnon de lecture (companion_controller.js) se recalent après le changement de disposition

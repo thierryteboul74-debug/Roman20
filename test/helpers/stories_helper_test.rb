@@ -17,12 +17,4 @@ class StoriesHelperTest < ActionView::TestCase
     assert_empty html.css("h3, b")
     assert_includes html.text, "<b>Fogg</b>"
   end
-
-  test "lieux dans l'ordre, sans doublon consécutif, avec ce qui s'y passe" do
-    summary = CorpusSummary.new(structured: {
-      "places_in_order" => ["Londres", "londres", "Suez"],
-      "events" => [{ "place" => "Londres", "description" => "Le pari" }, { "place" => "Suez", "description" => "Fix guette" }]
-    })
-    assert_equal [{ name: "Londres", events: ["Le pari"] }, { name: "Suez", events: ["Fix guette"] }], story_places(summary)
-  end
 end

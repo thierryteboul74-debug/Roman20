@@ -33,17 +33,6 @@ module StoriesHelper
                                                .compact_blank.uniq
   end
 
-  # Lieux dans l'ordre du résumé, chacun avec ce qui s'y passe ; deux mentions consécutives du même lieu n'en font qu'une
-  def story_places(summary)
-    data = summary.structured || {}
-    events = Array(data["events"]).grep(Hash)
-    places = Array(data["places_in_order"]).compact_blank
-    places = events.filter_map { |event| event["place"].presence } if places.empty?
-    places.chunk_while { |a, b| a.casecmp?(b) }.map(&:first).map do |place|
-      { name: place, events: events.select { |event| event["place"].to_s.casecmp?(place) }.filter_map { |event| event["description"].presence } }
-    end
-  end
-
   private
 
   # Échappe le texte, puis met en valeur la première mention de chaque nom (les plus longs d'abord :

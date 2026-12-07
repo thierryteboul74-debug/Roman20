@@ -15,10 +15,11 @@ $explorer-gap: 1.5rem;
 .explorer {
   display: grid;
   grid-template-columns: minmax(280px, 1.25fr) minmax(340px, 1.45fr) minmax(0, 1.05fr);
-  grid-template-rows: auto minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr) minmax(0, 1fr);
   grid-template-areas:
     "story story story"
-    "sheet chat  map";
+    "sheet chat  map"
+    "sheet chat  entity";
   gap: $explorer-gap;
   height: 100vh;
   height: 100dvh;
@@ -31,6 +32,9 @@ $explorer-gap: 1.5rem;
   &__story { grid-area: story; }
   &__map { grid-area: map; }
   &__sheet { grid-area: sheet; }
+  // Fiche de l'élément choisi, sous la carte ; sans élément choisi, la place reste libre
+  &__entity { grid-area: entity; }
+  &:not(.has-entity) > &__entity { display: none; }
   &__chat {
     grid-area: chat;
     display: flex;
@@ -42,8 +46,10 @@ $explorer-gap: 1.5rem;
     grid-template-columns: minmax(280px, 1fr) minmax(340px, 1.3fr);
     grid-template-areas:
       "story story"
+      "sheet chat"
       "sheet chat";
-    > .explorer__map { display: none; }
+    > .explorer__map,
+    > .explorer__entity { display: none; }
   }
   // Frise escamotée : la ligne de titre et ses commandes seulement
   &.is-story-collapsed:not(.has-max) .book-strip {
@@ -63,14 +69,11 @@ $explorer-gap: 1.5rem;
     font-weight: 600;
     color: $prune;
   }
-  @media (max-width: 1199.98px) {
-    grid-template-columns: minmax(0, 1fr) minmax(280px, 340px);
-  }
   // Tablette et téléphone : une colonne, la page défile
   @media (max-width: 991.98px) {
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: none;
-    grid-template-areas: "story" "sheet" "chat" "map";
+    grid-template-areas: "story" "sheet" "chat" "map" "entity";
     height: auto;
     &.is-map-hidden { grid-template-columns: minmax(0, 1fr); grid-template-areas: "story" "sheet" "chat"; }
     &__chat { height: 70vh; height: 70dvh; }
@@ -90,7 +93,7 @@ $explorer-gap: 1.5rem;
     overflow: hidden;
     // Défilement discret : barre fine, invisible tant que le pointeur n'est pas sur la zone ; un fondu en bas
     // signale la suite du texte sans casser la page
-    > #entity_sheet {
+    > turbo-frame {
       display: block;
       flex: 1;
       min-height: 0;
@@ -105,8 +108,8 @@ $explorer-gap: 1.5rem;
       &::-webkit-scrollbar-track { background: transparent; }
       &::-webkit-scrollbar-thumb { border-radius: 3px; background: transparent; }
     }
-    &:hover > #entity_sheet,
-    &:focus-within > #entity_sheet {
+    &:hover > turbo-frame,
+    &:focus-within > turbo-frame {
       scrollbar-color: rgba($prune, 0.22) transparent;
       &::-webkit-scrollbar-thumb { background: rgba($prune, 0.22); }
     }
@@ -134,7 +137,7 @@ $explorer-gap: 1.5rem;
       align-items: flex-start;
       gap: 0.3rem;
     }
-    &--end { top: 0.75rem; right: 0.75rem; }
+    &--end { top: 0.75rem; right: 0.75rem; z-index: 6; } // le panneau des filtres passe devant le zoom
     &--bottom {
       right: 0.75rem;
       bottom: 0.75rem;
@@ -879,47 +882,6 @@ $explorer-gap: 1.5rem;
   }
 }
 
-// Onglets du récit (story_tabs_controller.js) : marque-pages accrochés au bord gauche de la zone d'information
-.story-tabs {
-  position: sticky;
-  top: 0;
-  z-index: 5;
-  display: flex;
-  flex-direction: column;
-  gap: 0.35rem;
-  padding-top: 0.8rem;
-  &__tab {
-    @include focus-ring;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 2.75rem;
-    height: 2.5rem;
-    border: 1px solid transparent;
-    border-left: 0;
-    border-radius: 0 10px 10px 0;
-    background: transparent;
-    color: $muted;
-    font-size: 1rem;
-    cursor: pointer;
-    transition: background 0.15s ease, color 0.15s ease;
-    &:hover { background: rgba($prune, 0.05); color: $prune; }
-    &[aria-selected="true"] {
-      border-color: rgba(#A0562B, 0.35);
-      background: rgba(#A0562B, 0.1);
-      box-shadow: inset 3px 0 0 #A0562B;
-      color: #A0562B;
-    }
-  }
-}
-.story-panel {
-  &[hidden] { display: none; }
-  &__empty {
-    margin: 0.5rem 0 1rem;
-    color: $muted;
-    font-style: italic;
-  }
-}
 // Mise en forme des résumés (StoriesHelper#story_prose) : paragraphes, intertitres, noms en gras ; présentation sobre
 .story-prose {
   max-width: 64ch;
@@ -964,56 +926,7 @@ $explorer-gap: 1.5rem;
     color: $prune;
     font-size: 0.8125rem;
   }
-  &--time span { border-color: rgba(#A0562B, 0.35); background: rgba(#A0562B, 0.08); color: #7A3F1D; }
 }
-// Itinéraire (Lieux) et fil des événements (Repères de temps) : une ligne verticale ponctuée d'étapes
-.story-route {
-  position: relative;
-  margin: 0.25rem 0 1rem;
-  padding: 0 0 0 1.5rem;
-  list-style: none;
-  &::before {
-    content: "";
-    position: absolute;
-    top: 0.5rem;
-    bottom: 0.5rem;
-    left: 0.4rem;
-    width: 2px;
-    background: rgba(#A0562B, 0.25);
-  }
-  li {
-    position: relative;
-    display: flex;
-    flex-direction: column;
-    gap: 0.15rem;
-    padding-bottom: 0.9rem;
-    &::before {
-      content: "";
-      position: absolute;
-      top: 0.4rem;
-      left: -1.5rem;
-      width: 0.85rem;
-      height: 0.85rem;
-      border: 2px solid #A0562B;
-      border-radius: 50%;
-      background: $surface;
-    }
-  }
-  &__chapter {
-    color: $muted;
-    font-size: 0.75rem;
-    font-weight: 700;
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
-  }
-  &__place { color: $ink; font-family: "Lora", Georgia, serif; font-size: 1rem; font-weight: 600; line-height: 1.45; }
-  &__event { color: $muted; font-size: 0.875rem; line-height: 1.45; }
-  &--time {
-    li::before { border-radius: 3px; }
-    .story-route__place { font-weight: 400; }
-  }
-}
-
 // Question proposée sur une fiche ou dans « Mon exploration » : ouvre le chat du livre
 .graph-question {
   @include surface-card;
@@ -1153,14 +1066,9 @@ $explorer-gap: 1.5rem;
   .graph-node.is-new .graph-node__ring { animation: none; stroke: $prune; opacity: 1; }
 }
 
-// « Le récit » : zone d'information sans fiche ouverte (stories/show). Onglets sur le bord gauche, contenu à droite.
+// « Le récit » : zone d'information sans fiche ouverte (stories/show)
 .story-card {
-  display: grid;
-  grid-template-columns: 2.5rem minmax(0, 1fr);
-  align-items: start;
-  gap: 0.9rem;
   font-size: 0.9375rem;
-  &__content { min-width: 0; }
   &__sticky {
     position: sticky;
     top: 0;
@@ -1203,16 +1111,6 @@ $explorer-gap: 1.5rem;
     font-variant-numeric: tabular-nums;
   }
   &__chapter[hidden] { display: none; }
-  &__hint {
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-    margin: 1.25rem 0 0;
-    padding-top: 0.75rem;
-    border-top: 1px dashed $line;
-    color: $muted;
-    font-size: 0.8125rem;
-  }
 }
 
 // Carte de l'univers : parchemin de carte marine, bords brunis, grain et rose des vents
@@ -1240,6 +1138,15 @@ $parchment-edge: #D6BA88;
   .graph__overlay--bottom { background: rgba($parchment-light, 0.85); border-color: rgba(#7A5A35, 0.3); }
 }
 
+// Ordinateur : la carte occupe la moitié haute de sa colonne (la fiche choisie, la moitié basse)
+@media (min-width: 992px) {
+  .explorer:not(.has-max) > .explorer__map {
+    position: relative;
+    z-index: 2;         // le panneau des filtres passe devant la fiche, dessous
+    overflow: visible;  // et peut déborder de la carte
+    .graph__svg { border-radius: inherit; }
+  }
+}
 // Carte dans sa colonne (étroite) : titre, « Mon parcours » et état empilés à gauche, à côté des commandes de droite. En plein écran, la disposition en ligne d'origine revient.
 @media (min-width: 992px) {
   .explorer:not(.has-max) .explorer__map {
@@ -1280,8 +1187,6 @@ $parchment-edge: #D6BA88;
 }
 // Barre sticky hors du cadre rechargé : les commandes restent disponibles pendant le défilement.
 .explorer__sheet { position: relative; }
-// Récit affiché : les onglets se collent au bord gauche de la zone (la zone défilante les couperait sinon)
-.explorer__sheet.graph__sheet:has(.story-card) { padding-left: 0; }
 .explorer__sheet-toolbar {
   position: relative;
   z-index: 6;
@@ -1297,22 +1202,23 @@ $parchment-edge: #D6BA88;
   flex: none;
   background: rgba($surface, 0.9);
 }
-.explorer__sheet .entity-sheet__head,
 .explorer__sheet .story-card__sticky { padding-right: 2.25rem; }
-.explorer__sheet .entity-sheet__head {
+// Fiche de l'élément choisi (sous la carte) : son nom reste visible pendant le défilement
+.explorer__entity.graph__sheet { padding: 1rem 1.25rem 0; }
+.explorer__entity .entity-sheet__head {
   position: sticky;
   top: 0;
   z-index: 5;
   background: $surface;
 }
-.explorer__sheet .entity-sheet__head .btn-close { margin-right: 0.25rem; }
 .book-strip__head .explorer__max { margin-left: -0.5rem; }
 @media (max-width: 991.98px) {
-  .explorer__sheet.graph__sheet {
+  .explorer__sheet.graph__sheet,
+  .explorer__entity.graph__sheet {
     display: block;
     overflow: visible;
   }
-  .explorer__sheet > #entity_sheet {
+  .graph__sheet > turbo-frame {
     overflow: visible;
     padding-bottom: 0;
     -webkit-mask-image: none;
@@ -1322,7 +1228,6 @@ $parchment-edge: #D6BA88;
     position: sticky;
     top: 0;
   }
-  .explorer__sheet .entity-sheet__head { top: 34px; }
 }
 // Plein écran d'une autre zone que le chat : le compagnon (rattaché au chat) se retire, il masquerait les outils
 body:has(.explorer.has-max):not(:has(.explorer__chat.is-max)) .companion { display: none; }

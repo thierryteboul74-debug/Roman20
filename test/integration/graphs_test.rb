@@ -17,14 +17,15 @@ class Roman::GraphsTest < ActionDispatch::IntegrationTest
     get book_graph_path(@book)
     assert_response :success
     graph = css_select("[data-controller~=graph]").sole
-    assert_select "turbo-frame#entity_sheet[data-graph-target=sheet]"
+    assert_select ".explorer__entity turbo-frame#entity_sheet[data-graph-target=sheet]:not([src])"
+    assert_select ".explorer__sheet turbo-frame#story_sheet[data-graph-target=storySheet]"
     get graph["data-graph-data-url-value"], params: { types: "character,location", nodes: 20 }
     assert response.parsed_body["nodes"].any?
     get graph["data-graph-entity-url-value"].sub("ENTITY_ID", @fogg.id.to_s)
     assert_response :success
   end
 
-  test "fiche : liens, citation surlignée et voisins à ajouter au graphe" do
+  test "fiche : voisins à ajouter au graphe (double-clic sur l'entité)" do
     get book_entity_path(@book, @fogg), params: { limit: 2 }
     sheet = css_select("turbo-frame#entity_sheet [data-graph-target=entity]").sole
     assert_equal @fogg.id.to_s, sheet["data-entity-id"]
@@ -34,9 +35,6 @@ class Roman::GraphsTest < ActionDispatch::IntegrationTest
     assert_equal ids.uniq, ids
     assert_equal 2, neighbours["edges"].size
     assert neighbours["edges"].all? { |edge| ids.include?(edge["source"]) && ids.include?(edge["target"]) }
-
-    get css_select(".entity-sheet__links a[data-turbo-frame=source_drawer]").first["href"]
-    assert_select ".source-text mark"
   end
 
   test "fiche : questions adaptées au type, les questions déjà résolues d'abord" do
@@ -80,15 +78,6 @@ class Roman::GraphsTest < ActionDispatch::IntegrationTest
     assert_equal expected, response.parsed_body["nodes"].size
   end
 
-  test "fiche : ouverture tirée des résumés, boutons explicites, alias sans bouts de phrase" do
-    get book_entity_path(@book, @fogg)
-    assert_select ".entity-sheet__nature .entity-sheet__role", "héros"
-    assert_select ".entity-sheet__nature .entity-sheet__lead", /s'ouvre aux autres/
-    assert_select "button[data-graph-target=expander][data-action='graph#expand']", /Afficher ses liens/
-    assert_select "button[data-action='graph#hide'][aria-label='Retirer de la carte']", /Retirer/
-    assert_select ".entity-sheet", text: /Développer|Masquer/, count: 0
-  end
-
   test "Explorer : frise escamotable en tête, puis information, chat et carte masquable ; consignes et filtres à la demande" do
     get book_graph_path(@book)
     assert_select ".explorer .explorer__story .book-strip"
@@ -105,7 +94,7 @@ class Roman::GraphsTest < ActionDispatch::IntegrationTest
     assert_select ".book-strip__bookmark[data-book-strip-target=bookmark][aria-pressed=false] i.fa-bookmark"
     assert_select ".book-strip__clear[data-book-strip-target=clear][aria-label='Afficher tout le livre'] i.fa-eraser"
     assert_select ".explorer .explorer__map svg[data-graph-target=svg]"
-    assert_select ".explorer .explorer__sheet turbo-frame#entity_sheet"
+    assert_select ".explorer .explorer__sheet turbo-frame#story_sheet"
     assert_select ".explorer__sheet > .explorer__sheet-toolbar .explorer__max--corner"
     assert_select ".explorer .explorer__chat turbo-frame#explorer_chat"
     # Filtres derrière un bouton discret, en haut à droite de la carte ; ni légende ni mode d'emploi
@@ -128,8 +117,8 @@ class Roman::GraphsTest < ActionDispatch::IntegrationTest
     assert_select ".graph__legend, .book-strip__help:not(:empty)", 0
     # Disposition : frise, puis information, chat et carte, dans cet ordre ; frise escamotable, carte masquable
     assert_select ".explorer[data-controller~=explorer-layout]"
-    zones = css_select(".explorer > .explorer__zone").map { |zone| zone["class"][/explorer__(story|sheet|chat|map)/, 1] }
-    assert_equal %w[story sheet chat map], zones
+    zones = css_select(".explorer > .explorer__zone").map { |zone| zone["class"][/explorer__(story|sheet|chat|map|entity)/, 1] }
+    assert_equal %w[story sheet chat map entity], zones
     assert_select ".book-strip__actions button.explorer__map-toggle[data-action='explorer-layout#toggleMap'][aria-pressed=true]"
     assert_select ".book-strip__actions button.explorer__story-toggle[data-action='explorer-layout#toggleStory'][aria-expanded=true]"
     assert_select ".explorer__map .graph__overlay--end button[data-action='explorer-layout#toggleMap']"
@@ -138,7 +127,8 @@ class Roman::GraphsTest < ActionDispatch::IntegrationTest
     assert_includes actions, "graph:opened->explorer-layout#showSheet"
     assert_includes actions, "exploration:map@window->explorer-layout#expandMap"
     assert_not_includes actions, "chatSubmit"
-    %w[story map sheet chat].each do |zone|
+    assert_select ".explorer__story button[data-action='explorer-layout#maximize']", 0
+    %w[map sheet chat].each do |zone|
       assert_select ".explorer__#{zone} button[data-action='explorer-layout#maximize']", 1
     end
     # Barre latérale redimensionnable
@@ -173,63 +163,38 @@ class Roman::GraphsTest < ActionDispatch::IntegrationTest
     assert_select "turbo-frame#explorer_chat #messages", /Pourquoi ce pari/
   end
 
-  test "fiche : présence, puis nature, puis questions ; meilleurs liens repliés" do
+  test "fiche : seulement son nom, sa présence au fil du roman et les questions à poser" do
     get book_entity_path(@book, @fogg)
+    assert_select ".entity-sheet__head .source-title", /Phileas Fogg/
     sections = css_select(".entity-sheet > .entity-sheet__section")
+    assert_equal 2, sections.size
     assert_match(/Présence au fil du roman/, sections[0].text)
-    assert_includes sections[1]["class"], "entity-sheet__nature"
-    assert_match(/Questions à poser/, sections[2].text)
-    assert_equal "details", sections[3].name
-    assert_nil sections[3]["open"], "liens repliés par défaut"
-    assert_match(/Meilleurs liens/, sections[3].text)
-  end
-
-  test "fiche d'un lieu sans rôle : sa nature" do
-    place = @graph.entities.where(entity_type: "location").first
-    get book_entity_path(@book, place)
-    assert_select ".entity-sheet__nature .entity-sheet__role", "Lieu"
+    assert_match(/Questions à poser/, sections[1].text)
+    assert_select ".entity-sheet__nature, .entity-sheet__actions, .entity-sheet__more, .entity-sheet__links", 0
   end
 
   test "frise : une barre par chapitre ; la zone d'information s'ouvre sur le récit" do
     get book_graph_path(@book)
     chapters = @corpus_chapters = @graph.corpus_version.chapters.where.not(title: Chapter::PREAMBLE_TITLE).order(:position)
     assert_equal chapters.pluck(:position).map(&:to_s), css_select(".book-strip__bar").pluck("data-position")
-    assert_select "turbo-frame#entity_sheet[src=?]", book_story_path(@book)
+    assert_select "turbo-frame#story_sheet[src=?]", book_story_path(@book)
   end
 
   test "le récit : synopsis du livre entier, résumé d'un chapitre, ou des chapitres choisis" do
     get book_story_path(@book)
-    assert_select "turbo-frame#entity_sheet .story-card", /Synopsis/
+    assert_select "turbo-frame#story_sheet .story-card", /Synopsis/
 
     chapter = @graph.corpus_version.chapters.where.not(title: Chapter::PREAMBLE_TITLE).order(:position).first
     get book_story_path(@book, from: chapter.position, to: chapter.position)
     assert_select ".story-card .source-title", /Chapitre/
     assert_select ".story-card", text: /Synopsis/, count: 0
-    assert_select ".story-card .story-panel[data-panel=summary] .story-prose .story-prose__lead", /Résumé/
+    assert_select ".story-card .story-prose .story-prose__lead", /Résumé/
   end
 
-  test "le récit : onglets Résumé, Lieux et Repères de temps sur le bord gauche" do
+  test "le récit : le résumé seul, sans onglets ni consigne" do
     get book_story_path(@book)
-    assert_select ".story-card[data-controller~=story-tabs] > nav.story-tabs[role=tablist]" do
-      assert_select "button.story-tabs__tab[role=tab][data-action='story-tabs#select']", 3
-      assert_select "button[data-tab=summary][aria-selected=true] i.fa-scroll"
-      assert_select "button[data-tab=places][aria-label=Lieux] i.fa-location-dot"
-      assert_select "button[data-tab=time][aria-label='Repères de temps'] i.fa-clock"
-    end
-    assert_select ".story-panel[data-panel=summary]:not([hidden])"
-    assert_select ".story-panel[data-panel=places][hidden]"
-    assert_select ".story-panel[data-panel=time][hidden]"
-
-    chapter = @graph.corpus_version.chapters.leaves.order(:position).first
-    get book_story_path(@book, from: chapter.position, to: chapter.position)
-    summary = Roman::Rag::Retriever.chapter_summaries(@graph.corpus_version).find_by(chapter_id: chapter.id)
-    places = Array(summary.structured&.dig("places_in_order")).compact_blank
-    if places.any?
-      assert_select ".story-panel[data-panel=places] .story-route__place", text: places.first
-    else
-      assert_select ".story-panel[data-panel=places] .story-panel__empty"
-    end
-    assert_select ".story-panel[data-panel=time]"
+    assert_select ".story-card .story-prose"
+    assert_select ".story-tabs, .story-panel, .story-card__hint", 0
   end
 
   test "le récit, plusieurs chapitres : un résumé à la fois, flèches pour passer de l'un à l'autre" do
@@ -259,7 +224,7 @@ class Roman::GraphsTest < ActionDispatch::IntegrationTest
     end
 
     get book_graph_path(@book)
-    assert_select "turbo-frame#entity_sheet[src=?]", book_story_path(@book, bookmark: 1)
+    assert_select "turbo-frame#story_sheet[src=?]", book_story_path(@book, bookmark: 1)
   end
 
   test "fiche limitée aux chapitres choisis" do

@@ -1,9 +1,9 @@
-<%# Fiche d'une entité : dans le turbo-frame à côté du graphe, ou en page entière si on ouvre le lien directement.
-    Ordre : où elle apparaît dans le roman, ce qu'elle est, quoi lui demander ; ses liens sont repliés. %>
+<%# Fiche d'une entité : dans le turbo-frame sous la carte de l'Explorer, ou en page entière si on ouvre le lien
+    directement. Son nom, puis seulement où elle apparaît dans le roman et quoi lui demander.
+    data-neighbours : voisins ajoutés à la carte par un double-clic sur l'entité (graph_controller.js#expand). %>
 <% scope = @details[:scope] %>
 <% best = @details[:edges].first %>
 <% partner = best && @names[best[:source] == @entity[:id] ? best[:target] : best[:source]] %>
-<% links = @details[:edges].first(6) %>
 <div class="page page--narrow">
   <%= link_to "← Explorer", book_graph_path(@book), class: "back-link" %>
   <%= turbo_frame_tag "entity_sheet" do %>
@@ -18,18 +18,6 @@
         </div>
         <button type="button" class="btn-close" aria-label="Fermer la fiche" data-action="graph#close"></button>
       </header>
-      <%# « Afficher ses liens » : son libellé dit ce qui sera ajouté à la carte (graph_controller.js#showExpander) %>
-      <div class="entity-sheet__actions">
-        <button type="button" class="btn btn-primary btn-sm" data-graph-target="expander" data-action="graph#expand"
-                title="Ajouter à la carte les entités auxquelles il est lié">
-          <i class="fa-solid fa-diagram-project" aria-hidden="true"></i> <span>Afficher ses liens</span>
-        </button>
-        <button type="button" class="btn btn-outline-primary btn-sm" data-action="graph#hide"
-                title="Retirer cette entité de la carte (« Réinitialiser » la fait revenir)"
-                aria-label="Retirer de la carte">
-          <i class="fa-regular fa-eye-slash" aria-hidden="true"></i> Retirer
-        </button>
-      </div>
 
       <%# 1. Présence au fil du roman : un clic sur un chapitre affiche son résumé (comme la frise) %>
       <% if (presence = entity_presence(@entity[:chapters])) %>
@@ -54,22 +42,7 @@
         </section>
       <% end %>
 
-      <%# 2. Ce qu'elle est : rôle (synopsis) ou nature, puis une courte description (Roman::EntityPortrait) %>
-      <section class="entity-sheet__section entity-sheet__nature">
-        <p class="entity-sheet__role"><%= @portrait&.dig(:role) || GraphsHelper::ENTITY_TYPE_NAMES[@entity[:type]] %></p>
-        <% if @portrait&.dig(:text) %>
-          <p class="entity-sheet__lead">
-            <%= @portrait[:text] %>
-            <% if @portrait[:chapter].to_s.delete_prefix("Chapitre ").match?(/\A[IVXLCDM]+\z/) %>
-              <span class="text-muted">(ch. <%= @portrait[:chapter].delete_prefix("Chapitre ") %>)</span>
-            <% end %>
-          </p>
-        <% end %>
-        <% aliases = entity_aliases(@entity) %>
-        <% if aliases.any? %><p class="entity-sheet__aliases">Aussi appelé : <%= aliases.join(", ") %></p><% end %>
-      </section>
-
-      <%# 3. Questions à poser : posées aussitôt dans le chat de l'Explorer (explorer_chat_controller.js) %>
+      <%# 2. Questions à poser : posées aussitôt dans le chat de l'Explorer (explorer_chat_controller.js) %>
       <section class="entity-sheet__section">
         <h3>Questions à poser</h3>
         <%# Questions déjà résolues d'abord : leur réponse est conservée, donc gratuite %>
@@ -83,26 +56,6 @@
                         class: "graph-question", form: { data: { turbo_frame: "_top", explorer_ask: true } } %>
         <% end %>
       </section>
-
-      <%# 4. Meilleurs liens : repliés ; chacun avec la citation qui le prouve %>
-      <% if links.any? %>
-        <details class="entity-sheet__section entity-sheet__more">
-          <summary><h3>Meilleurs liens</h3> <span class="exploration__count"><%= links.size %></span></summary>
-          <ul class="entity-sheet__links">
-            <% links.each do |edge| %>
-              <li>
-                <%= @names[edge[:source]] || @entity[:name] %> — <strong><%= edge[:label] %></strong> → <%= @names[edge[:target]] || @entity[:name] %>
-                <% if (quote = edge[:quotes].first) %>
-                  <%= link_to_source "« #{quote[:text].squish.truncate(110, separator: ' ', omission: '…')} »",
-                                     book_passage_path(@book, quote[:chunk_id], evidence: quote[:evidence_id]),
-                                     "data-action": "graph#quote", "data-relation-id": edge[:id],
-                                     "data-chunk-id": quote[:chunk_id] %>
-                <% end %>
-              </li>
-            <% end %>
-          </ul>
-        </details>
-      <% end %>
     </article>
   <% end %>
 </div>

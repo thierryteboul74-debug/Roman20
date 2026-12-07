@@ -1,9 +1,10 @@
 <%# Explorer : GET /books/:book_id/graph (components/_graph.scss).
       - en tête, sur toute la largeur : la frise du récit, une barre par chapitre, pour situer et filtrer l'exploration ;
       - dessous, trois colonnes :
-        1. la zone d'information : fiche de l'élément choisi, sinon « Le récit » ;
+        1. la zone d'information : « Le récit », résumé du livre ou des chapitres choisis ;
         2. un chat pour en parler sans quitter la carte (chats/_panel), avec le même contexte que le Chat ;
-        3. la carte de l'univers (graph_controller.js), qui peut être masquée entièrement.
+        3. la carte de l'univers (graph_controller.js), qui peut être masquée entièrement, dans la moitié haute
+           de sa colonne ; dessous, la fiche de l'élément choisi sur la carte.
     Frise escamotable et carte masquable : explorer_layout_controller.js.
     « Mon exploration » et « Mes questions » sont dans la barre latérale (explorations/_sidebar) ;
     les filtres s'ouvrent à la demande, depuis un bouton posé sur la carte. %>
@@ -30,14 +31,14 @@
     <%= render "graphs/strip", chapters: @chapters, maximize: true %>
   </section>
 
-  <%# 1. Zone d'information : fiche de l'élément choisi ; sinon « Le récit » (synopsis ou résumé des chapitres de la
-         frise, marque-page respecté : stories/show) %>
-  <aside class="explorer__zone explorer__sheet graph__sheet" aria-label="Fiche de l'élément choisi ou résumé du récit">
+  <%# 1. Zone d'information : « Le récit » (synopsis ou résumé des chapitres de la frise, marque-page respecté :
+         stories/show) %>
+  <aside class="explorer__zone explorer__sheet graph__sheet" aria-label="Résumé du récit">
     <div class="explorer__sheet-toolbar">
       <%= render "graphs/maximize", extra_class: "explorer__max--corner" %>
     </div>
-    <%= turbo_frame_tag "entity_sheet", src: book_story_path(@book, bookmark: (1 if @reading_limit)),
-                        data: { graph_target: "sheet", action: "turbo:frame-missing->graph#leave" } %>
+    <%= turbo_frame_tag "story_sheet", src: book_story_path(@book, bookmark: (1 if @reading_limit)),
+                        data: { graph_target: "storySheet", action: "turbo:frame-missing->graph#leave" } %>
   </aside>
 
   <%# 2. En parler : le chat du livre (RAG + graphe), sans quitter la carte %>
@@ -99,6 +100,12 @@
         <i class="fa-solid fa-rotate-left" aria-hidden="true"></i>
       </button>
     </div>
+  </section>
+
+  <%# 4. Fiche de l'élément choisi sur la carte, sous la carte : présence au fil du roman et questions à poser.
+         Visible seulement quand un élément est choisi (classe has-entity, graph_controller.js) %>
+  <section class="explorer__zone explorer__entity graph__sheet" aria-label="Fiche de l'élément choisi">
+    <%= turbo_frame_tag "entity_sheet", data: { graph_target: "sheet", action: "turbo:frame-missing->graph#leave" } %>
   </section>
 </div>
 <%= render "shared/source_drawer" %>

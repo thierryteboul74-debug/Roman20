@@ -3,7 +3,8 @@ import { Controller } from "@hotwired/stimulus"
 // Roman 2.0 : dessin et navigation du graphe d'un livre (SVG, disposition concentrique calculée par d3-force :
 // les entités les plus mentionnées au centre, les autres en périphérie).
 //  - vue initiale : entités les plus mentionnées, liens les plus sûrs entre elles (API JSON) ;
-//  - clic : fiche de l'entité, rendue par Rails dans le turbo-frame « entity_sheet » ;
+//  - clic : fiche de l'entité, rendue par Rails dans le turbo-frame « entity_sheet », sous la carte (classe has-entity) ;
+//  - « Le récit » (résumé des chapitres choisis) : turbo-frame « story_sheet », dans la zone d'information ;
 //  - « Développer » ou double-clic : ajoute les voisins contenus dans la fiche (data-neighbours) ;
 //  - types, nombre d'entités et chapitres (book_strip_controller.js) : le graphe est rechargé ;
 //  - carte du lecteur (exploration_controller.js) : entités visitées, à découvrir, liens parcourus, fil d'Ariane ;
@@ -35,7 +36,7 @@ function svg(name, attributes = {}, parent = null) {
 }
 
 export default class extends Controller {
-  static targets = ["svg", "world", "edges", "nodes", "status", "sheet", "entity", "story", "focus", "trail",
+  static targets = ["svg", "world", "edges", "nodes", "status", "sheet", "storySheet", "entity", "story", "focus", "trail",
                     "count", "range", "typeToggle", "linkCount", "expander", "trailSwitch"]
   static values = {
     dataUrl: String, entityUrl: String, factUrl: String, storyUrl: String,
@@ -454,22 +455,16 @@ export default class extends Controller {
   }
 
   // Chapitres choisis sur la frise (ou sur la présence d'une fiche) : la carte se recharge, la zone d'information
-  // montre leur résumé
+  // montre leur résumé ; la fiche ouverte reste, rechargée pour ces chapitres si l'entité y figure (load)
   changeChapters({ detail }) {
     this.chapters = detail
     this.reloadSoon()
-    if (this.selected !== null) {
-      this.selected = null
-      this.expandWhenLoaded = false
-      this.highlight()
-    }
     this.showStory()
   }
 
   // « Le récit » : synopsis (livre entier), résumé du chapitre ou des chapitres choisis. Marque-page actif : jamais
   // au-delà du dernier chapitre lu (StoriesController)
   showStory() {
-    if (this.selected !== null) return
     const query = new URLSearchParams()
     if (this.chapters) {
       query.set("from", this.chapters.from)
@@ -479,7 +474,7 @@ export default class extends Controller {
       query.set("bookmark", "1")
     }
     const url = `${this.storyUrlValue}?${query}`
-    if (this.sheetTarget.getAttribute("src") !== url) this.sheetTarget.src = url
+    if (this.storySheetTarget.getAttribute("src") !== url) this.storySheetTarget.src = url
   }
 
   reloadSoon() {
@@ -524,6 +519,7 @@ export default class extends Controller {
     // Voisins de tous types : « Afficher ses liens » peut faire apparaître un lieu ou une organisation masqués
     const query = new URLSearchParams({ min_confidence: this.minConfidenceValue,
                                         limit: this.expandLimitValue, ...this.chapterParams })
+    this.element.classList.add("has-entity")
     this.sheetTarget.src = `${this.entityUrlValue.replace("ENTITY_ID", id)}?${query}`
   }
 
@@ -600,15 +596,17 @@ export default class extends Controller {
   }
 
   storyTargetConnected() {
-    this.sheetTarget.scrollTop = 0
+    this.storySheetTarget.scrollTop = 0
   }
 
-  // Fiche fermée : la zone d'information revient au récit
+  // Fiche fermée : sa zone, sous la carte, se libère
   close() {
     this.selected = null
     this.expandWhenLoaded = false
     this.highlight()
-    this.showStory()
+    this.element.classList.remove("has-entity")
+    this.sheetTarget.removeAttribute("src")
+    this.sheetTarget.replaceChildren()
   }
 
   // Réponse sans la fiche attendue (session expirée, graphe retiré) : on affiche la page reçue
@@ -716,9 +714,15 @@ export default class extends Controller {
     const xs = nodes.map((node) => node.x)
     const ys = nodes.map((node) => node.y)
     const [left, right, top, bottom] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)]
+    // L'en-tête posé sur la carte (titre, « Mon parcours ») et les boutons de zoom en masquent le haut et le bas :
+    // on cadre entre les deux
+    const header = this.element.querySelector(".graph__overlay--start")
+    const zoom = this.element.querySelector(".graph__overlay--bottom")
+    const above = header ? header.offsetTop + header.offsetHeight : 0
+    const below = zoom ? this.svgTarget.clientHeight - zoom.offsetTop : 0
     const k = clamp(Math.min(this.svgTarget.clientWidth / (right - left + 160),
-                             this.svgTarget.clientHeight / (bottom - top + 120)), MIN_ZOOM, 1.6)
-    this.view = { k, x: -((left + right) / 2) * k, y: -((top + bottom) / 2) * k }
+                             (this.svgTarget.clientHeight - above - below) / (bottom - top + 60)), MIN_ZOOM, 1.6)
+    this.view = { k, x: -((left + right) / 2) * k, y: -((top + bottom) / 2) * k + (above - below) / 2 }
     this.applyView()
   }
 

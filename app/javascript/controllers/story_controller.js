@@ -29,6 +29,6 @@ export default class extends Controller {
     this.previousTarget.disabled = index === 0
     this.nextTarget.disabled = index === this.chapterTargets.length - 1
     this.countTarget.textContent = `${index + 1} / ${this.chapterTargets.length}`
-    this.element.closest("#entity_sheet")?.scrollTo({ top: 0 })
+    this.element.closest("#story_sheet")?.scrollTo({ top: 0 })
   }
 }
