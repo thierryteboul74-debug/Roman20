@@ -8,6 +8,30 @@ namespace :roman do
            "≈ #{step.cost_usd.round(6)} $ (plafond #{step.max_cost_usd.round(6)} $)"
     end
     puts "TOTAL estimé ≈ #{result.total_usd} $ (plafond #{result.max_usd} $)"
+    audit = result.structure_audit
+    source = result.structure_source == "outline" ? "signets du PDF" : "titres du texte"
+    puts "Structure : #{RomanPipeline::StructureAudit::LEVEL_LABELS.fetch(audit.level)} (#{audit.score}/100), d'après les #{source}"
+    audit.anomalies.each { |anomaly| puts "  - #{anomaly.message}" }
+  end
+
+  desc "Qualité du découpage structurel de chaque livre (dernière version de corpus), sans appel IA ; " \
+       "les livres mal découpés en premier. BOOK_ID facultatif (détail des sections suspectes)"
+  task structure_audit: :environment do
+    books = ENV["BOOK_ID"] ? Book.where(id: ENV["BOOK_ID"]) : Book.all
+    rows = books.filter_map do |book|
+      corpus = book.corpus_versions.order(:version).last
+      [book, corpus, Roman::CorpusReport.new(corpus).structure_audit] if corpus
+    end
+    rows.sort_by { |_, _, audit| audit.score }.each do |book, corpus, audit|
+      label = RomanPipeline::StructureAudit::LEVEL_LABELS.fetch(audit.level)
+      puts format("%3d/100  %-22s  %s (livre #%d, corpus v%d) : %d sections dont %d vides",
+                  audit.score, label, book.title, book.id, corpus.version, audit.leaf_count, audit.stub_count)
+      audit.anomalies.each { |anomaly| puts "         - #{anomaly.message}" }
+      next unless ENV["BOOK_ID"]
+
+      titles = corpus.chapters.pluck(:title)
+      audit.flagged.sort.each { |index, reason| puts "         ##{index} #{titles[index]} → #{reason}" }
+    end
   end
 
   desc "Pipeline complet sans intervention : PDF -> corpus -> embeddings -> graphe -> activation (BOOK_ID, PDF ; LIMIT, ACTIVATE=1 facultatifs)"

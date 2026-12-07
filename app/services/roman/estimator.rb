@@ -5,7 +5,8 @@
 module Roman
   class Estimator
     Step = Struct.new(:label, :model, :calls, :input_tokens, :cost_usd, :max_cost_usd, :duration_s, keyword_init: true)
-    Result = Struct.new(:pages, :chapters, :chunks, :chunk_stats, :steps, :sha256, keyword_init: true) do
+    Result = Struct.new(:pages, :chapters, :chunks, :chunk_stats, :steps, :sha256, :structure_audit, :structure_source,
+                        keyword_init: true) do
       def total_usd = steps.sum(&:cost_usd).round(4)
       def max_usd = steps.sum(&:max_cost_usd).round(4)
       # Durée murale estimée (appels parallèles compris) + extraction et découpage locaux.
@@ -27,12 +28,15 @@ module Roman
       chunks = RomanPipeline::Chunker.new.build_document(document[:cleaned_text], pages: document[:pages],
                                                                                   sections: document[:sections])
       by_level = chunks.group_by { |c| c[:level] }
+      chapters = document[:sections].map do |s|
+        { title: s[:title].to_s, kind: (s[:kind] || :chapter).to_s, parent_index: s[:parent_index],
+          has_body: s[:has_body] != false, chars: s[:canonical_end_char] - s[:canonical_start_char],
+          preamble: s[:title] == Chapter::PREAMBLE_TITLE }
+      end
       Result.new(
         pages: document[:pages].size, sha256: Digest::SHA256.file(@pdf_path).hexdigest,
-        chapters: document[:sections].map do |s|
-          { title: s[:title].to_s, kind: (s[:kind] || :chapter).to_s, parent_index: s[:parent_index],
-            has_body: s[:has_body] != false, chars: s[:canonical_end_char] - s[:canonical_start_char] }
-        end,
+        chapters: chapters, structure_audit: RomanPipeline::StructureAudit.call(chapters),
+        structure_source: document[:structure_source],
         chunks: Chunk::LEVELS.index_with { |level| Array(by_level[level]).size },
         chunk_stats: Chunk::LEVELS.index_with { |level| stats(Array(by_level[level]).map { |c| c[:text].length }) },
         steps: [embeddings(by_level["micro"].to_a), extraction(by_level["micro"].to_a),

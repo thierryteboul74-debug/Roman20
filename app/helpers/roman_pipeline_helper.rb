@@ -44,6 +44,23 @@ module RomanPipelineHelper
     tag.span(label || STATUS_LABELS.fetch(status.to_sym, status.to_s), class: "pipeline-status pipeline-status--#{status}")
   end
 
+  # Alerte de qualité du découpage structurel (rien si la structure est fiable). Le premier motif au survol.
+  STRUCTURE_LEVEL_STATUS = { warning: :partial, poor: :failed }.freeze
+
+  def pipeline_structure_alert(audit)
+    return if audit.nil? || audit.good? || audit.leaf_count.zero?
+
+    tag.span(RomanPipeline::StructureAudit::LEVEL_LABELS.fetch(audit.level),
+             class: "pipeline-status pipeline-status--#{STRUCTURE_LEVEL_STATUS.fetch(audit.level)}",
+             title: audit.anomalies.first&.message)
+  end
+
+  def roman_structure_badge(audit)
+    status = audit.good? ? :done : STRUCTURE_LEVEL_STATUS.fetch(audit.level)
+    tag.span("#{RomanPipeline::StructureAudit::LEVEL_LABELS.fetch(audit.level)} · #{audit.score}/100",
+             class: "rds-status rds-status--#{status}")
+  end
+
   def pipeline_steps(steps)
     tag.span(class: "pipeline-steps", role: "img",
              aria: { label: steps.map { |step| "#{step.label} : #{STATUS_LABELS.fetch(step.status.to_sym, step.status)}" }.join(", ") }) do

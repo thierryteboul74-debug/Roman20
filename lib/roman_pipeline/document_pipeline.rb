@@ -2,6 +2,8 @@ require "digest"
 unless defined?(Rails)
   require_relative "pdf_extractor"
   require_relative "text_cleaner"
+  require_relative "structure_audit"
+  require_relative "pdf_outline"
   require_relative "structure_parser"
   require_relative "chunker"
 end
@@ -61,7 +63,10 @@ module RomanPipeline
         cleaned_text: cleaned_text,
         pages: pages
       }
-      document[:sections] = StructureParser.parse_document(cleaned_text, pages)
+      # Signets du PDF et heuristiques sur le texte : le meilleur découpage est retenu (StructureParser.segment).
+      segmentation = StructureParser.segment(cleaned_text, pages, outline: PdfOutline.read(pdf_path))
+      document[:sections] = segmentation[:sections]
+      document[:structure_source] = segmentation[:source]
       document
     end
 

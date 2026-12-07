@@ -21,6 +21,18 @@ class StructureParserTest < ActiveSupport::TestCase
     RomanPipeline::StructureParser.parse_document(text, pages)
   end
 
+  def pages_for(page_texts)
+    text = +""
+    pages = page_texts.each_with_index.map do |page_text, index|
+      start_char = text.length
+      text << page_text
+      page = { page: index + 1, cleaned_text: page_text, cleaned_start_char: start_char, cleaned_end_char: text.length }
+      text << "\n\n" unless index == page_texts.length - 1
+      page
+    end
+    [text, pages]
+  end
+
   def titles(text)
     parse(text).map { |s| s[:title] }
   end
@@ -253,7 +265,150 @@ class StructureParserTest < ActiveSupport::TestCase
     assert_equal ["PREMIERE PARTIE", "I", "II", "DEUXIEME PARTIE", "I", "II"], titles(text)
   end
 
+  PROSE = "Il marchait lentement vers la porte du silo, sans se retourner une seule fois.\n" * 4
+  Entry = RomanPipeline::PdfOutline::Entry
+
+  def segment_pages(page_texts, outline: nil)
+    text = +""
+    pages = page_texts.each_with_index.map do |page_text, index|
+      start_char = text.length
+      text << page_text
+      page = { page: index + 1, cleaned_text: page_text, cleaned_start_char: start_char, cleaned_end_char: text.length }
+      text << "\n\n" unless index == page_texts.length - 1
+      page
+    end
+    RomanPipeline::StructureParser.segment(text, pages, outline: outline)
+  end
+
+  def entry(title, page, depth: 0, children: 0) = Entry.new(title: title, page: page, depth: depth, children: children)
+
+  test "Wool : sommaire « Chapter N » et corps en numéros nus, la dernière entrée suivie des pages liminaires" do
+    sections = parse_pages([
+      "Contents\n\nChapter 1\nChapter 2: Present Time\nChapter 3\n",
+      "About the Book\n\n#{PROSE}",
+      "1\n\n#{PROSE}", "2\n\n#{PROSE}", "3\n\n#{PROSE}"
+    ])
+
+    assert_equal %w[Contents 1 2 3], sections.map { |s| s[:title] }
+    assert_match "About the Book", sections[0][:text], "les pages liminaires restent avec le sommaire"
+  end
+
+  test "sommaire en fin de livre, avec numéros de page et sans intitulé : une seule section « Table des matières »" do
+    sections = parse_pages([
+      "Chapter 1: The Start\n\n#{PROSE}", "Chapter 2: The Road\n\n#{PROSE}", "Chapter 3: The End\n\n#{PROSE}",
+      "Chapter 1: The Start 3\nChapter 2: The Road 9\nChapter 3: The End 14\n"
+    ])
+
+    assert_equal ["Chapter 1: The Start", "Chapter 2: The Road", "Chapter 3: The End", "Table des matières"],
+                 sections.map { |s| s[:title] }
+    assert_nil sections.last[:parent_index]
+  end
+
+  test "Two Towers : « BOOK THREE » et le premier chapitre en haut de page appartiennent au corps, pas au sommaire" do
+    sections = parse_pages([
+      "1\n2\n3\n", "BOOK THREE\n",
+      "Chapter 1\n\nTHE DEPARTURE OF BOROMIR\n\n#{PROSE}", "Chapter 2\n\nTHE RIDERS OF ROHAN\n\n#{PROSE}"
+    ])
+
+    assert_equal ["Début de l'œuvre", "BOOK THREE", "Chapter 1 — THE DEPARTURE OF BOROMIR", "Chapter 2 — THE RIDERS OF ROHAN"],
+                 sections.map { |s| s[:title] }
+    assert_equal :part, sections[1][:kind]
+    assert_equal [1, 1], sections[2..3].map { |s| s[:parent_index] }
+  end
+
+  test "le sommaire guide le découpage : un intitulé du corps non reconnu est retrouvé en haut de page" do
+    parser = RomanPipeline::StructureParser.new(*pages_for([
+      "Contents\nChapter 1: The Silo\nChapter 2: The Mayor\nChapter 3: The Mechanic\n",
+      "The Silo\n\n#{PROSE}", "The Mayor\n\n#{PROSE}", "The Mechanic\n\n#{PROSE}"
+    ]))
+
+    assert_equal ["Contents", "The Silo", "The Mayor", "The Mechanic"], parser.sections.map { |s| s[:title] }
+    assert_equal [3, 3], parser.table_of_contents_concordance
+  end
+
+  test "un appel de note isolé au milieu d'une page n'est pas pris pour un chapitre annoncé par le sommaire" do
+    sections = parse_pages([
+      "Sommaire\nChapitre 1\nChapitre 2\nChapitre 3\n",
+      "#{PROSE}\n1\n\n#{PROSE}", "#{PROSE}\n2\n#{PROSE}"
+    ])
+
+    assert_equal ["Sommaire"], sections.map { |s| s[:title] }
+  end
+
+  test "Prime Time : titre collé au texte en haut de page" do
+    sections = parse_pages([
+      "PRIME TIME\n", "Prologue Aujourd’hui, la mer était d’un gris opaque, veinée d’ourlets d’écume.\n#{PROSE}",
+      "#{PROSE}", "Épilogue Toujours la même, jamais la même, la mer venait et repartait.\n#{PROSE}"
+    ])
+
+    assert_equal ["Début de l'œuvre", "Prologue", "Épilogue"], sections.map { |s| s[:title] }
+    assert sections[1][:text].start_with?("Prologue Aujourd’hui"), "le texte du prologue est conservé"
+  end
+
+  test "Nexus : les intertitres des notes de fin reprenant les chapitres restent dans « Notes »" do
+    sections = parse_pages([
+      "PROLOGUE\n\n#{PROSE}", "CHAPTER 1\n\n#{PROSE}", "CHAPTER 2\n\n#{PROSE}",
+      "Notes\n\nPROLOGUE\n\n1. Harari, Sapiens, 2014.\n",
+      "CHAPTER 1: WHAT IS INFORMATION?\n\n1. Shannon, A Mathematical Theory, 1948.\n",
+      "CHAPTER 2: STORIES\n\n1. Dunbar, Grooming, 1996.\n"
+    ])
+
+    assert_equal ["PROLOGUE", "CHAPTER 1", "CHAPTER 2", "Notes"], sections.map { |s| s[:title] }
+  end
+
+  test "une section réduite à son titre rejoint la suivante ; un chapitre court mais rédigé est conservé" do
+    sections = parse_pages([
+      "I\n\n#{PROSE}", "II\n\nRéveil…\n\nC’était bien un petit chat, après tout.\n", "III\n\n#{PROSE}",
+      "Cartes\n", "Remerciements\n\n#{PROSE}"
+    ])
+
+    assert_equal %w[I II III Remerciements], sections.map { |s| s[:title] }
+    assert sections.last[:text].start_with?("Cartes"), "la section vide est fusionnée avec la suivante"
+  end
+
+  test "parties anglaises et variantes : « Part 1 – Holston », « BOOK FOUR » ; « Part of » en prose n'en est pas une" do
+    text = "Part 1 – Holston\n\n1\n\nPart of the problem was the silo itself.\n\n2\n\nHe climbed again.\n" \
+           "\nBOOK FOUR\n\n1\n\nAnother morning.\n\n2\n\nThe end of the climb.\n"
+    sections = parse(text)
+
+    assert_equal ["Part 1 – Holston", "1", "2", "BOOK FOUR", "1", "2"], sections.map { |s| s[:title] }
+    assert_equal %i[part chapter chapter part chapter chapter], sections.map { |s| s[:kind] }
+  end
+
+  test "signets du PDF : pièces liminaires écartées, parties imbriquées, épilogue hors partie, titre situé dans sa page" do
+    outline = [entry("Cover", 1), entry("Contents", 1), entry("Part 1 – Holston", 2, children: 2),
+               entry("Chapter 1", 2, depth: 1), entry("Chapter 2", 3, depth: 1), entry("Chapter 3", 4), entry("Epilogue", 5)]
+    result = segment_pages(["Contents\nPart 1\n", "Part 1 – Holston\n\nChapter 1\n\n#{PROSE}", "Chapter 2\n\n#{PROSE}",
+                            "Chapter 3\n\n#{PROSE}", "Epilogue\n\n#{PROSE}"], outline: outline)
+    sections = result[:sections]
+
+    assert_equal "outline", result[:source]
+    assert_equal ["Début de l'œuvre", "Part 1 – Holston", "Chapter 1", "Chapter 2", "Chapter 3", "Epilogue"],
+                 sections.map { |s| s[:title] }
+    assert_equal [nil, nil, 1, 1, nil, nil], sections.map { |s| s[:parent_index] }
+    assert sections[2][:text].start_with?("Chapter 1"), "le chapitre commence à son titre, pas en haut de page"
+  end
+
+  test "signets à plat : « BOOK I » au même niveau que ses chapitres les regroupe" do
+    outline = [entry("Prologue", 1), entry("BOOK I", 2), entry("Chapter 1", 3), entry("Chapter 2", 4)]
+    sections = segment_pages(["Prologue\n\n#{PROSE}", "BOOK I\n", "Chapter 1\n\n#{PROSE}", "Chapter 2\n\n#{PROSE}"],
+                             outline: outline)[:sections]
+
+    assert_equal [%w[Prologue chapter], ["BOOK I", "part"], ["Chapter 1", "chapter"], ["Chapter 2", "chapter"]],
+                 sections.map { |s| [s[:title], s[:kind].to_s] }
+    assert_equal [nil, nil, 1, 1], sections.map { |s| s[:parent_index] }
+  end
+
+  test "arbitrage : signets trop grossiers ou inutilisables, le découpage du texte est conservé" do
+    pages = (1..9).map { |n| "Chapitre #{n}\n\n#{PROSE}" }
+
+    assert_equal "text", segment_pages(pages, outline: [entry("Le livre", 1)])[:source]
+    coarse = [entry("Début", 1), entry("Milieu", 4), entry("Fin", 7)]
+    assert_equal "text", segment_pages(pages, outline: coarse)[:source]
+    assert_equal "text", segment_pages(pages)[:source]
+  end
+
   test "la version du découpage change (les corpus découpés avant restent identifiables)" do
-    assert_equal "section-boundaries/5", RomanPipeline::StructureParser::VERSION
+    assert_equal "section-boundaries/6", RomanPipeline::StructureParser::VERSION
   end
 end
