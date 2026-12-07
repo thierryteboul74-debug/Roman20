@@ -1,0 +1,18 @@
+<%# Une notification. Variables : notification, unread (true si elle vient d'arriver) %>
+<% book = "« #{notification.book_title} »#{", #{notification.book_author}" if notification.book_author.present?}" %>
+<li class="<%= class_names("notification", "is-unread": unread) %>">
+  <% if notification.book_deleted? %>
+    <i class="fa-regular fa-trash-can notification__icon" aria-hidden="true"></i>
+    <div class="notification__body">
+      <p class="notification__text">Le livre <strong><%= book %></strong> a été supprimé du Catalogue.</p>
+      <p class="notification__sub">Il n'est plus dans ta bibliothèque.</p>
+    </div>
+  <% else %>
+    <i class="fa-regular fa-circle-xmark notification__icon" aria-hidden="true"></i>
+    <div class="notification__body">
+      <p class="notification__text">Ta demande de suppression du livre <strong><%= book %></strong> a été refusée.</p>
+      <p class="notification__sub">Le livre reste disponible dans le Catalogue.</p>
+    </div>
+  <% end %>
+  <span class="notification__date"><%= notification.created_at.strftime("%d/%m/%Y") %></span>
+</li>

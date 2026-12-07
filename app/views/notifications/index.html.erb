@@ -1,0 +1,22 @@
+<%# Notifications du lecteur — GET /notifications (@notifications et @unread_ids viennent de NotificationsController#index) %>
+<% content_for :title, "Notifications" %>
+<div class="page page--narrow">
+  <div class="page-head">
+    <div>
+      <h1 class="page-title">Notifications</h1>
+      <p class="page-lead">Ce qui est arrivé aux livres de ta bibliothèque et à tes demandes.</p>
+    </div>
+  </div>
+
+  <% if @notifications.empty? %>
+    <div class="empty-state">
+      <p>Aucune notification pour le moment.</p>
+    </div>
+  <% else %>
+    <ul class="notification-list">
+      <% @notifications.each do |notification| %>
+        <%= render "notifications/notification", notification: notification, unread: @unread_ids.include?(notification.id) %>
+      <% end %>
+    </ul>
+  <% end %>
+</div>

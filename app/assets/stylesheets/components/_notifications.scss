@@ -1,0 +1,52 @@
+// Onglet Notifications : le rond (.app-navbar__badge) est défini avec la page Maintenance
+.app-navbar__tab--notifications {
+  position: relative;
+}
+
+// Page Notifications : une ligne par notification, les nouvelles sont mises en avant
+.notification-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.notification {
+  display: flex;
+  align-items: flex-start;
+  gap: 1rem;
+  padding: 1rem 1.25rem;
+  border: 1px solid $line;
+  border-radius: 12px;
+  background: $surface;
+  &.is-unread {
+    border-color: $prune;
+    background: rgba($prune, 0.06);
+  }
+  &__icon {
+    flex: 0 0 auto;
+    margin-top: 0.2rem;
+    color: $muted;
+  }
+  &.is-unread &__icon {
+    color: $danger-ink;
+  }
+  &__body {
+    flex: 1 1 auto;
+  }
+  &__text,
+  &__sub {
+    margin: 0;
+  }
+  &__sub {
+    margin-top: 0.25rem;
+    color: $muted;
+    font-size: 0.9rem;
+  }
+  &__date {
+    flex: 0 0 auto;
+    color: $muted;
+    font-size: 0.85rem;
+  }
+}

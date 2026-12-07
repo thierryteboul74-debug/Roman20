@@ -3,6 +3,8 @@ class BooksController < ApplicationController
   before_action :set_book, only: %i[show universe analysis analysis_progress cover edit update]
   # Suppression définitive : un admin peut viser n'importe quel livre, même en cours d'import
   before_action :set_book_for_deletion, only: %i[confirm_destroy destroy]
+   # En-tête de la fiche : bouton de suppression et bandeau « demande en cours »
+  before_action :load_pending_deletion_request, only: %i[show universe]
 
   # GET /books : affiche la bibliothèque personnelle (les livres que le lecteur a ajoutés ou importés)
   def index
@@ -151,7 +153,8 @@ class BooksController < ApplicationController
                          status: :see_other
     end
 
-    Roman::BookPurge.call(@book)
+     # Supprime le livre, prévient les lecteurs et clôt la demande de suppression éventuelle
+    BookDeletion.call(@book, admin: current_user)
     redirect_to books_path, notice: "« #{@book.title} » a été supprimé définitivement.", status: :see_other
   rescue Roman::BookPurge::Refused => e
     redirect_to confirm_destroy_book_path(@book), alert: e.message, status: :see_other
@@ -163,6 +166,11 @@ class BooksController < ApplicationController
   def set_book
     scope = current_user.admin? ? Book : Book.visible_to(current_user)
     @book = scope.find(params[:id])
+  end
+
+  # Demande de suppression en attente pour ce livre (il n'y en a qu'une, garantie par la base)
+  def load_pending_deletion_request
+    @pending_deletion_request = @book.deletion_requests.pending.includes(:user).first
   end
 
   def set_book_for_deletion

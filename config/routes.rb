@@ -50,6 +50,9 @@ Rails.application.routes.draw do
       end
     end
 
+    # Demande de suppression du livre par un lecteur ; un administrateur la traite ensuite
+    resources :deletion_requests, only: [:create] # POST /books/:book_id/deletion_requests
+
     # index     GET    /books
     # show      GET    /books/:id
     # new       GET    /books/new
@@ -103,6 +106,17 @@ Rails.application.routes.draw do
 
   # Roman 2.0 : tableau de bord du pipeline (livres de l'utilisateur et état de leur traitement)
   get "pipeline", to: "pipelines#index"
+  # Notifications du lecteur : livre supprimé, demande refusée
+  resources :notifications, only: [:index] # GET /notifications
+  # Maintenance (administrateur) : demandes de suppression de livres en attente
+  get "maintenance", to: "maintenance#index"
+  # Traiter une demande de suppression (administrateur) : la voir, supprimer le livre ou refuser
+  resources :deletion_requests, only: [:show] do
+    member do
+      post :approve # supprime le livre, prévient les lecteurs, clôt la demande
+      post :refuse  # refuse la demande, prévient le lecteur qui l'a faite
+    end
+  end
   # Roman 2.0 : données JSON de la page du graphe (utilisateurs connectés)
   namespace :api, defaults: { format: :json } do
     namespace :v1 do

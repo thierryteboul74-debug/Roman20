@@ -5,13 +5,10 @@
 
 <div class="page universe universe--merged">
 
-  <%= link_to books_path, class: "back-link" do %>
-    <i class="fa-solid fa-arrow-left"></i>
-    Bibliothèque
-  <% end %>
+  <%= render "books/topbar", book: @book, pending: @pending_deletion_request %>
 
   <%# ================================================== %>
-  <%# ZONE A — Présentation du livre                       %>
+  <%# ZONE A — Présentation du livre %>
   <%# ================================================== %>
 
   <section class="universe-hero">
@@ -164,7 +161,7 @@
   </section>
 
   <%# ================================================== %>
-  <%# ZONE B — Que faire maintenant ?                     %>
+  <%# ZONE B — Que faire maintenant ? %>
   <%# ================================================== %>
 
   <div class="<%= class_names(
@@ -257,7 +254,7 @@
     </section>
 
     <%# ================================================== %>
-    <%# ZONE C — Historique des explorations                 %>
+    <%# ZONE C — Historique des explorations %>
     <%# ================================================== %>
 
     <section class="universe-resume"
@@ -337,7 +334,7 @@
   </div>
 
   <%# ================================================== %>
-  <%# ZONE D — Administration                             %>
+  <%# ZONE D — Administration %>
   <%# ================================================== %>
 
   <% can_view_chapters = policy(:corpus_exploration).show? && @book.active_graph_version %>
@@ -380,7 +377,7 @@
   <% end %>
 
   <%# ================================================== %>
-  <%# ZONE E — Suggestions                                %>
+  <%# ZONE E — Suggestions %>
   <%# ================================================== %>
 
   <% if @same_author_books.any? %>
@@ -405,23 +402,5 @@
 
   <% end %>
 
-  <%# Suppression définitive — administrateur uniquement %>
-  <% if policy(@book).destroy? %>
-
-    <div class="book-danger">
-
-      <%= link_to confirm_destroy_book_path(@book),
-            class: "btn btn-quiet-danger" do %>
-
-        <i class="fa-regular fa-trash-can"
-           aria-hidden="true"></i>
-
-        Supprimer définitivement…
-
-      <% end %>
-
-    </div>
-
-  <% end %>
 
 </div>

@@ -1,9 +1,7 @@
 <%# Page de détail d'un livre : GET /books/:id %>
 <%# @book vient de BooksController#show (rempli par set_book) %>
 <div class="page">
-  <%= link_to books_path, class: "back-link" do %>
-    <i class="fa-solid fa-arrow-left"></i> Bibliothèque
-  <% end %>
+  <%= render "books/topbar", book: @book, pending: @pending_deletion_request %>
 
   <section class="book-hero">
     <div class="book-hero__cover-wrap">
@@ -115,14 +113,4 @@
     </section>
   <% end %>
 
-
-  <%# Supprimer définitivement (admin) : retire le livre du Catalogue et l'efface de la base, pour tous les lecteurs.
-      Ne pas confondre avec « retirer de ma bibliothèque ». La page de confirmation liste ce qui sera effacé. %>
-  <% if policy(@book).destroy? %>
-    <div class="book-danger">
-      <%= link_to confirm_destroy_book_path(@book), class: "btn btn-quiet-danger" do %>
-        <i class="fa-regular fa-trash-can"></i> Supprimer définitivement…
-      <% end %>
-    </div>
-  <% end %>
 </div>
