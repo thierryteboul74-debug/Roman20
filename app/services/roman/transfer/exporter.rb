@@ -34,6 +34,7 @@ module Roman
           source: { book_title: @book.title, author: [@book.author&.first_name, @book.author&.last_name].compact.join(" "),
                     corpus_version_id: @corpus.id, graph_version_id: @graph.id,
                     schema_version: ActiveRecord::Base.connection_pool.migration_context.current_version },
+          book: BookSheet.dump(@book),
           predicates: Predicate.where(id: Relation.where(graph_scope).select(:predicate_id)).order(:code)
                                .map { |p| p.attributes.slice("code", "label", "category", "is_symmetric") },
           tables: {

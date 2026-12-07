@@ -2,6 +2,8 @@
 # pas repayer le pipeline (embeddings, résumés, extraction du graphe).
 #
 # Contenu d'un export (fichier JSON compressé, .roman.json.gz) :
+#   - la fiche du livre (Transfer::BookSheet) : titre, auteur, métadonnées, genres, couvertures ; à l'import,
+#     le livre est créé s'il n'existe pas déjà (même titre) dans la base d'arrivée ;
 #   - la version de corpus scellée du graphe actif : texte, chapitres, chunks macro/méso/micro et embeddings ;
 #   - les résumés de ce corpus (chapitres, épisodes macro, synopsis) ;
 #   - le graphe actif : extractions, entités, alias, mentions, relations et preuves ;
