@@ -5,7 +5,8 @@
   <% descriptions = {
        "pdf" => "Le fichier déposé, identifié par son empreinte SHA-256 (un même PDF n'est traité qu'une fois).",
        "nettoyage" => "Texte extrait page par page, puis nettoyé : en-têtes, numéros de page, césures, espaces.",
-       "structure" => "Découpage en sections (chapitres) ; la section avant le chapitre I est le préambule.",
+       "structure" => "Découpage en sections (chapitres) ; la section avant le chapitre I est le préambule. " \
+                      "Le paratexte d'édition (page de titre, sommaire, notice de l'éditeur) n'est pas indexé.",
        "chunks" => "Trois niveaux emboîtés : macro (≈ 5 500 car.), méso (≈ 2 200), micro (≈ 950).",
        "embeddings" => "Un vecteur par micro-chunk : la recherche par le sens (RAG).",
        "resumes" => "Résumé de chaque chapitre, de chaque épisode (chunk macro) et synopsis du livre.",

@@ -4,7 +4,8 @@
 #  - les résumés d'épisodes (chunks macro) de chaque chapitre (passe épisodes) ;
 #  - le texte des micro-chunks de chaque chapitre (passe preuves) ;
 #  - les personnages du graphe, pour que le modèle écrive leurs noms comme le graphe.
-# Le préambule (page de titre, sommaire) est exclu : il résume toute l'intrigue sans rien raconter.
+# Le préambule (page de titre, sommaire) est exclu : il résume toute l'intrigue sans rien raconter ; le paratexte
+# d'édition (notice de l'éditeur, copyright, guide de lecture) aussi : il ne raconte rien de l'histoire.
 module Roman
   module Narrative
     class StoryMaterial
@@ -35,7 +36,7 @@ module Roman
         @chapters ||= begin
           summaries = Roman::Rag::Retriever.chapter_summaries(@corpus).chapters.index_by(&:chapter_id)
           episodes = episodes_by_chapter
-          @corpus.chapters.order(:position).reject(&:preamble?).filter_map do |chapter|
+          @corpus.chapters.order(:position).reject(&:outside_story?).filter_map do |chapter|
             summary = summaries[chapter.id]
             next if summary.nil? && episodes[chapter.id].blank?
 

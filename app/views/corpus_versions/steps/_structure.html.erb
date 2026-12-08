@@ -23,11 +23,13 @@
     <% @corpus.chapters.each_with_index do |chapter, index| %>
       <% counts = %w[macro meso micro].map { |l| chunk_counts[[chapter.id, l]].to_i } %>
       <% anomaly = audit.reason_for(index) %>
-      <tr class="<%= class_names('table-warning': chapter.preamble?, 'table-light fw-semibold': chapter.part?, 'table-danger': anomaly) %>">
+      <tr class="<%= class_names('table-warning': chapter.outside_story?, 'table-light fw-semibold': chapter.part?, 'table-danger': anomaly) %>">
         <td><%= chapter.position %></td>
         <td class="<%= 'ps-4' if chapter.parent_id.present? %>">
           <%= chapter.title %>
           <% if chapter.preamble? %><span class="badge text-bg-warning">préambule (exclu du marque-page)</span><% end %>
+          <% if chapter.paratext? %><span class="badge text-bg-warning">paratexte d'édition (hors récit)</span><% end %>
+          <% if chapter.leaf? && counts.none?(&:positive?) %><span class="badge text-bg-light">non indexé</span><% end %>
           <% if chapter.part? %><span class="badge text-bg-secondary">partie</span><% end %>
           <% if anomaly %><span class="badge text-bg-danger"><%= anomaly %></span><% end %>
         </td>

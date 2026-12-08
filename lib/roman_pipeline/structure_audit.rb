@@ -3,7 +3,8 @@ module RomanPipeline
   # sans appel IA et sans relire le PDF : utilisable avant traitement (analyse gratuite) comme après
   # (version de corpus en base, via Roman::CorpusReport#structure_audit).
   #
-  # Entrée : sections [{ title:, kind: "chapter"|"part", chars:, parent_index:, preamble: }] dans l'ordre du livre.
+  # Entrée : sections [{ title:, kind: "chapter"|"part", chars:, parent_index:, preamble:, paratext: }] dans l'ordre
+  # du livre.
   # Sortie : score 0–100 explicable, niveau (:good / :warning / :poor), anomalies, sections suspectes.
   #
   # Anomalies détectées (constatées sur Wool, Prime Time, The Two Towers, Nexus, The Power of Play…) :
@@ -13,7 +14,8 @@ module RomanPipeline
   #                        (sommaire + corps) ou parties non reconnues ;
   #  - part_as_chapter   : titre de partie (« DEUXIEME PARTIE », « BOOK FOUR ») typé comme un chapitre ;
   #  - stub_section      : section isolée quasi vide (titre seul, « Notes » vide…).
-  # Les parties (kind "part") et le préambule « Début de l'œuvre » sont exclus des contrôles de taille.
+  # Les parties (kind "part"), le préambule « Début de l'œuvre » et le paratexte d'édition (table des matières,
+  # notice de l'éditeur : StructureParser#paratext?) sont exclus des contrôles de taille.
   class StructureAudit
     VERSION = "structure-audit/1"
 
@@ -46,7 +48,7 @@ module RomanPipeline
     def self.for_parser_sections(sections)
       call(sections.map do |s|
         { title: s[:title], kind: s[:kind].to_s, chars: s[:canonical_end_char] - s[:canonical_start_char],
-          parent_index: s[:parent_index], preamble: s[:title] == PREAMBLE_TITLE }
+          parent_index: s[:parent_index], preamble: s[:title] == PREAMBLE_TITLE, paratext: s[:paratext] == true }
       end)
     end
 
@@ -65,7 +67,7 @@ module RomanPipeline
 
     private
 
-    def leaves = (@leaves ||= @sections.reject { |s| s[:kind].to_s == "part" || s[:preamble] })
+    def leaves = (@leaves ||= @sections.reject { |s| s[:kind].to_s == "part" || s[:preamble] || s[:paratext] })
     def stubs = (@stubs ||= leaves.select { |s| s[:chars].to_i < STUB_CHARS })
     def part_like?(section) = section[:kind].to_s != "part" && section[:title].to_s.strip.match?(PART_TITLE)
     def total_chars = (@total_chars ||= leaves.sum { |s| s[:chars].to_i })
@@ -77,7 +79,7 @@ module RomanPipeline
         @sections.each do |s|
           next if s[:kind].to_s == "part"
 
-          if s[:chars].to_i < STUB_CHARS && !s[:preamble]
+          if s[:chars].to_i < STUB_CHARS && !s[:preamble] && !s[:paratext]
             runs.last << s[:index]
           elsif runs.last.any?
             runs << []

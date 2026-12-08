@@ -94,6 +94,7 @@
             <td class="<%= 'ps-4' if chapter[:parent_index] %>">
               <%= chapter[:title] %>
               <% if chapter[:kind] == "part" %><span class="badge text-bg-secondary">partie</span><% end %>
+              <% if chapter[:paratext] %><span class="badge text-bg-warning">paratexte d'édition (non indexé)</span><% end %>
               <% if anomaly %><span class="badge text-bg-danger"><%= anomaly %></span><% end %>
             </td>
             <td class="text-end"><%= roman_number(chapter[:chars]) %></td>

@@ -28,8 +28,10 @@ module Roman
         existing = @corpus.corpus_summaries.for_prompt(@sha)
         missing = @corpus.chapters.includes(:children).where.not(id: existing.where(level: "chapter").select(:chapter_id)).to_a
         missing_leaves, missing_parts = missing.partition { |ch| !ch.part? || ch.children.empty? }
+        unindexed, missing_leaves = missing_leaves.partition { |ch| ch.leaf? && !chunked_chapter_ids.include?(ch.id) }
         unless missing.empty? && existing.book.exists?
           within_run do |run|
+            store_unindexed_summaries(run, unindexed) if unindexed.any?
             create_chapter_summaries(run, missing_leaves) if missing_leaves.any?
             create_part_summaries(run, missing_parts) if missing_parts.any?
             create_book_summary(run) unless existing.book.exists?
@@ -81,6 +83,21 @@ module Roman
         vectors = @gateway.embed_for_pipeline(present.map { |i| texts[i] }, run: run,
                                               idempotency_key: "pipeline:#{label}_embedding:run#{run.id}:#{SecureRandom.hex(4)}")
         Array.new(texts.size).tap { |all| present.each_with_index { |i, j| all[i] = vectors[j] } }
+      end
+
+      def chunked_chapter_ids = (@chunked_chapter_ids ||= @corpus.chunks.distinct.pluck(:chapter_id).to_set)
+
+      # Chapitre sans chunk : paratexte d'édition que le découpage n'indexe pas (page de titre, table des matières,
+      # notice de l'éditeur : StructureParser#paratext?). Rien à résumer : un résumé vide (NO_CONTENT, sans
+      # vecteur) est enregistré SANS appel IA, pour que la série de résumés reste complète.
+      def store_unindexed_summaries(run, chapters)
+        CorpusSummary.transaction do
+          chapters.each do |chapter|
+            insert(run, level: "chapter", chapter: chapter, position: chapter.position, parsed: {}, content: NO_CONTENT,
+                        call: nil, embedding: nil)
+          end
+        end
+        @log.call("Résumés de chapitres : #{chapters.size} section(s) hors œuvre, sans appel IA")
       end
 
       def create_chapter_summaries(run, chapters)
@@ -144,8 +161,9 @@ module Roman
       end
 
       def create_book_summary(run)
+        # Les résumés vides (pages hors récit) n'apportent rien au synopsis.
         chapters = @corpus.corpus_summaries.for_prompt(@sha).chapters.joins(:chapter).includes(:chapter)
-                          .where.not(chapters: { kind: "part" }).to_a
+                          .where.not(chapters: { kind: "part" }).where.not(content: NO_CONTENT).to_a
         chapters = @corpus.corpus_summaries.for_prompt(@sha).chapters.includes(:chapter).to_a if chapters.empty?
         parsed, call = @gateway.complete_json_for_pipeline(
           run: run, purpose: "summary", model: @settings.model, system: Prompt::BOOK_SYSTEM,

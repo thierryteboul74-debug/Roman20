@@ -76,7 +76,8 @@ module Roman
         positions = chapters.each_with_index.to_h { |(id, *), index| [id, index] }
         RomanPipeline::StructureAudit.call(chapters.map do |_id, title, kind, start_char, end_char, parent_id|
           { title: title, kind: kind, chars: end_char - start_char, parent_index: positions[parent_id],
-            preamble: title == Chapter::PREAMBLE_TITLE }
+            preamble: title == Chapter::PREAMBLE_TITLE,
+            paratext: kind == "chapter" && RomanPipeline::StructureParser.edition_matter_title?(title) }
         end)
       end
     end

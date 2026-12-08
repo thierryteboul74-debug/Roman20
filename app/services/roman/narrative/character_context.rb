@@ -19,10 +19,10 @@ module Roman
         corpus = graph.corpus_version
         summaries = Roman::Rag::Retriever.chapter_summaries(corpus)
         @synopsis = summaries.book.pick(:structured).to_h
-        @chapter_lines = summaries.chapters.includes(:chapter).reject { |s| s.chapter&.preamble? }
+        @chapter_lines = summaries.chapters.includes(:chapter).reject { |s| s.chapter&.outside_story? }
                                   .sort_by { |s| s.chapter.position }.flat_map { |s| lines(s.chapter, s.content) }
         @macro_lines = Roman::Rag::Retriever.macro_summaries(corpus).includes(chunk: :chapter).to_a
-                                            .reject { |s| s.chunk.chapter.nil? || s.chunk.chapter.preamble? }
+                                            .reject { |s| s.chunk.chapter.nil? || s.chunk.chapter.outside_story? }
                                             .sort_by { |s| s.chunk.start_char }.flat_map do |s|
           lines(s.chunk.chapter,
                 s.content)
@@ -82,7 +82,7 @@ module Roman
                 .includes(:predicate, :subject_entity, :object_entity, relation_evidences: { chunk: :chapter })
                 .order(confidence_score: :desc).limit(@settings.max_relations * 3).filter_map do |relation|
           # Preuve dans le récit seulement : le préambule (titre, sommaire…) n'est pas daté et annonce la suite.
-          evidence = relation.relation_evidences.reject { |e| e.chunk.chapter.nil? || e.chunk.chapter.preamble? }
+          evidence = relation.relation_evidences.reject { |e| e.chunk.chapter.nil? || e.chunk.chapter.outside_story? }
                              .min_by { |e| e.chunk.start_char }
           next unless evidence
 

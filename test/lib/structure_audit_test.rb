@@ -19,6 +19,17 @@ class StructureAuditTest < ActiveSupport::TestCase
     assert_empty result.flagged
   end
 
+  test "le paratexte d'édition (notice, copyright, sommaire) n'est ni une section vide ni une entrée de sommaire" do
+    paratext = ["À propos de cette édition électronique", "Copyright", "Table des matières"]
+                 .map { |title| chapter(title, 120).merge(paratext: true) }
+    sections = [chapter(Chapter::PREAMBLE_TITLE, 120)] + (1..20).map { |n| chapter("Chapitre #{n}", 12_000) } + paratext
+    result = Audit.call(sections)
+
+    assert_equal 100, result.score
+    assert_equal 0, result.stub_count
+    assert_equal 20, result.leaf_count
+  end
+
   test "Wool : le sommaire découpé en chapitres puis les vrais chapitres numérotés sont défaillants" do
     toc = [chapter("Contents", 82)] + (1..82).map { |n| chapter("Chapter #{n}", 11) }
     body = (1..82).map { |n| chapter(n.to_s, 10_000) } + [chapter("Epilogue", 6_500)]
