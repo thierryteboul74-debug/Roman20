@@ -1,0 +1,101 @@
+// Logo de Roman 2.0 (shared/_logo) : livre ouvert et ruban marque-page, devant le nom dans la navigation.
+.brand-logo {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+}
+.brand-logo__mark {
+  flex-shrink: 0;
+  width: 1.6em;
+  height: 1.35em;
+}
+// Colonne repliée : la pastille avec le R seul
+// (elle remplit le carré de 40 px prévu par la navigation repliée)
+.brand-ai--mini {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border-radius: 10px;
+  font-size: 1.25rem;
+  letter-spacing: 0;
+}
+
+// ---------- Clin d'œil IA : ROMAN → ROMAIN (brand_ai_controller.js)
+// Piste B6 « Néon » : pastille prune nuit, lettres sable en Space Grotesk serré, A et I violets lumineux,
+// « 2.0 » léger et cuivré.
+// Le A s'allume en violet et un I violet se trace de haut en bas sur la barre gauche du N : on lit « AIN ».
+$brand-copper: #A0562B;
+$brand-violet: #8B3DD6;
+$brand-violet-light: #C08CF5; // violet clair : lisible sur le fond sombre de la pastille
+$brand-neon: rgba(192, 140, 245, 0.9);
+$brand-night: #2E1A24;
+$brand-sand: #F3E6D2;
+$brand-copper-light: #E9B98E;
+
+.brand-ai {
+  display: inline-block;
+  padding: 0.32em 0.6em 0.36em 0.5em;
+  border-radius: 8px;
+  background: $brand-night;
+  box-shadow: inset 0 0 0 1px rgba($brand-sand, 0.08);
+  color: $brand-sand;
+  font-family: "Space Grotesk", $headers-font;
+  font-size: 0.85em; // pastille + majuscules : le nom tient sur une ligne dans la colonne
+  font-weight: 500;
+  letter-spacing: -0.05em;
+  line-height: 1;
+  white-space: nowrap;
+}
+.app-navbar__brand:hover .brand-ai { background: #3A2230; }
+.brand-ai__version {
+  margin-left: 0.12em;
+  font-weight: 300;
+  color: $brand-copper-light;
+}
+.brand-ai__a {
+  transition: color 0.35s ease, text-shadow 0.35s ease;
+}
+.brand-ai__n {
+  position: relative;
+  display: inline-block;
+  // Copie violette du N, découpée pour ne garder que sa barre gauche (le « I »)
+  &::after {
+    content: "N";
+    position: absolute;
+    inset: 0;
+    color: $brand-violet-light;
+    clip-path: inset(0 var(--brand-i-cut, 74%) 100% 0);
+    text-shadow: 0 0 8px $brand-neon, 0 0 20px rgba($brand-violet, 0.5);
+    transition: clip-path 0.3s ease;
+  }
+}
+.brand-ai.is-ai {
+  .brand-ai__a {
+    color: $brand-violet-light;
+    animation: brand-ai-appear 0.45s ease-out both, brand-ai-pulse 1s ease-in-out 0.45s infinite;
+  }
+  // Le I se trace de haut en bas, juste après le A
+  .brand-ai__n::after {
+    animation: brand-ai-draw 0.5s ease-out 0.25s both, brand-ai-pulse 1s ease-in-out 0.75s infinite;
+  }
+}
+@keyframes brand-ai-appear {
+  0% { transform: none; text-shadow: none; }
+  50% { text-shadow: 0 0 14px $brand-neon, 0 0 30px rgba($brand-violet, 0.7); }
+  100% { text-shadow: 0 0 8px $brand-neon, 0 0 20px rgba($brand-violet, 0.5); }
+}
+@keyframes brand-ai-draw {
+  from { clip-path: inset(0 var(--brand-i-cut, 74%) 100% 0); }
+  to { clip-path: inset(0 var(--brand-i-cut, 74%) 0 0); }
+}
+@keyframes brand-ai-pulse {
+  0%, 100% { text-shadow: 0 0 6px $brand-neon, 0 0 16px rgba($brand-violet, 0.45); }
+  50% { text-shadow: 0 0 10px $brand-neon, 0 0 26px rgba($brand-violet, 0.75); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .brand-ai.is-ai .brand-ai__a { animation: none; }
+  .brand-ai.is-ai .brand-ai__n::after { animation: none; clip-path: inset(0 var(--brand-i-cut, 74%) 0 0); }
+}
