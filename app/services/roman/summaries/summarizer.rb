@@ -101,33 +101,10 @@ module Roman
 
       # Appels parallèles (concurrency) ; la première erreur arrête les autres workers puis remonte.
       def summarize_in_parallel(run, items, &block)
-        queue = Queue.new
-        items.each { |item| queue << item }
-        results = []
-        errors = []
-        mutex = Mutex.new
-        workers = Array.new([@settings.concurrency, items.size].min) do
-          Thread.new do
-            ActiveRecord::Base.connection_pool.with_connection do
-              while errors.empty? && (item = next_item(queue))
-                result = block ? block.call(item) : summarize_item(run, item)
-                mutex.synchronize { results << result }
-              end
-            rescue StandardError => e
-              mutex.synchronize { errors << e }
-            end
-          end
+        results = Roman::Parallel.map(items, concurrency: @settings.concurrency) do |item|
+          block ? block.call(item) : summarize_item(run, item)
         end
-        workers.each(&:join)
-        raise errors.first if errors.any?
-
         results.sort_by { |r| item_key(r[:item]) }
-      end
-
-      def next_item(queue)
-        queue.pop(true)
-      rescue ThreadError
-        nil
       end
 
       def summarize_item(run, chapter)

@@ -1,8 +1,9 @@
-# Une exécution du pipeline : 'ingestion' (produit une version de corpus) ou 'graph_build'
-# (produit une version de graphe). Statuts : running, paused, succeeded, failed, cancelled.
+# Une exécution du pipeline : 'ingestion' (produit une version de corpus), 'graph_build' (version de graphe),
+# 'summarization' (résumés) ou 'narrative_build' (backbone narratif). Statuts : running, paused, succeeded,
+# failed, cancelled.
 # Un run terminé est figé (trigger) ; il n'y a pas de failed_at : finished_at + statut suffisent.
 class PipelineRun < ApplicationRecord
-  KINDS = %w[ingestion graph_build summarization].freeze
+  KINDS = %w[ingestion graph_build summarization narrative_build].freeze
   STATUSES = %w[running paused succeeded failed cancelled].freeze
   OPEN_STATUSES = %w[running paused].freeze
 

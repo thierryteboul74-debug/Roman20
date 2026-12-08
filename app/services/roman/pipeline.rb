@@ -1,6 +1,7 @@
 # Orchestrateur du parcours complet, SANS intervention manuelle :
 #   PDF -> version de corpus -> embeddings -> scellement -> résumés (chapitres + synopsis, étape 4.5)
-#   -> graphe (extraction, consolidation, finalisation) -> activation (si le livre n'a pas de graphe actif).
+#   -> graphe (extraction, consolidation, finalisation) -> activation (si le livre n'a pas de graphe actif)
+#   -> backbone narratif du graphe actif (Roman::BuildBackboneJob, en arrière-plan : le livre est déjà prêt).
 # Chaque étape est idempotente : relancer reprend là où le traitement s'était arrêté, sans
 # repayer ce qui a déjà été fait. `extraction_limit` permet un essai partiel (le graphe reste
 # alors en construction, et un nouvel appel le complète).
@@ -118,6 +119,11 @@ module Roman
       graph.activate! if graph.activation_state == "candidate" && (no_active || @activate == :always)
       @book.association(:active_graph_version).reset
       @log.call("Graphe #{graph.id} : #{graph.reload.activation_state}")
+      # Étape complémentaire, en arrière-plan : Narrative Backbone (fiches personnages…) du graphe en service.
+      if graph.activation_state == "active"
+        Roman::BuildBackboneJob.perform_later(graph.id)
+        @log.call("Backbone narratif : construction programmée")
+      end
       Result.new(corpus_version: corpus, graph_version: graph, status: :ready, remaining_extractions: 0)
     end
   end
