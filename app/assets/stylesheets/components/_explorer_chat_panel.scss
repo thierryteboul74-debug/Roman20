@@ -1,37 +1,6 @@
-// Chat de l'Explorer : onglets « Discuter » / « Et si… ? », suggestions en rangée, chat réduit (languette sur le bord),
-// feuille du chat sur téléphone, bouton « Et si… ? » de l'en-tête
+// Chat de l'Explorer : onglets « Discuter » / « Et si… ? », suggestions en pastilles, chat réduit (languette sur le bord),
+// feuille du chat sur téléphone
 // (chats/_panel, chats/_tabs, chats/_perspective, graphs/show, explorer_layout_controller.js).
-
-// En-tête de la page : « Et si… ? » à côté de « Résumé de l'histoire »
-.explorer-top__actions {
-  display: flex;
-  flex: none;
-  align-items: center;
-  gap: 0.5rem;
-}
-.explorer-top__whatif {
-  @include focus-ring;
-  display: inline-flex;
-  align-items: center;
-  gap: 0.45rem;
-  min-height: 40px;
-  padding: 0.35rem 0.95rem;
-  border: 1.5px solid $prune;
-  border-radius: 999px;
-  background: $surface;
-  color: $prune;
-  font-size: 0.875rem;
-  font-weight: 700;
-  white-space: nowrap;
-  cursor: pointer;
-  &:hover { background: $sand; }
-  @include on-mobile {
-    width: 40px;
-    padding: 0;
-    justify-content: center;
-    span { display: none; }
-  }
-}
 
 // Onglets du chat
 .explorer-chat__tabs {
@@ -199,7 +168,8 @@ $chat-copper: #A0562B;
     text-align: left;
     cursor: pointer;
     span { flex: 1; }
-    i { flex: none; color: $prune; }
+    // Pas de picto devant les suggestions (ils restent dans le Chat)
+    .chat-suggest__category-icon,
     .chat-suggest__arrow { display: none; }
     &:hover { border-color: $prune; background: $sand; }
   }

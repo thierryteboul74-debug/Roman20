@@ -203,7 +203,7 @@ export default class extends Controller {
       this.barTargets.find((bar) => Number(bar.dataset.position) === scope.to)
         ?.scrollIntoView({ block: "nearest", inline: "nearest" })
     }
-    this.clearTarget.hidden = !scope
+    this.clearTarget.disabled = !scope
     this.renderPicker(scope)
     // Consigne seulement pendant le choix du marque-page ; le reste est dans l'aide de la carte (icône ⓘ)
     this.helpTarget.textContent = bookmark ? "Cliquez sur le dernier chapitre que vous avez lu." : ""

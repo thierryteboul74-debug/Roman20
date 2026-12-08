@@ -56,14 +56,15 @@
                   data-book-strip-target="bar" data-action="book-strip#pick" data-position="<%= chapter[:position] %>"
                   data-preamble="<%= chapter[:preamble] %>" data-part="false">
             <span class="book-strip__meter presence__bar" data-count="<%= chapter[:mentions] %>"
-                  style="height: <%= chapter[:mentions].zero? ? 2 : 4 + (26 * chapter[:mentions] / most) %>px" aria-hidden="true"></span>
+                  style="height: <%= chapter[:mentions].zero? ? 2 : 4 + (32 * chapter[:mentions] / most) %>px" aria-hidden="true"></span>
             <i class="fa-solid fa-bookmark book-strip__marker" aria-hidden="true"></i>
           </button>
         <% end %>
       <% end %>
     </div>
     <div class="book-strip__actions" role="group" aria-label="Commandes de la frise">
-      <button type="button" class="graph__icon book-strip__clear" hidden
+      <%# Gomme : toujours visible, grisée tant que tout le livre est affiché ; un clic remet « tout le livre » %>
+      <button type="button" class="graph__icon book-strip__clear" disabled
               aria-label="Afficher tout le livre" title="Afficher tout le livre"
               data-book-strip-target="clear" data-action="book-strip#clear">
         <i class="fa-solid fa-eraser" aria-hidden="true"></i>
