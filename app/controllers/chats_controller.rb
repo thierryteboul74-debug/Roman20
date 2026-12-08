@@ -49,8 +49,14 @@ class ChatsController < ApplicationController
       return redirect_to new_book_chat_path(@book), alert: "Choisis ce que tu veux imaginer."
     end
 
-    # On réutilise la page blanche existante (même mode, même type, sans message) au lieu d'en créer une nouvelle
-    @chat = current_user.chats.where(book: @book, mode: mode, alteration_type: alteration_type)
+    # « Parler avec… » un personnage (entity_id) : chaque personnage a sa propre conversation
+    character = character_for(@book, params[:entity_id]) if mode == "discussion"
+
+    # On réutilise la page blanche existante (même mode, même type, sans message, sans personnage choisi)
+    # au lieu d'en créer une nouvelle
+    @chat = (character && chat_with_character(@book, character)) ||
+            current_user.chats.where(book: @book, mode: mode, alteration_type: alteration_type)
+                        .where("COALESCE(setup -> 'persona' ->> 'kind', '') <> 'character'")
                         .where.missing(:messages).first ||
             Chat.new(book: @book, user: current_user, title: Chat::DEFAULT_TITLE,
                      mode: mode, alteration_type: alteration_type)
@@ -149,6 +155,23 @@ def destroy
 end
 
   private
+
+  # Le personnage (du graphe actif du livre) désigné par « Parler avec… », ou nil
+  def character_for(book, entity_id)
+    return if entity_id.blank?
+
+    book.active_graph_version&.entities&.find_by(id: entity_id, entity_type: "character")
+  end
+
+  # La conversation la plus récente avec ce personnage ; sinon une nouvelle, où il est déjà choisi pour répondre
+  def chat_with_character(book, character)
+    chats = current_user.chats.where(book: book, mode: "discussion")
+    chats.where("setup -> 'persona' ->> 'entity_id' = ?", character.id.to_s)
+         .or(chats.where("setup -> 'persona' ->> 'entity_key' = ?", character.normalized_name))
+         .order(updated_at: :desc).first ||
+      Chat.new(book: book, user: current_user, title: Chat::DEFAULT_TITLE, mode: "discussion",
+               setup: { "persona" => Roman::Rag::Perspective.setup_value("character", character) })
+  end
 
   # La conversation classique du livre (onglet « Discuter ») : celle d'où l'on vient, sinon la plus récente, sinon une nouvelle
   def discussion_chat_for(book, chat)

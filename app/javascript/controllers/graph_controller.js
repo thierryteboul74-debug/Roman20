@@ -25,6 +25,9 @@ const RING_GAP = 150      // px entre deux cercles de la disposition concentriqu
 const RING_FIRST = 6      // places sur le premier cercle autour du centre ; chaque cercle suivant en offre autant de plus
 
 const radius = (node) => 6 + Math.sqrt(node.mentions || 1) * 1.1
+// Forme et taille de chaque type d'élément : un rond (personnage), un losange (lieu), un carré arrondi (organisation),
+// un triangle (objet), un hexagone (autre). Le facteur agrandit les formes qui paraissent plus petites qu'un rond.
+const SHAPE_SCALE = { location: 1.35, organization: 1.05, object: 1.25, other: 1.15 }
 const clamp = (value, min, max) => Math.min(max, Math.max(min, value))
 const plural = (count, word) => `${count} ${word}${count > 1 ? "s" : ""}`
 
@@ -37,7 +40,7 @@ function svg(name, attributes = {}, parent = null) {
 
 export default class extends Controller {
   static targets = ["svg", "world", "edges", "nodes", "status", "sheet", "storySheet", "entity", "story", "focus", "trail",
-                    "count", "range", "typeToggle", "linkCount", "expander", "trailSwitch"]
+                    "count", "range", "typeToggle", "linkCount", "expander", "trailSwitch", "toast", "talkForm"]
   static values = {
     dataUrl: String, entityUrl: String, factUrl: String, storyUrl: String,
     counts: { type: Object, default: { character: 10, location: 5 } }, // entités affichées par type
@@ -212,19 +215,41 @@ export default class extends Controller {
     this.simulate(alpha)
   }
 
+  // La forme du nœud (classe graph-node__dot : les couleurs viennent de _explorer_node_shapes.scss)
+  buildShape(type, size, parent) {
+    const reach = size * (SHAPE_SCALE[type] || 1) // demi-largeur de la forme
+    const points = (list) => list.map(([x, y]) => `${x},${y}`).join(" ")
+    const attributes = { class: "graph-node__dot" }
+    switch (type) {
+      case "location":
+        return svg("polygon", { ...attributes, points: points([[0, -reach], [reach, 0], [0, reach], [-reach, 0]]) }, parent)
+      case "organization":
+        return svg("rect", { ...attributes, x: -reach, y: -reach, width: reach * 2, height: reach * 2, rx: reach * 0.3 }, parent)
+      case "object":
+        return svg("polygon", { ...attributes, points: points([[0, -reach], [reach, reach * 0.8], [-reach, reach * 0.8]]) }, parent)
+      case "other":
+        return svg("polygon", { ...attributes, points: points([0, 1, 2, 3, 4, 5].map((i) =>
+          [Math.cos(Math.PI / 3 * i) * reach, Math.sin(Math.PI / 3 * i) * reach])) }, parent)
+      default:
+        return svg("circle", { ...attributes, r: size }, parent)
+    }
+  }
+
   buildNode(node) {
     const size = radius(node)
+    const reach = size * (SHAPE_SCALE[node.type] || 1)
     const group = svg("g", { class: `graph-node graph-node--${node.type}`, tabindex: 0, role: "button",
                              "aria-label": node.name, "data-id": node.id }, this.nodesTarget)
     group.classList.toggle("is-large", size > 14)
-    svg("circle", { class: "graph-node__ring", r: size + 5 }, group)
-    svg("circle", { class: "graph-node__dot", r: size }, group)
-    svg("text", { y: size + 13, "text-anchor": "middle" }, group).textContent = node.name
-    svg("text", { class: "graph-node__step", x: -size - 3, y: -size + 2, "text-anchor": "end" }, group)
-    const pin = svg("g", { class: "graph-node__pin", transform: `translate(${size * 0.8},${-size * 0.8})` }, group)
+    svg("circle", { class: "graph-node__ring", r: reach + 5 }, group)
+    this.buildShape(node.type, size, group)
+    svg("text", { y: reach + 13, "text-anchor": "middle" }, group).textContent = node.name
+    svg("text", { class: "graph-node__step", x: -reach - 3, y: -reach + 2, "text-anchor": "end" }, group)
+    const pin = svg("g", { class: "graph-node__pin", transform: `translate(${reach * 0.8},${-reach * 0.8})` }, group)
     svg("circle", { r: 8 }, pin)
     if (node.type === "character") {
-      // Personnage déjà abordé : une bulle de chat, qui ouvre la conversation avec lui (talkTo)
+      // Bulle de chat, visible seulement si le lecteur a déjà parlé à ce personnage (classe is-talked) : elle ouvre
+      // sa conversation (talkTo)
       pin.classList.add("graph-node__pin--talk")
       svg("circle", { r: 10 }, pin)
       svg("text", { y: 0, "text-anchor": "middle" }, pin).textContent = "\uf4ad"
@@ -324,14 +349,29 @@ export default class extends Controller {
 
   // ---------- Carte du lecteur ----------
 
-  // Interrupteur « Mon parcours » posé sur la carte : même choix que celui retenu par exploration_controller.js
-  trailSwitchTargetConnected(input) {
-    try { input.checked = localStorage.getItem(TRAIL_KEY) === "1" } catch (_) { input.checked = false }
+  // Bouton « Mon parcours » posé sur la carte : même choix que celui retenu par exploration_controller.js ;
+  // enfoncé (aria-pressed) quand le parcours est montré
+  trailSwitchTargetConnected(button) {
+    let shown = false
+    try { shown = localStorage.getItem(TRAIL_KEY) === "1" } catch (_) { /* stockage indisponible */ }
+    button.setAttribute("aria-pressed", shown)
   }
 
-  toggleTrail({ target }) {
-    try { localStorage.setItem(TRAIL_KEY, target.checked ? "1" : "0") } catch (_) { /* stockage indisponible */ }
-    this.dispatch("trail", { detail: { shown: target.checked } })
+  toggleTrail({ currentTarget }) {
+    const shown = currentTarget.getAttribute("aria-pressed") !== "true"
+    currentTarget.setAttribute("aria-pressed", shown)
+    try { localStorage.setItem(TRAIL_KEY, shown ? "1" : "0") } catch (_) { /* stockage indisponible */ }
+    this.dispatch("trail", { detail: { shown } })
+    this.announce(shown ? "Mon parcours : les éléments déjà consultés sont entourés" : "Mon parcours masqué")
+  }
+
+  // Message discret au bas de la carte : il apparaît en glissant, reste 2,2 secondes, puis s'efface
+  announce(text) {
+    if (!this.hasToastTarget) return
+    this.toastTarget.textContent = text
+    this.toastTarget.classList.add("is-shown")
+    clearTimeout(this.toastTimer)
+    this.toastTimer = setTimeout(() => this.toastTarget.classList.remove("is-shown"), 2200)
   }
 
   // Bulle de chat d'un nœud : sa fiche s'ouvre, puis le personnage répond dans le chat
@@ -340,25 +380,24 @@ export default class extends Controller {
     this.talk()
   }
 
-  // « Parler avec… » (fiche d'un personnage, ou bulle du nœud) : le personnage répond dans le chat, qui s'allume
+  // « Parler avec… » (fiche d'un personnage, ou bulle du nœud) : chaque personnage a sa propre conversation. Elle
+  // s'ouvre dans le chat (ChatsController#create la retrouve ou la crée), puis le chat s'allume
   talk() {
     window.dispatchEvent(new Event("explorer-chat:open"))
     const chat = document.querySelector(".explorer__chat")
-    if (!chat) return
     const node = this.nodes.get(Number(this.selected))
-    const discuss = chat.querySelector('[data-explorer-tab="discuss"]:not(.is-active)')
-    if (discuss && node) {
-      // L'onglet « Et si… ? » est ouvert : retour à « Discuter », puis le personnage y est choisi
-      chat.querySelector("turbo-frame#explorer_chat").addEventListener("turbo:frame-load", () => {
-        window.dispatchEvent(new CustomEvent("explorer-chat:promote", { detail: { id: node.id, name: node.name, type: node.type } }))
-        this.talk()
-      }, { once: true })
-      discuss.click()
-      return
-    }
-    // « Depuis la carte » (explorer_chat_controller.js#promoteCharacter) : l'option du personnage ouvert en dernier
-    const option = chat.querySelector(".persona-menu__selected-group form")
-    if (option?.querySelector('input[name="entity_id"]')?.value === String(this.selected)) option.requestSubmit()
+    if (!chat || !node || node.type !== "character" || !this.hasTalkFormTarget) return
+    // Sa conversation est déjà ouverte : rien à recharger
+    if (chat.querySelector("#message_form")?.dataset.personaEntityId === String(node.id)) return this.callChat(chat)
+    const frame = chat.querySelector("turbo-frame#explorer_chat")
+    frame?.addEventListener("turbo:frame-load", () => this.callChat(document.querySelector(".explorer__chat")), { once: true })
+    this.talkFormTarget.querySelector('input[name="entity_id"]').value = node.id
+    this.talkFormTarget.requestSubmit()
+  }
+
+  // Le chat s'allume un court instant et le curseur se place dans le champ
+  callChat(chat) {
+    if (!chat) return
     chat.classList.remove("is-called")
     void chat.offsetWidth // relance l'animation si elle tournait encore
     chat.classList.add("is-called")
@@ -389,7 +428,16 @@ export default class extends Controller {
   }
 
   showMap({ detail: { map } }) {
+    this.talked = new Set(map?.talked || []) // personnages à qui le lecteur a déjà parlé : ils ont leur bulle de chat
     this.map = map && map.visited.length > 0 ? map : null // rien à montrer tant que rien n'est exploré
+    this.paintMap()
+  }
+
+  // Une réponse vient de se terminer : le personnage de cette conversation reçoit sa bulle de chat
+  markTalked() {
+    const id = Number(document.querySelector(".explorer__chat #message_form")?.dataset.personaEntityId)
+    if (!id) return
+    this.talked = (this.talked || new Set()).add(id)
     this.paintMap()
   }
 
@@ -405,6 +453,7 @@ export default class extends Controller {
       element.classList.toggle("is-frontier", frontier.has(id))
       element.classList.toggle("is-unseen", this.map !== null && !visited.has(id))
       element.classList.toggle("is-asked", visited.get(id)?.questions > 0)
+      element.classList.toggle("is-talked", Boolean(this.talked?.has(id)))
       element.querySelector(".graph-node__step").textContent =
         steps.filter((step) => step.id === id).map((step) => step.step).slice(-2).join(", ")
     })
