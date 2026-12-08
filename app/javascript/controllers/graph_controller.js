@@ -223,7 +223,15 @@ export default class extends Controller {
     svg("text", { class: "graph-node__step", x: -size - 3, y: -size + 2, "text-anchor": "end" }, group)
     const pin = svg("g", { class: "graph-node__pin", transform: `translate(${size * 0.8},${-size * 0.8})` }, group)
     svg("circle", { r: 8 }, pin)
-    svg("text", { y: 4, "text-anchor": "middle" }, pin).textContent = "?"
+    if (node.type === "character") {
+      // Personnage déjà abordé : une bulle de chat, qui ouvre la conversation avec lui (talkTo)
+      pin.classList.add("graph-node__pin--talk")
+      svg("circle", { r: 10 }, pin)
+      svg("text", { y: 0, "text-anchor": "middle" }, pin).textContent = "\uf4ad"
+      svg("title", {}, pin).textContent = `Parler avec ${node.name}`
+    } else {
+      svg("text", { y: 4, "text-anchor": "middle" }, pin).textContent = "?"
+    }
     return group
   }
 
@@ -325,11 +333,26 @@ export default class extends Controller {
     try { localStorage.setItem(TRAIL_KEY, target.checked ? "1" : "0") } catch (_) { /* stockage indisponible */ }
     this.dispatch("trail", { detail: { shown: target.checked } })
    }
-   
-  // « Parler avec… » (fiche d'un personnage) : le chat s'ouvre et son champ prend le focus
+
+  // Bulle de chat d'un nœud : sa fiche s'ouvre, puis le personnage répond dans le chat
+  talkTo(id) {
+    this.open(id)
+    this.talk()
+  }
+  // « Parler avec… » (fiche d'un personnage, ou bulle du nœud) : le personnage répond dans le chat, qui s'allume
   talk() {
     window.dispatchEvent(new Event("explorer-chat:open"))
-    document.querySelector(".explorer__chat textarea:not([disabled])")?.focus()
+    const chat = document.querySelector(".explorer__chat")
+    if (!chat) return
+    // « Depuis la carte » (explorer_chat_controller.js#promoteCharacter) : l'option du personnage ouvert en dernier
+    const option = chat.querySelector(".persona-menu__selected-group form")
+    if (option?.querySelector('input[name="entity_id"]')?.value === String(this.selected)) option.requestSubmit()
+    chat.classList.remove("is-called")
+    void chat.offsetWidth // relance l'animation si elle tournait encore
+    chat.classList.add("is-called")
+    clearTimeout(this.calling)
+    this.calling = setTimeout(() => chat.classList.remove("is-called"), 1800)
+    setTimeout(() => chat.querySelector("#message_form textarea:not([disabled])")?.focus(), 50)
   }
 
   showMap({ detail: { map } }) {
@@ -638,7 +661,7 @@ export default class extends Controller {
   grab(event) {
     if (event.button !== 0) return
     this.svgTarget.setPointerCapture(event.pointerId)
-    this.pointer = { node: this.nodeAt(event), relationId: event.target.closest(".graph-edge")?.dataset.relationId, startX: event.clientX, startY: event.clientY,
+    this.pointer = { node: this.nodeAt(event), talk: Boolean(event.target.closest(".graph-node__pin--talk")), relationId: event.target.closest(".graph-edge")?.dataset.relationId, startX: event.clientX, startY: event.clientY,
                      viewX: this.view.x, viewY: this.view.y, moved: false }
   }
 
@@ -672,6 +695,8 @@ export default class extends Controller {
       return // geste interrompu par le navigateur
     } else if (pointer.relationId) {
       this.openLink(Number(pointer.relationId))
+      } else if (pointer.node && pointer.talk) {
+      this.talkTo(pointer.node.id) // la bulle de chat du nœud
     } else if (pointer.node) {
       const again = this.lastClick?.id === pointer.node.id && event.timeStamp - this.lastClick.at < DOUBLE_CLICK_MS
       this.lastClick = again ? null : { id: pointer.node.id, at: event.timeStamp }
