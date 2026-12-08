@@ -51,7 +51,7 @@ module Roman
       def profile_sha256
         settings = RomanAi.config.narrative
         Digest::SHA256.hexdigest([settings.profiles.prompt_version, settings.model, PROFILE_SYSTEM, PROFILE_RETRY,
-                                  profile_schema.to_json].join("\u0000"))
+                                  profile_schema.to_json, ProfileWriter::NAME_CHECK_VERSION].join("\u0000"))
       end
 
       # Empreinte d'un backbone : prompts, modèle, réglages qui changent le résultat, ET résumés servis pour ce

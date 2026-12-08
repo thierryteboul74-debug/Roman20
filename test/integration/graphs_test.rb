@@ -174,7 +174,7 @@ class Roman::GraphsTest < ActionDispatch::IntegrationTest
     assert_select ".entity-sheet__nature, .entity-sheet__actions, .entity-sheet__more, .entity-sheet__links", 0
   end
 
-  test "fiche d'un personnage : sa présentation par le pipeline narratif, masquée si elle dépasse le marque-page" do
+  test "fiche d'un personnage : sa présentation par le pipeline narratif, masquée (et signalée) au-delà du marque-page" do
     Roman::Narrative::Builder.call(@graph)
     profile = CharacterProfile.active_for(@graph, @fogg.id)
     get book_entity_path(@book, @fogg)
@@ -186,7 +186,10 @@ class Roman::GraphsTest < ActionDispatch::IntegrationTest
 
     UsersBook.find_or_create_by!(user: @user, book: @book).update!(reading_limit_chapter: profile.spoiler_chapter - 1)
     get book_entity_path(@book, @fogg), params: { bookmark: "1" }
-    assert_select ".entity-sheet__nature", 0
+    assert_select ".entity-sheet__nature .entity-sheet__lead", 0
+    assert_select ".entity-sheet__nature", text: /dévoile la suite du livre/, count: 1
+    assert_no_match profile.summary, response.body
+    assert_no_match(/chapitre #{profile.spoiler_chapter}\b/, response.body, "le chapitre dévoilé n'est pas nommé")
     get book_entity_path(@book, @fogg)
     assert_select ".entity-sheet__nature", 1, "marque-page inactif dans l'Explorer : la fiche reste visible"
 

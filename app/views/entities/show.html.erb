@@ -21,6 +21,14 @@
           <% if @profile.role_label.present? %><p class="entity-sheet__role"><%= @profile.role_label %></p><% end %>
           <p class="entity-sheet__lead"><%= @profile.summary %></p>
         </section>
+      <% elsif @profile_beyond_bookmark %>
+        <%# Sa présentation parle de chapitres au-delà du marque-page : on le dit, sans dire lesquels (anti-spoiler) %>
+        <section class="entity-sheet__section entity-sheet__nature">
+          <p class="text-muted mb-0">
+            <i class="fa-solid fa-bookmark" aria-hidden="true"></i>
+            Sa présentation dévoile la suite du livre : elle s'affichera quand votre marque-page l'aura atteinte.
+          </p>
+        </section>
       <% end %>
 
       <%# Parler avec ce personnage (graph_controller.js#talk) et imaginer une autre trajectoire à partir de lui ou d'elle

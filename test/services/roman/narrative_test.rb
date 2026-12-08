@@ -106,6 +106,28 @@ class Roman::NarrativeTest < ActiveSupport::TestCase
     assert_equal ["Paris"], names
   end
 
+  test "un lieu, une organisation ou un objet du graphe n'est pas un nom inventé ; un personnage absent, si" do
+    backbone = build
+    world = @graph.entities.where.not(entity_type: "character").first!
+    other = @graph.entities.where(entity_type: "character").first!
+    word = world.name[/\p{Lu}\p{L}+/]
+    writer = Roman::Narrative::ProfileWriter.new(backbone, Roman::Ai::Gateway.new, ->(_) {})
+    assert_empty writer.send(:unknown_names, "Il traverse #{world.name} sans hâte.", "Personnage : X")
+    assert word, "le graphe de test a un lieu nommé"
+    assert_equal other.name.scan(/\p{Lu}\p{L}+/),
+                 writer.send(:unknown_names, "Il croise #{other.name} sans hâte.", "Personnage : X")
+  end
+
+  test "le contrôle des noms fait partie de l'empreinte du backbone" do
+    before = Roman::Narrative::Prompt.profile_sha256
+    Roman::Narrative::ProfileWriter.send(:remove_const, :NAME_CHECK_VERSION)
+    Roman::Narrative::ProfileWriter.const_set(:NAME_CHECK_VERSION, "names/test")
+    refute_equal before, Roman::Narrative::Prompt.profile_sha256
+  ensure
+    Roman::Narrative::ProfileWriter.send(:remove_const, :NAME_CHECK_VERSION)
+    Roman::Narrative::ProfileWriter.const_set(:NAME_CHECK_VERSION, "names/2")
+  end
+
   test "marque-page : la fiche n'est lisible que si elle ne dévoile rien au-delà du chapitre atteint" do
     build
     profile = CharacterProfile.active_for(@graph, @graph.entities.find_by!(name: "Passepartout").id)
