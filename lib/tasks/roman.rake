@@ -36,6 +36,7 @@ namespace :roman do
 
   desc "Pipeline complet sans intervention : PDF -> corpus -> embeddings -> graphe -> activation (BOOK_ID, PDF ; LIMIT, ACTIVATE=1 facultatifs)"
   task process: :environment do
+    RomanTasks.run_jobs_inline!
     book = Book.find(ENV.fetch("BOOK_ID"))
     limit = ENV["LIMIT"]&.to_i
     result = Roman::Pipeline.process!(book: book, pdf_path: ENV.fetch("PDF"), extraction_limit: limit,
@@ -48,6 +49,7 @@ namespace :roman do
   desc "PAYANT : retraite un livre avec le pipeline ACTUEL (nouvelle version de corpus, graphe activé). " \
        "BOOK_ID=3 PDF=chemin [LIMIT=n]. Le PDF n'étant pas conservé, il faut fournir le même fichier source."
   task reprocess: :environment do
+    RomanTasks.run_jobs_inline!
     book = Book.find(ENV.fetch("BOOK_ID"))
     corpus = book.corpus_versions.where.not(status: "failed").order(:version).last
     abort "Aucune version de corpus pour ce livre." unless corpus
@@ -62,6 +64,33 @@ namespace :roman do
          "(#{result.graph_version.activation_state}) · extractions restantes : #{result.remaining_extractions}"
     budget = AiBudget.current
     puts "Budget : dépensé #{budget.spent_usd} $, réservé #{budget.reserved_usd} $ / plafond #{budget.cap_usd} $"
+  end
+
+  desc "PAYANT (≈ 0,02 $ pour le roman pilote) : Narrative Backbone du graphe actif (fiches personnages). " \
+       "BOOK_ID ; ACTIVATE=1 pour remplacer le backbone actif. Idempotent : rien n'est refait ni repayé"
+  task narrative: :environment do
+    book = Book.find(ENV.fetch("BOOK_ID"))
+    RomanTasks.narrative_build!(book, activate: ENV["ACTIVATE"] == "1" ? :always : :auto)
+  end
+
+  desc "PAYANT : Narrative Backbone de TOUS les livres qui ont un graphe actif (≈ 0,40 $ pour 14 livres)"
+  task narrative_all: :environment do
+    Book.joins(:graph_versions).merge(GraphVersion.active).order(:id).each do |book|
+      RomanTasks.narrative_build!(book, activate: :auto)
+    rescue StandardError => e
+      puts "  ÉCHEC « #{book.title} » : #{e.class} #{e.message}"
+    end
+  end
+
+  desc "PAYANT (≈ 0,10 $ pour le roman pilote) : résumés de chapitres, d'épisodes et synopsis avec les prompts " \
+       "ACTUELS (BOOK_ID). Les anciens résumés restent en base et servis tant que la nouvelle série est incomplète"
+  task resummarize: :environment do
+    book = Book.find(ENV.fetch("BOOK_ID"))
+    corpus = book.active_graph_version&.corpus_version || abort("Aucun graphe actif pour ce livre.")
+    log = ->(message) { puts "[#{Time.current.strftime('%H:%M:%S')}] #{message}" }
+    stats = Roman::Summaries::Summarizer.call(corpus, log: log)
+    macros = Roman::Summaries::MacroSummarizer.call(corpus, log: log)
+    log.call("Résumés : #{stats[:chapters]} chapitres, #{macros} épisodes, synopsis #{stats[:book]}")
   end
 
   desc "Supprime les PDF encore stockés (anciennes versions de corpus et fichiers temporaires de plus d'un jour). " \
@@ -152,11 +181,11 @@ end
 
 # Transfert d'un livre DÉJÀ TRAITÉ entre bases (Roman::Transfer) : aucun appel IA, aucun coût.
 namespace :roman do
-  desc "Exporte un livre traité (corpus scellé, résumés, graphe actif) : BOOK_ID ; FILE facultatif"
+  desc "Exporte un livre traité (corpus scellé, résumés en service, graphe et backbone actifs) : BOOK_ID ; FILE facultatif"
   task export: :environment do
     book = Book.find(ENV.fetch("BOOK_ID"))
     file = ENV.fetch("FILE") do
-      Rails.root.join("db/roman_exports/#{book.title.parameterize}.roman.json.gz").to_s
+      Rails.root.join("db/roman_exports", Roman::Transfer.filename(book)).to_s
     end
     stats = Roman::Transfer::Exporter.call(book: book, path: file)
     puts "Export de « #{book.title} » : #{stats.except(:file, :bytes)}"
@@ -168,57 +197,88 @@ namespace :roman do
     dir = ENV.fetch("DIR", Rails.root.join("tmp/roman_exports").to_s)
     books = Book.joins(:active_graph_version).where(graph_versions: { status: "finalized" }).order(:id)
     total = books.sum do |book|
-      stats = Roman::Transfer::Exporter.call(book: book, path: File.join(dir, "#{book.title.parameterize}.roman.json.gz"))
+      stats = Roman::Transfer::Exporter.call(book: book, path: File.join(dir, Roman::Transfer.filename(book)))
       puts "#{book.title} : #{(stats[:bytes] / 1024.0 / 1024).round(1)} Mo"
       stats[:bytes]
     end
     puts "#{books.size} livre(s) exporté(s) dans #{dir} (#{(total / 1024.0 / 1024).round(1)} Mo)"
   end
 
-  desc "Importe un livre exporté par roman:export, sans appel IA : FILE ; BOOK_ID facultatif (sinon livre de même titre, créé s'il manque) ; ACTIVATE=1"
+  desc "Importe (ou complète) un livre exporté par roman:export, sans appel IA : FILE ; BOOK_ID facultatif " \
+       "(sinon livre du même PDF ou de même titre, créé s'il manque) ; ACTIVATE=1"
   task import: :environment do
     file = ENV.fetch("FILE")
-    stats = roman_import(file, book_id: ENV["BOOK_ID"], activate: ENV["ACTIVATE"] == "1" ? :always : :auto,
-                               log: ->(message) { puts "[#{Time.current.strftime('%H:%M:%S')}] #{message}" })
+    stats = Roman::Transfer::Receiver.call(path: file, book_id: ENV["BOOK_ID"],
+                                           activate: ENV["ACTIVATE"] == "1" ? :always : :auto,
+                                           log: ->(message) { puts "[#{Time.current.strftime('%H:%M:%S')}] #{message}" })
     puts "Import terminé : #{stats}"
+  rescue Roman::Transfer::UpToDate => e
+    puts "Rien à importer : #{e.message}"
   rescue Roman::Transfer::Error => e
     abort "Import refusé : #{e.message}"
   end
 
-  desc "Importe tous les exports d'un dossier (DIR, défaut tmp/roman_exports) ; les livres déjà importés sont ignorés"
+  desc "DANGER (remise à zéro, phase MVP) : supprime TOUS les livres de cette base et ce qui en dépend " \
+       "(conversations, explorations, corpus, graphes, fiches) ; comptes et budget IA conservés. " \
+       "Bilan seul par défaut ; CONFIRM=1 pour supprimer ; EXCEPT=id,id pour garder des livres"
+  task purge_all_books: :environment do
+    human = ->(bytes) { ActiveSupport::NumberHelper.number_to_human_size(bytes, precision: 3) }
+    except = ENV.fetch("EXCEPT", "").split(",")
+    books = Roman::CatalogReset.books(except: except)
+    footprint = Roman::DatabaseFootprint.call
+    puts "Base : #{human.call(footprint.database_bytes)} sur #{human.call(footprint.cap_bytes)}"
+    puts "#{books.size} livre(s) à supprimer#{" (gardés : #{except.join(', ')})" if except.any?} :"
+    books.includes(:users_books, :chats).each do |book|
+      line = footprint.line_for(book)
+      puts "  ##{book.id} #{book.title} — #{human.call(line&.total_bytes.to_i)}, #{book.users_books.size} lecteur(s), " \
+           "#{book.chats.size} conversation(s)"
+    end
+    next puts("Bilan seulement : relancer avec CONFIRM=1 pour supprimer.") unless ENV["CONFIRM"] == "1"
+
+    result = Roman::CatalogReset.call(except: except, log: ->(message) { puts "  #{message}" })
+    puts "#{result.deleted.size} livre(s) supprimé(s), #{result.skipped.size} ignoré(s). " \
+         "Base : #{human.call(Roman::DatabaseFootprint.call.database_bytes)}."
+    puts "La place libérée est réutilisée par PostgreSQL ; pour la rendre à l'hébergeur (taille mesurée par Heroku) : " \
+         "heroku pg:psql -c 'VACUUM FULL'"
+  end
+
+  desc "Importe tous les exports d'un dossier (DIR, défaut tmp/roman_exports) ; les livres déjà à jour sont ignorés, " \
+       "les autres déjà importés sont complétés (résumés, fiches personnages)"
   task import_all: :environment do
     dir = ENV.fetch("DIR", Rails.root.join("tmp/roman_exports").to_s)
     files = Dir[File.join(dir, "*.roman.json.gz")].sort
     abort "Aucun fichier *.roman.json.gz dans #{dir}" if files.empty?
     failures = files.count do |file|
-      stats = roman_import(file)
-      puts "OK      #{stats[:book]} (#{stats[:entities]} entités, #{stats[:relations]} relations)"
+      stats = Roman::Transfer::Receiver.call(path: file)
+      puts "OK      #{stats[:book]} (#{stats[:mode]} : #{stats[:entities]} entités, #{stats[:relations]} relations, " \
+           "#{stats[:character_profiles]} fiches)"
+      false
+    rescue Roman::Transfer::UpToDate => e
+      puts "À JOUR  #{File.basename(file)} : #{e.message}"
       false
     rescue Roman::Transfer::Error => e
-      puts "IGNORÉ  #{File.basename(file)} : #{e.message}"
-      !e.message.include?("déjà importé")
+      puts "REFUSÉ  #{File.basename(file)} : #{e.message}"
+      true
     end
     puts "#{files.size} fichier(s) traité(s), #{failures} échec(s)"
     abort if failures.positive?
   end
+end
 
-  # Le livre (BOOK_ID, sinon même titre, sinon créé depuis la fiche de l'export) et l'import, dans UNE
-  # transaction : un import refusé ne laisse pas de fiche orpheline.
-  def roman_import(file, book_id: nil, activate: :auto, log: ->(_message) {})
-    data = JSON.parse(Zlib::GzipReader.open(file, &:read))
-    ActiveRecord::Base.transaction do
-      book = if book_id.present?
-               Book.find(book_id)
-             elsif data["book"]
-               Roman::Transfer::BookSheet.find_or_create!(
-                 data["book"], source_sha256: data.dig("tables", "corpus_versions", 0, "source_sha256")
-               )
-             else
-               title = data.dig("source", "book_title")
-               Roman::Transfer::BookSheet.find_by_title(title) or
-                 raise Roman::Transfer::Error, "aucun livre « #{title} » dans cette base (ancien export) : préciser BOOK_ID"
-             end
-      Roman::Transfer::Importer.call(path: file, book: book, activate: activate, log: log)
-    end
+# Tâches en console : un job programmé par le pipeline (Roman::BuildBackboneJob) s'exécute dans le processus de la
+# tâche, au lieu d'être perdu à sa sortie (adaptateur :async du développement). Sans effet avec solid_queue.
+module RomanTasks
+  module_function
+
+  def run_jobs_inline!
+    ActiveJob::Base.queue_adapter = :inline if ActiveJob::Base.queue_adapter.is_a?(ActiveJob::QueueAdapters::AsyncAdapter)
+  end
+
+  def narrative_build!(book, activate:)
+    graph = book.active_graph_version || abort("« #{book.title} » n'a pas de graphe actif.")
+    log = ->(message) { puts "[#{Time.current.strftime('%H:%M:%S')}] #{message}" }
+    log.call("« #{book.title} » (livre ##{book.id}, graphe #{graph.id})")
+    backbone = Roman::Narrative::Builder.call(graph, activate: activate, log: log)
+    log.call("Fiches : #{backbone.character_profiles.count} ; budget dépensé #{AiBudget.current.spent_usd} $")
   end
 end

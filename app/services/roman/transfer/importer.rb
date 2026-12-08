@@ -1,11 +1,19 @@
 # Import d'un livre exporté par Roman::Transfer::Exporter, SANS aucun appel IA.
 #   Roman::Transfer::Importer.call(path: "…roman.json.gz", book: book, activate: :auto)
+#   (ou data: contenu déjà lu par Transfer.read). Le livre d'arrivée est résolu par Transfer::Receiver.
 #
-# Les gardes PostgreSQL (triggers d'immutabilité) restent actives : l'import rejoue le cycle de vie normal.
-#   corpus importing -> chunking (chapitres, chunks) -> embedding -> sealed ;
-#   runs running -> état final ; llm_calls in_flight -> état final ;
-#   résumés (corpus scellé) ; graphe building (extractions, entités, relations…) -> consolidating -> finalized.
-# Les identifiants sont renumérotés ; les prédicats sont retrouvés par leur code.
+# Deux cas :
+#  - import complet : ce PDF n'a pas encore de graphe abouti dans ce livre. Le cycle de vie normal est rejoué :
+#      corpus importing -> chunking (chapitres, chunks) -> embedding -> sealed ; résumés (corpus scellé) ;
+#      graphe building (extractions, entités, relations…) -> consolidating -> finalized ; backbone narratif
+#      building (fiches) -> consolidating -> finalized. Les identifiants sont renumérotés.
+#  - mise à jour : ce PDF est déjà importé avec le MÊME découpage (Transfer.fingerprint) et le MÊME graphe (même
+#    prompt, mêmes entités). Seul ce qui manque est ajouté : séries de résumés absentes, backbone narratif absent.
+#    Rien n'est modifié ni supprimé. Rien à ajouter : Transfer::UpToDate.
+#  - remplacement : ce PDF est déjà importé, mais l'export vient d'un AUTRE traitement (livre retraité) et il est plus
+#    récent que le graphe actif du livre : import complet comme nouvelle version, mise en service ; l'ancienne
+#    version reste en base, archivée (conversations des lecteurs intactes). Export plus ancien : refus.
+# Les gardes PostgreSQL (triggers d'immutabilité) restent actives. Les prédicats sont retrouvés par leur code.
 # Tout se fait dans UNE transaction : en cas d'erreur, rien n'est importé.
 module Roman
   module Transfer
@@ -14,13 +22,20 @@ module Roman
       CALL_RESULT = %w[status response response_sha256 finish_reason http_status input_tokens output_tokens
                        cache_read_tokens duration_ms cost_usd error_message updated_at].freeze
       RUN_RESULT = %w[status finished_at error_message pause_reason paused_at updated_at].freeze
+      MODELS = { CorpusVersion => "corpus_versions", PipelineRun => "pipeline_runs", LlmCall => "llm_calls",
+                 Chapter => "chapters", Chunk => "chunks", CorpusSummary => "corpus_summaries",
+                 GraphVersion => "graph_versions", ChunkExtraction => "chunk_extractions", Entity => "entities",
+                 EntityAlias => "entity_aliases", EntityMention => "entity_mentions", Relation => "relations",
+                 RelationEvidence => "relation_evidences", NarrativeBackbone => "narrative_backbones",
+                 CharacterProfile => "character_profiles" }.freeze
+      OPTIONAL_TABLES = %w[narrative_backbones character_profiles].freeze # absentes des exports au format 1
 
-      def self.call(path:, book:, activate: :auto, log: ->(_msg) {})
-        new(path, book, activate, log).call
+      def self.call(book:, path: nil, data: nil, activate: :auto, log: ->(_msg) {})
+        new(data || Transfer.read(path), book, activate, log).call
       end
 
-      def initialize(path, book, activate, log)
-        @data = JSON.parse(Zlib::GzipReader.open(path.to_s, &:read))
+      def initialize(data, book, activate, log)
+        @data = data
         @book = book
         @activate = activate
         @log = log
@@ -29,51 +44,133 @@ module Roman
 
       def call
         check!
-        graph = ActiveRecord::Base.transaction do
-          import_corpus!
-          import_summaries!
-          import_graph!
-        end
-        activate!(graph)
-        stats(graph.reload)
+        target = existing_import
+        target ? update!(*target) : import!
       end
 
       private
 
-      def table(name) = @data.fetch("tables").fetch(name)
+      def table(name)
+        tables = @data.fetch("tables")
+        OPTIONAL_TABLES.include?(name) ? tables.fetch(name, []) : tables.fetch(name)
+      end
+
       def map(table, old_id) = old_id && @ids[table].fetch(old_id)
       def runs = (@runs ||= table("pipeline_runs").index_by { |r| r["id"] })
+      def source_corpus = table("corpus_versions").first
+      def source_graph = table("graph_versions").first
 
       # ---------- Contrôles préalables (aucune écriture) ----------
       def check!
-        unless @data["format"] == FORMAT && @data["format_version"] == FORMAT_VERSION
-          raise Error, "fichier non reconnu (format #{@data['format']} v#{@data['format_version']})"
-        end
+        Transfer.check_format!(@data)
 
-        { CorpusVersion => "corpus_versions", PipelineRun => "pipeline_runs", LlmCall => "llm_calls",
-          Chapter => "chapters", Chunk => "chunks", CorpusSummary => "corpus_summaries",
-          GraphVersion => "graph_versions", ChunkExtraction => "chunk_extractions", Entity => "entities",
-          EntityAlias => "entity_aliases", EntityMention => "entity_mentions", Relation => "relations",
-          RelationEvidence => "relation_evidences" }.each do |model, name|
+        MODELS.each do |model, name|
           unknown = (table(name).first&.keys.to_a - ["predicate_code"]) - Transfer.stored_columns(model)
           raise Error, "colonnes inconnues dans #{name} : #{unknown.join(', ')} (schéma différent)" if unknown.any?
         end
 
         missing = @data["predicates"].map { |p| p["code"] } - Predicate.pluck(:code)
         raise Error, "prédicats absents : #{missing.join(', ')} (lancer bin/rails db:seed)" if missing.any?
+      end
 
-        # Déjà importé = ce PDF a déjà un graphe finalisé dans ce livre. Un corpus du même PDF dont le graphe
-        # n'a jamais abouti (traitement interrompu) ne bloque pas : l'import ajoute une version complète.
-        sha = table("corpus_versions").first["source_sha256"]
-        same_pdf = @book.corpus_versions.where(source_sha256: sha).where.not(status: "failed")
-        return unless GraphVersion.where(corpus_version_id: same_pdf.select(:id), status: "finalized").exists?
+      # [corpus, graphe] déjà présents et identiques à ceux de l'export (mise à jour), nil si ce PDF n'a pas encore
+      # de graphe abouti dans ce livre (import complet). Un corpus du même PDF dont le graphe n'a jamais abouti
+      # (traitement interrompu) ne bloque pas : l'import ajoute une version complète.
+      def existing_import
+        same_pdf = @book.corpus_versions.where(source_sha256: source_corpus["source_sha256"]).where.not(status: "failed")
+        graphs = GraphVersion.where(corpus_version_id: same_pdf.select(:id), status: "finalized").includes(:corpus_version)
+        return if graphs.none?
 
-        raise Error, "ce PDF est déjà importé pour « #{@book.title} » (même SHA-256) : rien à faire"
+        print = Transfer.fingerprint(source_corpus, table("chapters").size,
+                                     table("chunks").group_by { |c| c["level"] }.transform_values(&:size))
+        match = graphs.order(:id).find do |graph|
+          Transfer.corpus_fingerprint(graph.corpus_version) == print && same_graph?(graph)
+        end
+        return [match.corpus_version, match] if match
+
+        replace_or_refuse!(graphs)
+        nil
+      end
+
+      # Ce PDF est déjà importé ici, mais l'export vient d'un autre traitement (découpage ou graphe différents) : le
+      # plus récent l'emporte (date de finalisation des graphes, conservée d'une base à l'autre).
+      def replace_or_refuse!(graphs)
+        current = @book.active_graph_version || graphs.max_by(&:finalized_at)
+        exported = Time.zone.parse(source_graph["finalized_at"].to_s)
+        if exported.nil? || exported <= current.finalized_at
+          raise Error, "« #{@book.title} » a déjà dans cette base une version aussi récente de ce PDF " \
+                       "(traitée le #{current.finalized_at.strftime('%d/%m/%Y')}), mais différente : rien n'est importé"
+        end
+
+        @replace = true
+      end
+
+      def same_graph?(graph)
+        source_graph.values_at("prompt_sha256", "extraction_model") == [graph.prompt_sha256, graph.extraction_model] &&
+          graph.relations.count == table("relations").size &&
+          graph.entities.pluck(:entity_type, :normalized_name).to_set ==
+            table("entities").to_set { |e| e.values_at("entity_type", "normalized_name") }
+      end
+
+      # ---------- Import complet ----------
+      def import!
+        graph = ActiveRecord::Base.transaction do
+          import_corpus!
+          import_summaries!(table("corpus_summaries"))
+          graph = import_graph!
+          import_backbone!(graph)
+          graph
+        end
+        activate!(graph)
+        stats(graph.reload, mode: @replace ? "remplacement" : "import complet")
+      end
+
+      # ---------- Mise à jour d'un import existant ----------
+      def update!(corpus, graph)
+        @corpus_id = corpus.id
+        map_existing!(corpus, graph)
+        added = ActiveRecord::Base.transaction do
+          summaries = missing_summaries(corpus)
+          import_summaries!(summaries)
+          { summaries: summaries.size, character_profiles: import_backbone!(graph) }
+        end
+        if added.values.all?(&:zero?)
+          raise UpToDate, "ce fichier est une ancienne version de « #{@book.title} », déjà présente et remplacée " \
+                          "depuis : rien à importer" unless graph.activation_state == "active"
+          raise UpToDate, "« #{@book.title} » est déjà à jour : ce PDF est déjà importé, avec les mêmes résumés " \
+                          "et les mêmes fiches personnages"
+        end
+
+        @backbone&.reload&.promote!
+        @log.call("Mise à jour : #{added[:summaries]} résumés, #{added[:character_profiles]} fiches personnages")
+        stats(graph.reload, mode: "mise à jour").merge(added: added)
+      end
+
+      # Anciens identifiants de l'export -> lignes existantes : chapitres par position, chunks par (niveau, position),
+      # entités par (type, nom normalisé). Ces clés sont uniques par corpus / par graphe.
+      def map_existing!(corpus, graph)
+        chapters = corpus.chapters.pluck(:position, :id).to_h
+        table("chapters").each { |row| @ids["chapters"][row["id"]] = chapters.fetch(row["position"]) }
+        chunks = corpus.chunks.pluck(:level, :position, :id).to_h { |level, position, id| [[level, position], id] }
+        table("chunks").each { |row| @ids["chunks"][row["id"]] = chunks.fetch([row["level"], row["position"]]) }
+        entities = graph.entities.pluck(:entity_type, :normalized_name, :id).to_h { |type, name, id| [[type, name], id] }
+        table("entities").each do |row|
+          @ids["entities"][row["id"]] = entities.fetch([row["entity_type"], row["normalized_name"]])
+        end
+      end
+
+      # Résumés de l'export absents du corpus existant (même niveau, même chapitre ou chunk, même prompt).
+      def missing_summaries(corpus)
+        present = corpus.corpus_summaries.pluck(:level, :chapter_id, :chunk_id, :prompt_sha256).to_set
+        table("corpus_summaries").reject do |row|
+          present.include?([row["level"], map("chapters", row["chapter_id"]), map("chunks", row["chunk_id"]),
+                            row["prompt_sha256"]])
+        end
       end
 
       # ---------- Corpus ----------
       def import_corpus!
-        source = table("corpus_versions").first
+        source = source_corpus
         corpus_id = insert(CorpusVersion, source.except("id", "pipeline_run_id", "sealed_at", "embedding_provider",
                                                         "embedding_model", "embedding_dimensions", "error_message")
                                                 .merge("book_id" => @book.id, "status" => "importing",
@@ -105,8 +202,8 @@ module Roman
       end
 
       # ---------- Résumés ----------
-      def import_summaries!
-        table("corpus_summaries").group_by { |s| s["pipeline_run_id"] }.each do |run_id, summaries|
+      def import_summaries!(rows)
+        rows.group_by { |s| s["pipeline_run_id"] }.each do |run_id, summaries|
           run = runs.fetch(run_id)
           open_run(run)
           import_calls(run)
@@ -119,12 +216,12 @@ module Roman
           end
           close_run(run)
         end
-        @log.call("Résumés : #{table('corpus_summaries').size}")
+        @log.call("Résumés : #{rows.size}")
       end
 
       # ---------- Graphe ----------
       def import_graph!
-        source = table("graph_versions").first
+        source = source_graph
         run = runs.fetch(source["pipeline_run_id"])
         open_run(run)
         graph_id = insert(GraphVersion, source.except("id", "activated_at", "deactivated_at", "finalized_at",
@@ -171,6 +268,37 @@ module Roman
         GraphVersion.find(graph_id)
       end
 
+      # ---------- Narrative Backbone (format 2) ----------
+      # Backbone finalisé de l'export, sauf si ce graphe a déjà un backbone finalisé de même empreinte.
+      # Retourne le nombre de fiches personnages importées.
+      def import_backbone!(graph)
+        source = table("narrative_backbones").first
+        return 0 unless source
+        return 0 if graph.narrative_backbones.exists?(prompt_sha256: source["prompt_sha256"], status: "finalized")
+
+        run = runs.fetch(source["pipeline_run_id"])
+        open_run(run)
+        id = insert(NarrativeBackbone, source.except("id", "finalized_at", "activated_at", "deactivated_at").merge(
+          "book_id" => @book.id, "corpus_version_id" => @corpus_id, "graph_version_id" => graph.id,
+          "pipeline_run_id" => map("pipeline_runs", run["id"]),
+          "version" => NarrativeBackbone.where(book_id: @book.id).maximum(:version).to_i + 1,
+          "status" => "building", "activation_state" => "candidate"
+        ))
+        import_calls(run)
+        profiles = table("character_profiles").map do |row|
+          row.except("id").merge("narrative_backbone_id" => id, "graph_version_id" => graph.id,
+                                 "entity_id" => map("entities", row["entity_id"]),
+                                 "llm_call_id" => map("llm_calls", row["llm_call_id"]))
+        end
+        insert_all(CharacterProfile, profiles)
+        update(NarrativeBackbone, id, "status" => "consolidating")
+        update(NarrativeBackbone, id, source.slice("status", "finalized_at", "updated_at"))
+        close_run(run)
+        @backbone = NarrativeBackbone.find(id)
+        @log.call("Backbone narratif : #{profiles.size} fiches personnages")
+        profiles.size
+      end
+
       # ---------- Runs et appels IA ----------
       def open_run(run)
         return if @ids["pipeline_runs"].key?(run["id"])
@@ -188,6 +316,8 @@ module Roman
 
       def import_calls(run)
         table("llm_calls").select { |c| c["pipeline_run_id"] == run["id"] }.each do |call|
+          next if @ids["llm_calls"].key?(call["id"])
+
           id = insert(LlmCall, call.except("id", *CALL_RESULT).merge(
             "corpus_version_id" => @corpus_id, "pipeline_run_id" => map("pipeline_runs", run["id"]),
             "status" => "in_flight", "updated_at" => call["created_at"]
@@ -212,16 +342,19 @@ module Roman
 
       def activate!(graph)
         no_active = !GraphVersion.exists?(book_id: @book.id, activation_state: "active")
-        graph.activate! if no_active || @activate == :always
+        graph.activate! if no_active || @replace || @activate == :always
         @book.association(:active_graph_version).reset
+        @backbone&.reload&.promote!
       end
 
-      def stats(graph)
+      def stats(graph, mode:)
         corpus = graph.corpus_version
-        { book: @book.title, corpus_version_id: corpus.id, corpus_status: corpus.status,
+        backbone = graph.narrative_backbones.find_by(activation_state: "active")
+        { book: @book.title, book_id: @book.id, mode: mode, corpus_version_id: corpus.id, corpus_status: corpus.status,
           chunks: corpus.chunks.group(:level).count, summaries: corpus.corpus_summaries.group(:level).count,
           graph_version_id: graph.id, graph: "#{graph.status}/#{graph.activation_state}",
           entities: graph.entities.count, relations: graph.relations.count,
+          character_profiles: backbone&.character_profiles&.count.to_i,
           llm_calls: LlmCall.where(corpus_version_id: corpus.id).count,
           # true : relancer roman:process sur ce PDF réutilise ce graphe (aucune extraction refaite)
           graph_reusable_by_pipeline: graph.prompt_sha256 ==

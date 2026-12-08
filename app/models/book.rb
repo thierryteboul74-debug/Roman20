@@ -6,6 +6,9 @@ class Book < ApplicationRecord
   has_many :corpus_versions, -> { order(:version) }, dependent: :restrict_with_error
   has_many :graph_versions
   has_one :active_graph_version, -> { where(activation_state: "active") }, class_name: "GraphVersion"
+  # Narrative Backbone (fiches personnages, puis structure narrative) : un seul actif par livre.
+  has_many :narrative_backbones
+  has_one :active_narrative_backbone, -> { where(activation_state: "active") }, class_name: "NarrativeBackbone"
 
   has_many :chats, dependent: :destroy
 

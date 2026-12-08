@@ -178,7 +178,7 @@
 
       <div class="door-list">
 
-        <%# CHAT %>
+        <%# DISCUSSION %>
         <%= button_to book_chats_path(@book),
               method: :post,
               class: "door door--chat",
@@ -207,7 +207,7 @@
           <%= link_to book_graph_path(@book),
                 class: "door door--explorer" do %>
 
-            <i class="fa-solid fa-diagram-project door__icon"
+            <i class="fa-solid fa-earth-americas door__icon"
                aria-hidden="true"></i>
 
             <span class="door__body">
@@ -228,7 +228,7 @@
 
         <% end %>
 
-        <%# WHAT IF %>
+        <%# ET SI...? %>
         <%= link_to new_book_chat_path(@book),
               class: "door door--what-if" do %>
 
@@ -254,82 +254,13 @@
     </section>
 
     <%# ================================================== %>
-    <%# ZONE C — Historique des explorations %>
+    <%# ZONE C — Historique des activités du roman %>
     <%# ================================================== %>
 
-    <section class="universe-resume"
-             aria-labelledby="universe-resume-title">
-
-      <h2 id="universe-resume-title" class="section-title">
-
-        <%= @activities.any? ?
-              "Reprendre là où vous en étiez" :
-              "Votre exploration commence ici" %>
-
-      </h2>
-
-      <% if @activities.any? %>
-
-        <ol class="activity-list">
-
-          <% @activities.each do |item| %>
-
-            <% kind = activity_kind(item) %>
-
-            <% path = activity_path(
-                 @book,
-                 item,
-                 can_explore: @can_explore
-               ) %>
-
-            <li class="activity-card activity-card--<%= item.kind.to_s.dasherize %>">
-
-              <%= link_to_if path,
-                    tag.span(item.title, class: "activity-card__title"),
-                    path,
-                    class: "activity-card__link" %>
-
-              <p class="activity-card__meta">
-
-                <span class="activity-card__kind">
-                  <i class="<%= kind[:icon] %>"
-                     aria-hidden="true"></i>
-                  <%= kind[:label] %>
-                </span>
-
-                <% if item.label %>
-                  <span><%= item.label %></span>
-                <% end %>
-
-                <span><%= relative_day(item.at) %></span>
-
-                <span><%= item.details %></span>
-
-              </p>
-
-              <% if item.preview %>
-                <p class="activity-card__preview">
-                  <%= item.preview %>
-                </p>
-              <% end %>
-
-            </li>
-
-          <% end %>
-
-        </ol>
-
-      <% else %>
-
-        <p class="universe-resume__empty">
-          Vos conversations, vos explorations et vos histoires
-          alternatives apparaîtront ici : vous pourrez les reprendre
-          exactement là où vous les avez laissées.
-        </p>
-
-      <% end %>
-
-    </section>
+    <%= render "books/activity_history",
+          book: @book,
+          activities: @activities,
+          can_explore: @can_explore %>
 
   </div>
 
@@ -401,6 +332,5 @@
     </section>
 
   <% end %>
-
 
 </div>

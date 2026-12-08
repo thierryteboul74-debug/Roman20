@@ -4,8 +4,10 @@ import { Controller } from "@hotwired/stimulus"
 // sans toucher à son code : ce contrôleur lui donne un rôle de bouton et écoute ses clics.
 //  - Clic (ou Entrée / Espace) sur Roman, à tout moment et sur toutes les pages : la bulle d'aide s'ouvre.
 //  - Premier passage : le tuto d'accueil s'ouvre une fois ; « Passer » est toujours visible.
-//  - Sollicitation : sur une page dont l'aide n'a jamais été ouverte, Roman saute une fois et garde un petit
+//  - Sollicitation : sur une page dont l'aide n'a jamais été ouverte, l'antenne de Roman frétille et un petit
 //    point (classe is-calling), jusqu'à ce que le lecteur clique sur lui.
+//  - Animations, sur toutes les pages : dessin à chaque arrivée sur une page, clignement, antenne allumée quand il
+//    réfléchit, hochement quand une réponse arrive, antenne qui frétille au survol, regard qui suit le curseur.
 //  - Mémoire (tuto vu, pages déjà expliquées) : le navigateur (localStorage), sans migration.
 //
 // Le compagnon est conservé d'une page à l'autre (data-turbo-permanent) : les clics sont écoutés sur le
@@ -13,6 +15,62 @@ import { Controller } from "@hotwired/stimulus"
 const TUTO_SEEN = "roman.tutoSeen"
 const HELP_SEEN = "roman.helpSeen"
 const MARGIN = 12
+const LOOK = 9 // déplacement maximal des yeux, en unités du dessin de Roman
+
+// ---------- Animations permanentes : installées UNE seule fois pour toute la visite.
+// Roman survit aux changements de page (data-turbo-permanent) ; ces écouteurs aussi, quelle que soit la page.
+let animationsInstalled = false
+
+function prefersReducedMotion() {
+  return window.matchMedia("(prefers-reduced-motion: reduce)").matches
+}
+
+// Il te regarde : les yeux suivent le curseur (souris seulement, une mise à jour par image)
+function lookAt(pointer) {
+  const companion = document.getElementById("companion")
+  if (!companion || prefersReducedMotion()) return
+  const box = companion.getBoundingClientRect()
+  const dx = pointer.x - (box.left + box.width / 2)
+  const dy = pointer.y - (box.top + box.height / 2)
+  const distance = Math.hypot(dx, dy) || 1
+  const reach = Math.min(1, distance / 300) // plus le curseur est loin, plus il tourne les yeux
+  companion.style.setProperty("--roman-look-x", `${((dx / distance) * LOOK * reach).toFixed(1)}px`)
+  companion.style.setProperty("--roman-look-y", `${((dy / distance) * LOOK * 0.6 * reach).toFixed(1)}px`)
+}
+
+// Hochement : l'humeur « réfléchit » se termine, la réponse vient d'arriver
+function nod() {
+  const companion = document.getElementById("companion")
+  if (!companion || prefersReducedMotion()) return
+  companion.classList.remove("is-nodding")
+  void companion.offsetWidth
+  companion.classList.add("is-nodding")
+  setTimeout(() => companion.classList.remove("is-nodding"), 700)
+}
+
+function installAnimations() {
+  if (animationsInstalled) return
+  animationsInstalled = true
+
+  // Phase de capture : le regard suit le curseur même si une page bloque la propagation (glisser, carrousel…)
+  if (window.matchMedia("(pointer: fine)").matches) {
+    let frame = null
+    let pointer = null
+    document.addEventListener("pointermove", (event) => {
+      pointer = { x: event.clientX, y: event.clientY }
+      if (!frame) frame = requestAnimationFrame(() => { frame = null; lookAt(pointer) })
+    }, { capture: true, passive: true })
+  }
+
+  const svg = document.querySelector("#companion .companion__svg")
+  if (!svg) return
+  let previous = svg.dataset.state
+  new MutationObserver(() => {
+    const current = svg.dataset.state
+    if (previous === "thinking" && current !== "thinking" && current !== "confused") nod()
+    previous = current
+  }).observe(svg, { attributes: true, attributeFilter: ["data-state"] })
+}
 
 export default class extends Controller {
   static targets = ["bubble", "tuto", "step", "count", "prev", "next"]
@@ -26,9 +84,11 @@ export default class extends Controller {
     document.addEventListener("click", this.onClick)
     document.addEventListener("keydown", this.onKeydown)
     this.prepareCompanion()
+    installAnimations()
 
     // Pas pendant l'aperçu d'une page en cache (Turbo) : seulement sur la vraie page
     if (document.documentElement.hasAttribute("data-turbo-preview")) return
+    this.draw()
     if (!this.seen()) {
       this.openTuto()
     } else {
@@ -39,6 +99,7 @@ export default class extends Controller {
   disconnect() {
     document.removeEventListener("click", this.onClick)
     document.removeEventListener("keydown", this.onKeydown)
+    clearTimeout(this.drawTimer)
     if (window.romanGuide === this) window.romanGuide = null
   }
 
@@ -62,6 +123,17 @@ export default class extends Controller {
     companion.setAttribute("title", "Besoin d'aide ?")
     companion.setAttribute("aria-expanded", "false")
     companion.classList.remove("is-calling")
+  }
+
+  // À chaque arrivée sur une page : le trait de Roman se dessine, comme une plume (companion.scss)
+  draw() {
+    const companion = this.companion
+    if (!companion) return
+    clearTimeout(this.drawTimer)
+    companion.classList.remove("is-drawing")
+    void companion.offsetWidth // relance l'animation
+    companion.classList.add("is-drawing")
+    this.drawTimer = setTimeout(() => companion.classList.remove("is-drawing"), 1600)
   }
 
   handleClick(event) {
@@ -169,7 +241,7 @@ export default class extends Controller {
     const companion = this.companion
     if (!companion || !this.pageValue || this.helpSeenPages().includes(this.pageValue)) return
     companion.classList.remove("is-calling")
-    void companion.offsetWidth // relance l'animation du saut
+    void companion.offsetWidth // relance l'animation de l'antenne
     companion.classList.add("is-calling")
   }
 

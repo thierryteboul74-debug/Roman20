@@ -74,6 +74,14 @@
               data-book-strip-target="bookmark" data-action="click->book-strip#toggleBookmark">
         <i class="fa-solid fa-bookmark" aria-hidden="true"></i>
       </button>
+      <% if local_assigns[:maximize] %>
+        <%# Disposition de l'Explorer (explorer_layout_controller.js) : carte affichée ou masquée %>
+        <button type="button" class="graph__icon book-strip__layout explorer__map-toggle" aria-pressed="true"
+                aria-controls="explorer_map" aria-label="Masquer la carte de l'univers" title="Masquer la carte de l'univers"
+                data-action="explorer-layout#toggleMap">
+          <i class="fa-solid fa-earth-americas" aria-hidden="true"></i>
+        </button>
+      <% end %>
     </div>
   </div>
   <p class="book-strip__help" data-book-strip-target="help"></p>

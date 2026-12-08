@@ -1,6 +1,7 @@
 # Un appel API du pipeline avec sa sortie brute. in_flight -> succeeded | failed, puis figé.
 class LlmCall < ApplicationRecord
-  PURPOSES = %w[embedding kg_extraction kg_consolidation summary].freeze
+  PURPOSES = %w[embedding kg_extraction kg_consolidation summary character_profile narrative_extraction
+                narrative_verification].freeze
 
   belongs_to :corpus_version
   belongs_to :pipeline_run

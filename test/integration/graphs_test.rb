@@ -173,6 +173,26 @@ class Roman::GraphsTest < ActionDispatch::IntegrationTest
     assert_select ".entity-sheet__nature, .entity-sheet__actions, .entity-sheet__more, .entity-sheet__links", 0
   end
 
+  test "fiche d'un personnage : sa présentation par le pipeline narratif, masquée si elle dépasse le marque-page" do
+    Roman::Narrative::Builder.call(@graph)
+    profile = CharacterProfile.active_for(@graph, @fogg.id)
+    get book_entity_path(@book, @fogg)
+    sections = css_select(".entity-sheet > .entity-sheet__section")
+    assert_equal 3, sections.size
+    assert_includes sections[0]["class"], "entity-sheet__nature"
+    assert_select ".entity-sheet__nature .entity-sheet__role", profile.role_label
+    assert_select ".entity-sheet__nature .entity-sheet__lead", profile.summary
+
+    UsersBook.find_or_create_by!(user: @user, book: @book).update!(reading_limit_chapter: profile.spoiler_chapter - 1)
+    get book_entity_path(@book, @fogg), params: { bookmark: "1" }
+    assert_select ".entity-sheet__nature", 0
+    get book_entity_path(@book, @fogg)
+    assert_select ".entity-sheet__nature", 1, "marque-page inactif dans l'Explorer : la fiche reste visible"
+
+    get book_entity_path(@book, @graph.entities.find_by!(name: "Suez"))
+    assert_select ".entity-sheet__nature", 0
+  end
+
   test "frise : une barre par chapitre ; la zone d'information s'ouvre sur le récit" do
     get book_graph_path(@book)
     chapters = @corpus_chapters = @graph.corpus_version.chapters.where.not(title: Chapter::PREAMBLE_TITLE).order(:position)

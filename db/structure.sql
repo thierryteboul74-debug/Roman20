@@ -1,7 +1,6 @@
 SET statement_timeout = 0;
 SET lock_timeout = 0;
 SET idle_in_transaction_session_timeout = 0;
-SET transaction_timeout = 0;
 SET client_encoding = 'UTF8';
 SET standard_conforming_strings = on;
 SELECT pg_catalog.set_config('search_path', '', false);
@@ -387,6 +386,102 @@ END $$;
 
 
 --
+-- Name: roman_guard_narrative_backbone(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.roman_guard_narrative_backbone() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+DECLARE
+  v_graph_status text;
+  c_activation CONSTANT text[] := ARRAY['activation_state', 'activated_at', 'deactivated_at', 'updated_at'];
+BEGIN
+  IF TG_OP = 'DELETE' AND roman_book_purge_active() THEN RETURN OLD; END IF; -- purge admin d'un livre
+  IF TG_OP = 'INSERT' THEN
+    SELECT status INTO v_graph_status FROM graph_versions WHERE id = NEW.graph_version_id FOR SHARE;
+    IF v_graph_status IS DISTINCT FROM 'finalized' THEN
+      RAISE EXCEPTION USING ERRCODE = '23000',
+        MESSAGE = 'roman: un backbone narratif ne peut être construit que sur un graphe finalisé';
+    END IF;
+    IF NEW.status <> 'building' OR NEW.activation_state <> 'candidate' THEN
+      RAISE EXCEPTION USING ERRCODE = '23000', MESSAGE = 'roman: un backbone narratif naît au statut building, candidat';
+    END IF;
+    RETURN NEW;
+  END IF;
+
+  IF TG_OP = 'DELETE' THEN
+    RAISE EXCEPTION USING ERRCODE = '23000', MESSAGE = format('roman: suppression du backbone narratif %s interdite', OLD.id);
+  END IF;
+
+  IF OLD.status = 'finalized' THEN
+    IF (to_jsonb(NEW) - c_activation) IS DISTINCT FROM (to_jsonb(OLD) - c_activation) THEN
+      RAISE EXCEPTION USING ERRCODE = '23000',
+        MESSAGE = format('roman: backbone narratif %s finalisé : seules l''activation et la désactivation sont permises', OLD.id);
+    END IF;
+    IF NEW.activation_state IS DISTINCT FROM OLD.activation_state AND NOT (
+         (OLD.activation_state = 'candidate' AND NEW.activation_state = 'active') OR
+         (OLD.activation_state = 'active'    AND NEW.activation_state = 'archived') OR
+         (OLD.activation_state = 'archived'  AND NEW.activation_state = 'active')
+       ) THEN
+      RAISE EXCEPTION USING ERRCODE = '23000',
+        MESSAGE = format('roman: backbone narratif %s : activation %s -> %s interdite', OLD.id, OLD.activation_state, NEW.activation_state);
+    END IF;
+    RETURN NEW;
+  END IF;
+
+  IF OLD.status IN ('failed', 'discarded') THEN
+    RAISE EXCEPTION USING ERRCODE = '23000', MESSAGE = format('roman: backbone narratif %s est %s (état final)', OLD.id, OLD.status);
+  END IF;
+  IF (NEW.id, NEW.book_id, NEW.corpus_version_id, NEW.graph_version_id, NEW.pipeline_run_id, NEW.run_kind,
+      NEW.version, NEW.prompt_sha256)
+     IS DISTINCT FROM (OLD.id, OLD.book_id, OLD.corpus_version_id, OLD.graph_version_id, OLD.pipeline_run_id,
+      OLD.run_kind, OLD.version, OLD.prompt_sha256) THEN
+    RAISE EXCEPTION USING ERRCODE = '23000', MESSAGE = 'roman: identité d''un backbone narratif immuable';
+  END IF;
+  IF NEW.status IS DISTINCT FROM OLD.status AND NOT (
+       (OLD.status = 'building'      AND NEW.status IN ('consolidating', 'failed', 'discarded')) OR
+       (OLD.status = 'consolidating' AND NEW.status IN ('finalized', 'failed', 'discarded'))
+     ) THEN
+    RAISE EXCEPTION USING ERRCODE = '23000',
+      MESSAGE = format('roman: backbone narratif %s : transition %s -> %s interdite', OLD.id, OLD.status, NEW.status);
+  END IF;
+  IF NEW.status = 'finalized' THEN
+    NEW.finalized_at := COALESCE(NEW.finalized_at, now());
+  END IF;
+  RETURN NEW;
+END $$;
+
+
+--
+-- Name: roman_guard_narrative_child(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.roman_guard_narrative_child() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+DECLARE
+  v_nb bigint;
+  v_status text;
+BEGIN
+  IF TG_OP = 'DELETE' AND roman_book_purge_active() THEN RETURN OLD; END IF; -- purge admin d'un livre
+  IF TG_OP = 'UPDATE' AND NEW.narrative_backbone_id IS DISTINCT FROM OLD.narrative_backbone_id THEN
+    RAISE EXCEPTION USING ERRCODE = '23000',
+      MESSAGE = format('roman: %s.narrative_backbone_id est immuable (%s -> %s)', TG_TABLE_NAME, OLD.narrative_backbone_id, NEW.narrative_backbone_id);
+  END IF;
+  v_nb := CASE WHEN TG_OP = 'INSERT' THEN NEW.narrative_backbone_id ELSE OLD.narrative_backbone_id END;
+  SELECT status INTO v_status FROM narrative_backbones WHERE id = v_nb FOR SHARE;
+  IF NOT FOUND THEN
+    RETURN CASE WHEN TG_OP = 'DELETE' THEN OLD ELSE NEW END;
+  END IF;
+  IF v_status NOT IN ('building', 'consolidating') THEN
+    RAISE EXCEPTION USING ERRCODE = '23000',
+      MESSAGE = format('roman: backbone narratif %s est %s : %s interdit sur %s', v_nb, v_status, TG_OP, TG_TABLE_NAME);
+  END IF;
+  RETURN CASE WHEN TG_OP = 'DELETE' THEN OLD ELSE NEW END;
+END $$;
+
+
+--
 -- Name: roman_guard_pipeline_run(); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -708,9 +803,9 @@ CREATE TABLE public.ai_spend_entries (
     CONSTRAINT ase_adjustment_shape CHECK ((((entry_kind)::text <> 'adjustment'::text) OR ((adjusts_entry_id IS NOT NULL) AND (adjustment_reason IS NOT NULL) AND ((status)::text = 'settled'::text) AND (reserved_usd = (0)::numeric)))),
     CONSTRAINT ase_charge_amounts CHECK ((((entry_kind)::text <> 'charge'::text) OR ((reserved_usd >= (0)::numeric) AND ((actual_usd IS NULL) OR (actual_usd >= (0)::numeric))))),
     CONSTRAINT ase_kind_values CHECK (((entry_kind)::text = ANY (ARRAY[('charge'::character varying)::text, ('adjustment'::character varying)::text]))),
-    CONSTRAINT ase_purpose_values CHECK (((purpose)::text = ANY (ARRAY[('embedding'::character varying)::text, ('kg_extraction'::character varying)::text, ('kg_consolidation'::character varying)::text, ('evaluation_judge'::character varying)::text, ('summary'::character varying)::text, ('rerank'::character varying)::text, ('chat_answer'::character varying)::text, ('query_embedding'::character varying)::text, ('cache_check'::character varying)::text]))),
+    CONSTRAINT ase_purpose_values CHECK (((purpose)::text = ANY ((ARRAY['embedding'::character varying, 'kg_extraction'::character varying, 'kg_consolidation'::character varying, 'evaluation_judge'::character varying, 'summary'::character varying, 'character_profile'::character varying, 'narrative_extraction'::character varying, 'narrative_verification'::character varying, 'rerank'::character varying, 'chat_answer'::character varying, 'query_embedding'::character varying, 'cache_check'::character varying])::text[]))),
     CONSTRAINT ase_reserved_no_actual CHECK ((((status)::text <> 'reserved'::text) OR (actual_usd IS NULL))),
-    CONSTRAINT ase_scope_purpose CHECK (((((scope)::text = 'pipeline'::text) AND ((purpose)::text = ANY (ARRAY[('embedding'::character varying)::text, ('kg_extraction'::character varying)::text, ('kg_consolidation'::character varying)::text, ('evaluation_judge'::character varying)::text, ('summary'::character varying)::text])) AND (pipeline_run_id IS NOT NULL)) OR (((scope)::text = 'conversation'::text) AND ((purpose)::text = ANY (ARRAY[('rerank'::character varying)::text, ('chat_answer'::character varying)::text, ('query_embedding'::character varying)::text, ('cache_check'::character varying)::text])) AND (chat_id IS NOT NULL)))),
+    CONSTRAINT ase_scope_purpose CHECK (((((scope)::text = 'pipeline'::text) AND ((purpose)::text = ANY ((ARRAY['embedding'::character varying, 'kg_extraction'::character varying, 'kg_consolidation'::character varying, 'evaluation_judge'::character varying, 'summary'::character varying, 'character_profile'::character varying, 'narrative_extraction'::character varying, 'narrative_verification'::character varying])::text[])) AND (pipeline_run_id IS NOT NULL)) OR (((scope)::text = 'conversation'::text) AND ((purpose)::text = ANY ((ARRAY['rerank'::character varying, 'chat_answer'::character varying, 'query_embedding'::character varying, 'cache_check'::character varying])::text[])) AND (chat_id IS NOT NULL)))),
     CONSTRAINT ase_scope_values CHECK (((scope)::text = ANY (ARRAY[('pipeline'::character varying)::text, ('conversation'::character varying)::text]))),
     CONSTRAINT ase_settled_has_actual CHECK ((((status)::text <> 'settled'::text) OR ((actual_usd IS NOT NULL) AND (settled_at IS NOT NULL)))),
     CONSTRAINT ase_status_values CHECK (((status)::text = ANY (ARRAY[('reserved'::character varying)::text, ('settled'::character varying)::text, ('released'::character varying)::text, ('unknown'::character varying)::text]))),
@@ -1024,6 +1119,50 @@ CREATE SEQUENCE public.chapters_id_seq
 --
 
 ALTER SEQUENCE public.chapters_id_seq OWNED BY public.chapters.id;
+
+
+--
+-- Name: character_profiles; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.character_profiles (
+    id bigint NOT NULL,
+    narrative_backbone_id bigint NOT NULL,
+    graph_version_id bigint NOT NULL,
+    entity_id bigint NOT NULL,
+    role_label character varying,
+    summary text NOT NULL,
+    spoiler_chapter integer,
+    sources jsonb DEFAULT '{}'::jsonb NOT NULL,
+    model character varying NOT NULL,
+    prompt_sha256 character varying NOT NULL,
+    llm_call_id bigint,
+    created_at timestamp(6) without time zone NOT NULL,
+    updated_at timestamp(6) without time zone NOT NULL,
+    CONSTRAINT character_profiles_prompt_sha256_format CHECK (((prompt_sha256)::text ~ '^[0-9a-f]{64}$'::text)),
+    CONSTRAINT character_profiles_role_length CHECK (((role_label IS NULL) OR (char_length((role_label)::text) <= 120))),
+    CONSTRAINT character_profiles_spoiler_chapter CHECK (((spoiler_chapter IS NULL) OR (spoiler_chapter >= 0))),
+    CONSTRAINT character_profiles_summary_length CHECK (((char_length(btrim(summary)) >= 40) AND (char_length(btrim(summary)) <= 700)))
+);
+
+
+--
+-- Name: character_profiles_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.character_profiles_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: character_profiles_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.character_profiles_id_seq OWNED BY public.character_profiles.id;
 
 
 --
@@ -1582,7 +1721,7 @@ CREATE TABLE public.llm_calls (
     CONSTRAINT llm_calls_counters CHECK (((COALESCE(input_tokens, 0) >= 0) AND (COALESCE(output_tokens, 0) >= 0) AND (COALESCE(cache_read_tokens, 0) >= 0) AND (COALESCE(duration_ms, 0) >= 0) AND (COALESCE(cost_usd, (0)::numeric) >= (0)::numeric))),
     CONSTRAINT llm_calls_failed_has_error CHECK ((((status)::text <> 'failed'::text) OR (error_message IS NOT NULL))),
     CONSTRAINT llm_calls_keeps_raw_output CHECK ((((purpose)::text = 'embedding'::text) OR ((status)::text <> 'succeeded'::text) OR (response IS NOT NULL))),
-    CONSTRAINT llm_calls_purpose_values CHECK (((purpose)::text = ANY (ARRAY[('embedding'::character varying)::text, ('kg_extraction'::character varying)::text, ('kg_consolidation'::character varying)::text, ('summary'::character varying)::text]))),
+    CONSTRAINT llm_calls_purpose_values CHECK (((purpose)::text = ANY ((ARRAY['embedding'::character varying, 'kg_extraction'::character varying, 'kg_consolidation'::character varying, 'summary'::character varying, 'character_profile'::character varying, 'narrative_extraction'::character varying, 'narrative_verification'::character varying])::text[]))),
     CONSTRAINT llm_calls_request_sha256_format CHECK (((request_sha256)::text ~ '^[0-9a-f]{64}$'::text)),
     CONSTRAINT llm_calls_response_sha256_format CHECK (((response_sha256 IS NULL) OR ((response_sha256)::text ~ '^[0-9a-f]{64}$'::text))),
     CONSTRAINT llm_calls_status_values CHECK (((status)::text = ANY (ARRAY[('in_flight'::character varying)::text, ('succeeded'::character varying)::text, ('failed'::character varying)::text])))
@@ -1692,6 +1831,62 @@ ALTER SEQUENCE public.messages_id_seq OWNED BY public.messages.id;
 
 
 --
+-- Name: narrative_backbones; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.narrative_backbones (
+    id bigint NOT NULL,
+    book_id bigint NOT NULL,
+    corpus_version_id bigint NOT NULL,
+    graph_version_id bigint NOT NULL,
+    pipeline_run_id bigint NOT NULL,
+    run_kind character varying DEFAULT 'narrative_build'::character varying NOT NULL,
+    version integer NOT NULL,
+    status character varying DEFAULT 'building'::character varying NOT NULL,
+    activation_state character varying DEFAULT 'candidate'::character varying NOT NULL,
+    model character varying NOT NULL,
+    prompt_version character varying NOT NULL,
+    prompt_sha256 character varying NOT NULL,
+    stats jsonb DEFAULT '{}'::jsonb NOT NULL,
+    error_message text,
+    finalized_at timestamp(6) without time zone,
+    activated_at timestamp(6) without time zone,
+    deactivated_at timestamp(6) without time zone,
+    created_at timestamp(6) without time zone NOT NULL,
+    updated_at timestamp(6) without time zone NOT NULL,
+    CONSTRAINT narrative_backbones_activation_values CHECK (((activation_state)::text = ANY ((ARRAY['candidate'::character varying, 'active'::character varying, 'archived'::character varying])::text[]))),
+    CONSTRAINT narrative_backbones_active_has_date CHECK ((((activation_state)::text <> 'active'::text) OR (activated_at IS NOT NULL))),
+    CONSTRAINT narrative_backbones_archived_has_dates CHECK ((((activation_state)::text <> 'archived'::text) OR ((activated_at IS NOT NULL) AND (deactivated_at IS NOT NULL)))),
+    CONSTRAINT narrative_backbones_failure_has_error CHECK ((((status)::text <> ALL ((ARRAY['failed'::character varying, 'discarded'::character varying])::text[])) OR (error_message IS NOT NULL))),
+    CONSTRAINT narrative_backbones_finalized_at CHECK ((((status)::text <> 'finalized'::text) OR (finalized_at IS NOT NULL))),
+    CONSTRAINT narrative_backbones_only_finalized_can_be_activated CHECK ((((status)::text = 'finalized'::text) OR ((activation_state)::text = 'candidate'::text))),
+    CONSTRAINT narrative_backbones_prompt_sha256_format CHECK (((prompt_sha256)::text ~ '^[0-9a-f]{64}$'::text)),
+    CONSTRAINT narrative_backbones_run_kind CHECK (((run_kind)::text = 'narrative_build'::text)),
+    CONSTRAINT narrative_backbones_status_values CHECK (((status)::text = ANY ((ARRAY['building'::character varying, 'consolidating'::character varying, 'finalized'::character varying, 'failed'::character varying, 'discarded'::character varying])::text[]))),
+    CONSTRAINT narrative_backbones_version_positive CHECK ((version >= 1))
+);
+
+
+--
+-- Name: narrative_backbones_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.narrative_backbones_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: narrative_backbones_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.narrative_backbones_id_seq OWNED BY public.narrative_backbones.id;
+
+
+--
 -- Name: notifications; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -1755,7 +1950,8 @@ CREATE TABLE public.pipeline_runs (
     CONSTRAINT pipeline_runs_failure_has_error CHECK ((((status)::text <> ALL (ARRAY[('failed'::character varying)::text, ('cancelled'::character varying)::text])) OR (error_message IS NOT NULL))),
     CONSTRAINT pipeline_runs_finished_iff_closed CHECK ((((status)::text = ANY (ARRAY[('running'::character varying)::text, ('paused'::character varying)::text])) = (finished_at IS NULL))),
     CONSTRAINT pipeline_runs_graph_build_has_prompt CHECK ((((kind)::text <> 'graph_build'::text) OR ((generation_model IS NOT NULL) AND (prompt_version IS NOT NULL) AND (prompt_sha256 IS NOT NULL)))),
-    CONSTRAINT pipeline_runs_kind_values CHECK (((kind)::text = ANY (ARRAY[('ingestion'::character varying)::text, ('graph_build'::character varying)::text, ('summarization'::character varying)::text]))),
+    CONSTRAINT pipeline_runs_kind_values CHECK (((kind)::text = ANY ((ARRAY['ingestion'::character varying, 'graph_build'::character varying, 'summarization'::character varying, 'narrative_build'::character varying])::text[]))),
+    CONSTRAINT pipeline_runs_narrative_build_has_prompt CHECK ((((kind)::text <> 'narrative_build'::text) OR ((generation_model IS NOT NULL) AND (prompt_version IS NOT NULL) AND (prompt_sha256 IS NOT NULL)))),
     CONSTRAINT pipeline_runs_pause_reason CHECK ((((status)::text <> 'paused'::text) OR ((pause_reason)::text = ANY (ARRAY[('budget'::character varying)::text, ('manual'::character varying)::text, ('error'::character varying)::text])))),
     CONSTRAINT pipeline_runs_paused_at CHECK ((((status)::text = 'paused'::text) = (paused_at IS NOT NULL))),
     CONSTRAINT pipeline_runs_prompt_sha256_format CHECK (((prompt_sha256 IS NULL) OR ((prompt_sha256)::text ~ '^[0-9a-f]{64}$'::text))),
@@ -2582,6 +2778,13 @@ ALTER TABLE ONLY public.chapters ALTER COLUMN id SET DEFAULT nextval('public.cha
 
 
 --
+-- Name: character_profiles id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.character_profiles ALTER COLUMN id SET DEFAULT nextval('public.character_profiles_id_seq'::regclass);
+
+
+--
 -- Name: chats id; Type: DEFAULT; Schema: public; Owner: -
 --
 
@@ -2684,6 +2887,13 @@ ALTER TABLE ONLY public.message_sources ALTER COLUMN id SET DEFAULT nextval('pub
 --
 
 ALTER TABLE ONLY public.messages ALTER COLUMN id SET DEFAULT nextval('public.messages_id_seq'::regclass);
+
+
+--
+-- Name: narrative_backbones id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.narrative_backbones ALTER COLUMN id SET DEFAULT nextval('public.narrative_backbones_id_seq'::regclass);
 
 
 --
@@ -2945,6 +3155,14 @@ ALTER TABLE ONLY public.chapters
 
 
 --
+-- Name: character_profiles character_profiles_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.character_profiles
+    ADD CONSTRAINT character_profiles_pkey PRIMARY KEY (id);
+
+
+--
 -- Name: chats chats_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -3062,6 +3280,14 @@ ALTER TABLE ONLY public.message_sources
 
 ALTER TABLE ONLY public.messages
     ADD CONSTRAINT messages_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: narrative_backbones narrative_backbones_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.narrative_backbones
+    ADD CONSTRAINT narrative_backbones_pkey PRIMARY KEY (id);
 
 
 --
@@ -3256,6 +3482,13 @@ CREATE INDEX idx_on_corpus_version_id_level_position_ffa426ff12 ON public.corpus
 
 
 --
+-- Name: idx_on_narrative_backbone_id_entity_id_83ac9c2096; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX idx_on_narrative_backbone_id_entity_id_83ac9c2096 ON public.character_profiles USING btree (narrative_backbone_id, entity_id);
+
+
+--
 -- Name: index_active_storage_attachments_on_blob_id; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -3435,6 +3668,20 @@ CREATE UNIQUE INDEX index_chapters_on_corpus_version_id_and_position ON public.c
 --
 
 CREATE INDEX index_chapters_on_parent_id ON public.chapters USING btree (parent_id);
+
+
+--
+-- Name: index_character_profiles_on_graph_version_id_and_entity_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_character_profiles_on_graph_version_id_and_entity_id ON public.character_profiles USING btree (graph_version_id, entity_id);
+
+
+--
+-- Name: index_character_profiles_on_llm_call_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_character_profiles_on_llm_call_id ON public.character_profiles USING btree (llm_call_id);
 
 
 --
@@ -3820,6 +4067,41 @@ CREATE INDEX index_messages_on_chat_id ON public.messages USING btree (chat_id);
 --
 
 CREATE UNIQUE INDEX index_messages_on_chat_id_and_id ON public.messages USING btree (chat_id, id);
+
+
+--
+-- Name: index_narrative_backbones_on_book_id_and_version; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX index_narrative_backbones_on_book_id_and_version ON public.narrative_backbones USING btree (book_id, version);
+
+
+--
+-- Name: index_narrative_backbones_on_graph_version_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_narrative_backbones_on_graph_version_id ON public.narrative_backbones USING btree (graph_version_id);
+
+
+--
+-- Name: index_narrative_backbones_on_id_and_graph_version_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX index_narrative_backbones_on_id_and_graph_version_id ON public.narrative_backbones USING btree (id, graph_version_id);
+
+
+--
+-- Name: index_narrative_backbones_on_pipeline_run_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX index_narrative_backbones_on_pipeline_run_id ON public.narrative_backbones USING btree (pipeline_run_id);
+
+
+--
+-- Name: index_narrative_backbones_one_active_per_book; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX index_narrative_backbones_one_active_per_book ON public.narrative_backbones USING btree (book_id) WHERE ((activation_state)::text = 'active'::text);
 
 
 --
@@ -4273,6 +4555,24 @@ ALTER TABLE public.chapters ENABLE ALWAYS TRIGGER chapters_no_truncate;
 
 
 --
+-- Name: character_profiles character_profiles_guard; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER character_profiles_guard BEFORE INSERT OR DELETE OR UPDATE ON public.character_profiles FOR EACH ROW EXECUTE FUNCTION public.roman_guard_narrative_child();
+
+ALTER TABLE public.character_profiles ENABLE ALWAYS TRIGGER character_profiles_guard;
+
+
+--
+-- Name: character_profiles character_profiles_no_truncate; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER character_profiles_no_truncate BEFORE TRUNCATE ON public.character_profiles FOR EACH STATEMENT EXECUTE FUNCTION public.roman_forbid_truncate();
+
+ALTER TABLE public.character_profiles ENABLE ALWAYS TRIGGER character_profiles_no_truncate;
+
+
+--
 -- Name: chunk_extractions chunk_extractions_guard; Type: TRIGGER; Schema: public; Owner: -
 --
 
@@ -4453,6 +4753,24 @@ ALTER TABLE public.llm_calls ENABLE ALWAYS TRIGGER llm_calls_no_truncate;
 
 
 --
+-- Name: narrative_backbones narrative_backbones_guard; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER narrative_backbones_guard BEFORE INSERT OR DELETE OR UPDATE ON public.narrative_backbones FOR EACH ROW EXECUTE FUNCTION public.roman_guard_narrative_backbone();
+
+ALTER TABLE public.narrative_backbones ENABLE ALWAYS TRIGGER narrative_backbones_guard;
+
+
+--
+-- Name: narrative_backbones narrative_backbones_no_truncate; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER narrative_backbones_no_truncate BEFORE TRUNCATE ON public.narrative_backbones FOR EACH STATEMENT EXECUTE FUNCTION public.roman_forbid_truncate();
+
+ALTER TABLE public.narrative_backbones ENABLE ALWAYS TRIGGER narrative_backbones_no_truncate;
+
+
+--
 -- Name: pipeline_runs pipeline_runs_guard; Type: TRIGGER; Schema: public; Owner: -
 --
 
@@ -4544,6 +4862,30 @@ ALTER TABLE ONLY public.answer_record_uses
 
 ALTER TABLE ONLY public.answer_records
     ADD CONSTRAINT fk_answer_records_graph_version FOREIGN KEY (book_id, graph_version_id, corpus_version_id) REFERENCES public.graph_versions(book_id, id, corpus_version_id);
+
+
+--
+-- Name: character_profiles fk_character_profiles_backbone; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.character_profiles
+    ADD CONSTRAINT fk_character_profiles_backbone FOREIGN KEY (narrative_backbone_id, graph_version_id) REFERENCES public.narrative_backbones(id, graph_version_id);
+
+
+--
+-- Name: character_profiles fk_character_profiles_entity; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.character_profiles
+    ADD CONSTRAINT fk_character_profiles_entity FOREIGN KEY (graph_version_id, entity_id) REFERENCES public.entities(graph_version_id, id);
+
+
+--
+-- Name: character_profiles fk_character_profiles_llm_call; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.character_profiles
+    ADD CONSTRAINT fk_character_profiles_llm_call FOREIGN KEY (llm_call_id) REFERENCES public.llm_calls(id);
 
 
 --
@@ -4736,6 +5078,22 @@ ALTER TABLE ONLY public.message_sources
 
 ALTER TABLE ONLY public.message_sources
     ADD CONSTRAINT fk_message_sources_relation FOREIGN KEY (graph_version_id, relation_id) REFERENCES public.relations(graph_version_id, id);
+
+
+--
+-- Name: narrative_backbones fk_narrative_backbones_graph_version; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.narrative_backbones
+    ADD CONSTRAINT fk_narrative_backbones_graph_version FOREIGN KEY (book_id, graph_version_id, corpus_version_id) REFERENCES public.graph_versions(book_id, id, corpus_version_id);
+
+
+--
+-- Name: narrative_backbones fk_narrative_backbones_pipeline_run; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.narrative_backbones
+    ADD CONSTRAINT fk_narrative_backbones_pipeline_run FOREIGN KEY (corpus_version_id, pipeline_run_id, run_kind) REFERENCES public.pipeline_runs(corpus_version_id, id, kind);
 
 
 --
@@ -5105,6 +5463,8 @@ ALTER TABLE ONLY public.relations
 SET search_path TO "$user", public;
 
 INSERT INTO "schema_migrations" (version) VALUES
+('20261208100100'),
+('20261208100000'),
 ('20261207124938'),
 ('20261207124928'),
 ('20261206083351'),

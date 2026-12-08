@@ -10,12 +10,13 @@ import { Controller } from "@hotwired/stimulus"
 //   - Ailleurs : en haut à droite (en bas à droite sur téléphone), fixe quel que soit le défilement.
 //
 // États : thinking (une réponse se prépare) > réaction passagère (joy : clic dans le graphe ; surprise :
-// une suite What If arrive) > sleepy (longue inactivité) > confused (pas d'éléments dans le texte) > neutral.
+// une suite What If arrive ; confused : la réponse dit qu'il n'y a rien dans le texte) > sleepy (longue
+// inactivité) > neutral. Toutes les réactions sont passagères : il revient toujours à l'état de fond.
 const GAP = 16
 const EDGE = 20
 const MOBILE = 767.98
 const FOLLOW_MS = 900 // durée la plus longue d'une transition de mise en page
-const REACTIONS = { joy: 2200, surprise: 2600 }
+const REACTIONS = { joy: 2200, surprise: 2600, confused: 2600 }
 
 export default class extends Controller {
   static targets = ["svg"]
@@ -210,14 +211,16 @@ export default class extends Controller {
   updateState() {
     const chat = document.querySelector(".chat-app, .explorer-chat")
     const busy = !!chat?.querySelector(".message__thinking, #message_form textarea[disabled]")
-    if (this.wasBusy && !busy && chat?.dataset.whatIf === "true" && !this.lastAnswerEmpty(chat)) this.react("surprise", false)
+    if (this.wasBusy && !busy && chat) {
+      if (this.lastAnswerEmpty(chat)) this.react("confused", false)
+      else if (chat.dataset.whatIf === "true") this.react("surprise", false)
+    }
     this.wasBusy = busy
 
     let state = "neutral"
     if (busy) state = "thinking"
     else if (this.reaction) state = this.reaction
     else if (this.sleeping) state = "sleepy"
-    else if (chat && this.lastAnswerEmpty(chat)) state = "confused"
     if (this.svgTarget.dataset.state !== state) this.svgTarget.dataset.state = state
   }
 

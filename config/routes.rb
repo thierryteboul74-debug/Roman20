@@ -31,7 +31,7 @@ Rails.application.routes.draw do
       get :analysis
       get :analysis_progress
       get :confirm_destroy # avertissements avant la suppression définitive (admin)
-      get :universe        # Mon univers : accueil du livre (reprendre, Chat, Explorer, What If)
+      get :universe       # Mon univers : accueil du livre (reprendre, Chat, Explorer, What If)
       patch :cover         # Remplacer / charger la couverture du livre (Cloudinary)
     end
 
@@ -116,6 +116,14 @@ Rails.application.routes.draw do
       post :approve # supprime le livre, prévient les lecteurs, clôt la demande
       post :refuse  # refuse la demande, prévient le lecteur qui l'a faite
     end
+  end
+  # Transferts (administrateur) : export / import de livres traités entre bases, volume de la base
+  resources :transfers, only: [:index, :create, :destroy] do
+    collection do
+      get :imports                       # liste des imports, rechargée pendant un import
+      get "export/:book_id", action: :export, as: :export # fichier d'export d'un livre
+    end
+    member { post :retry }               # nouvel essai d'un import en échec ou interrompu
   end
   # Roman 2.0 : données JSON de la page du graphe (utilisateurs connectés)
   namespace :api, defaults: { format: :json } do

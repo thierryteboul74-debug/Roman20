@@ -4,7 +4,7 @@ module UniverseHelper
 
   ACTIVITY_KINDS = {
     chat: { label: "Chat", icon: "fa-regular fa-comments" },
-    explorer: { label: "Explorer", icon: "fa-solid fa-diagram-project" },
+    explorer: { label: "Explorer", icon: "fa-solid fa-earth-americas" },
     what_if: { label: "What If", icon: "fa-solid fa-wand-magic-sparkles" }
   }.freeze
 

@@ -10,7 +10,7 @@ Ce document décrit les **29 tables métier** de la base PostgreSQL de Roman 2.0
 
 ## 1. Vue d'ensemble
 
-Les tables se répartissent en 7 domaines :
+Les tables se répartissent en 8 domaines :
 
 | Domaine | Tables | Rôle |
 |---|---|---|
@@ -18,6 +18,7 @@ Les tables se répartissent en 7 domaines :
 | **B. Utilisateurs** | `users`, `users_books` | Comptes (Devise) et bibliothèque personnelle |
 | **C. Corpus (RAG)** | `corpus_versions`, `chapters`, `chunks`, `corpus_summaries` | Texte du livre découpé, vectorisé et résumé |
 | **D. Graphe de connaissances (KG)** | `graph_versions`, `predicates`, `entities`, `entity_aliases`, `entity_mentions`, `relations`, `relation_evidences`, `chunk_extractions` | Personnages, lieux et faits extraits du texte, chacun avec sa preuve |
+| **D2. Narrative Backbone** | `narrative_backbones`, `character_profiles` | Structure narrative construite sur le graphe : fiches personnages (WI-1a), puis événements, causalités et arcs |
 | **E. Pipeline et traçabilité IA** | `pipeline_runs`, `llm_calls` | Exécutions du pipeline et appels API bruts |
 | **F. Budget IA** | `ai_budgets`, `ai_spend_entries` | Plafond de dépense et comptabilité des appels |
 | **G. Conversation et lecture** | `chats`, `messages`, `message_sources`, `answer_records`, `answer_record_uses`, `exploration_events`, `artefacts` | Chatbot, sources citées, cache de réponses et exploration du graphe |
@@ -45,6 +46,9 @@ erDiagram
     graph_versions ||--o{ chunk_extractions : ""
     chunks ||--o{ chunk_extractions : "micro"
     graph_versions ||--o{ entities : ""
+    graph_versions ||--o{ narrative_backbones : ""
+    narrative_backbones ||--o{ character_profiles : ""
+    entities ||--o{ character_profiles : ""
     entities ||--o{ entity_aliases : ""
     entities ||--o{ entity_mentions : ""
     predicates ||--o{ relations : ""
@@ -230,11 +234,35 @@ Chaque apparition d'une entité dans un micro-chunk, avec sa position exacte.
 **Citation exacte** qui prouve une relation : chaque fait du graphe est rattaché à au moins un passage du texte.
 - Colonnes : `quote`, `start_char`, `end_char`, `chunk_id`, `chunk_extraction_id`, `assertion_type`, `quality_score`, `extraction_confidence` (tous deux sur 100).
 
+### D2. Narrative Backbone
+
+Couche construite **après** le graphe, sans relancer l'ingestion (docs/NARRATIVE_BACKBONE_PHASE0.md). WI-1a livre la
+table de version et les fiches personnages ; les événements, liens causaux, arcs et états suivront (WI-1b à WI-4).
+
+#### `narrative_backbones`
+Une **version du Narrative Backbone** d'un livre, construite par un run `narrative_build` à partir d'un graphe finalisé.
+- Même cycle de vie que `graph_versions` : `status` `building` → `consolidating` → `finalized` (ou `failed` / `discarded`),
+  `activation_state` `candidate` → `active` → `archived`. **Un seul backbone actif par livre** (index unique partiel).
+- Colonnes : `version` (par livre), `model`, `prompt_version`, `prompt_sha256` (prompt, réglages et résumés servis),
+  `stats` (bilan des étapes), `finalized_at`, `activated_at`, `deactivated_at`.
+- Clés étrangères composites : le graphe appartient au même livre et au même corpus ; le run est un `narrative_build`
+  de ce corpus.
+- Garde PostgreSQL : naît uniquement sur un graphe finalisé ; une fois finalisé, seule l'activation change ;
+  suppression interdite hors purge d'un livre.
+
+#### `character_profiles`
+La **fiche d'un personnage** (2 à 4 phrases) affichée dans la fiche de l'Explorer, rédigée à partir des seules données
+du pipeline (rôle du synopsis, relations du graphe avec leur citation, phrases des résumés).
+- Colonnes : `entity_id` (personnage du graphe du backbone), `role_label`, `summary` (40 à 700 caractères),
+  `spoiler_chapter` (chapitre le plus avancé sur lequel la fiche s'appuie : masquée si le marque-page est avant),
+  `sources` (relations et chapitres utilisés, nombre d'essais), `model`, `prompt_sha256`, `llm_call_id`.
+- Unique par (backbone, entité). Gelée avec son backbone (garde `roman_guard_narrative_child`).
+
 ### E. Pipeline et traçabilité IA
 
 #### `pipeline_runs` (16 lignes)
 Une **exécution du pipeline** sur une version de corpus.
-- `kind` : `ingestion`, `graph_build` ou `summarization`.
+- `kind` : `ingestion`, `graph_build`, `summarization` ou `narrative_build`.
 - `status` : `running`, `paused`, `succeeded`, `failed` ou `cancelled`.
 - Colonnes :
   - `ai_config` : instantané complet de `config/roman_ai.yml` au lancement ;
@@ -244,11 +272,11 @@ Une **exécution du pipeline** sur une version de corpus.
 - Règles :
   - **un seul run ouvert** (`running` ou `paused`) par version et par type ;
   - un run terminé est figé ;
-  - un run `graph_build` doit avoir un modèle et un prompt.
+  - un run `graph_build` ou `narrative_build` doit avoir un modèle et un prompt.
 
 #### `llm_calls` (1 464 lignes)
 Chaque **appel API du pipeline**, avec sa requête et sa réponse brutes, pour l'audit et la reproductibilité.
-- `purpose` : `embedding`, `kg_extraction`, `kg_consolidation` ou `summary`.
+- `purpose` : `embedding`, `kg_extraction`, `kg_consolidation`, `summary`, `character_profile`, `narrative_extraction` ou `narrative_verification` (ces deux dernières réservées aux phases WI-1b et suivantes).
 - `status` : `in_flight` → `succeeded` ou `failed`, puis figé.
 - Colonnes :
   - `request` (jsonb), `request_sha256`, `response`, `response_sha256` ;
@@ -272,7 +300,7 @@ Budget IA d'une campagne : le plafond de dépense.
 1. il est d'abord **réservé** (coût estimé) ;
 2. puis il est **réglé** au coût réel (`settled`), ou **libéré** (`released`), ou compté comme dépensé si l'issue est inconnue (`unknown`, approche pessimiste).
 - `scope` : `pipeline` ou `conversation`.
-- `purpose` : `embedding`, `kg_extraction`, `kg_consolidation`, `summary`, `evaluation_judge`, `rerank`, `chat_answer`, `query_embedding` ou `cache_check`.
+- `purpose` : `embedding`, `kg_extraction`, `kg_consolidation`, `summary`, `character_profile`, `narrative_extraction`, `narrative_verification`, `evaluation_judge`, `rerank`, `chat_answer`, `query_embedding` ou `cache_check`.
 - Colonnes :
   - le tarif appliqué est **enregistré dans la ligne** (`price_*_per_mtok`, `pricing_version`, `pricing_source`), jamais relu depuis la configuration courante ;
   - tokens estimés et tokens réels ;

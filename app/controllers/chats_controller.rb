@@ -97,23 +97,58 @@ class ChatsController < ApplicationController
   # DELETE /chats/:id
   # - une autre conversation que celle ouverte : on reste sur la page, la ligne disparaît (Turbo Stream) ;
   # - la conversation ouverte (current_chat_id) : on passe à la plus récente qui reste, sinon à la liste.
-  def destroy
-    book = @chat.book
-    mode = @chat.alternative? ? "alternative" : nil
-    deleting_open_chat = params[:current_chat_id].to_i == @chat.id
-    @chat.destroy
+  # DELETE /chats/:id
+# Depuis l'historique du roman : retour à l'historique.
+# Depuis une conversation : comportement existant conservé.
+def destroy
+  book = @chat.book
+  mode = @chat.alternative? ? "alternative" : nil
+  deleting_open_chat = params[:current_chat_id].to_i == @chat.id
+  from_history = params[:from_history] == "1"
 
-    if deleting_open_chat
-      next_chat = current_user.chats.where(book: book, mode: @chat.mode)
-                              .where.associated(:messages).distinct.order(updated_at: :desc).first
-      redirect_to (next_chat ? book_chat_path(book, next_chat) : book_chats_path(book, mode: mode)), status: :see_other
+  if from_history
+    if @chat.destroy
+      redirect_to universe_book_path(book, anchor: "universe-resume-title"),
+                  notice: "Conversation supprimée.",
+                  status: :see_other
     else
-      respond_to do |format|
-        format.turbo_stream { render turbo_stream: turbo_stream.remove(helpers.dom_id(@chat, :item)) }
-        format.html { redirect_to book_chats_path(book, mode: mode), notice: "Conversation supprimée.", status: :see_other }
+      redirect_to universe_book_path(book, anchor: "universe-resume-title"),
+                  alert: "Impossible de supprimer la conversation.",
+                  status: :see_other
+    end
+
+    return
+  end
+
+  @chat.destroy
+
+  if deleting_open_chat
+    next_chat = current_user.chats.where(book: book, mode: @chat.mode)
+                            .where.associated(:messages)
+                            .distinct
+                            .order(updated_at: :desc)
+                            .first
+
+    redirect_to(
+      next_chat ? book_chat_path(book, next_chat) : book_chats_path(book, mode: mode),
+      status: :see_other
+    )
+  else
+    respond_to do |format|
+      format.turbo_stream do
+        render turbo_stream: turbo_stream.remove(
+          helpers.dom_id(@chat, :item)
+        )
+      end
+
+      format.html do
+        redirect_to book_chats_path(book, mode: mode),
+                    notice: "Conversation supprimée.",
+                    status: :see_other
       end
     end
   end
+end
 
   private
 

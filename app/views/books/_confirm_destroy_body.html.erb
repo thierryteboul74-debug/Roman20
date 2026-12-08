@@ -23,6 +23,7 @@
        [inventory[:chunks], "passage(s) indexé(s)"],
        [inventory[:graph_versions], "version(s) du graphe"],
        [inventory[:entities], "entité(s) du graphe"],
+       [inventory[:character_profiles], "fiche(s) personnage"],
        [inventory[:pipeline_runs], "traitement(s) et #{roman_number(inventory[:llm_calls])} appel(s) IA"]
      ].each do |count, label| %>
     <div class="col-6 col-md-4"><div class="rds-stat"><div class="rds-stat-value"><%= roman_number(count) %></div><div class="rds-stat-label"><%= label %></div></div></div>
