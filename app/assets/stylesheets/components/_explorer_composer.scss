@@ -16,6 +16,18 @@
     font-size: 0.9rem;
     line-height: 1.5;
     &::placeholder { color: $muted; }
+    // Pas de coche verte ni de contour vert : le champ garde ses couleurs (Bootstrap « is-valid », posé par simple_form
+    // quand le champ est pré-rempli)
+    &.is-valid, &.is-valid:focus {
+      padding-right: 0.875rem;
+      border-color: $line;
+      background-image: none;
+      box-shadow: none;
+    }
+    &:focus, &.is-valid:focus {
+      border-color: $prune;
+      box-shadow: 0 0 0 0.2rem rgba($prune, 0.18);
+    }
   }
   .chat-form__send {
     display: inline-flex;
