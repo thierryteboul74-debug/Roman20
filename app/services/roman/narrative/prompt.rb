@@ -56,7 +56,8 @@ module Roman
 
       # Empreinte d'un backbone : prompts, modèle, réglages qui changent le résultat, ET résumés servis pour ce
       # corpus (un livre résumé à nouveau reçoit un nouveau backbone, construit sur ses nouveaux résumés).
-      def backbone_sha256(corpus)
+      # layers : couches construites (Builder.layers) ; avec les seules fiches, l'empreinte est celle de WI-1a.
+      def backbone_sha256(corpus, layers = %w[profiles])
         settings = RomanAi.config.narrative
         profiles = settings.profiles
         summaries = Roman::Rag::Retriever
@@ -64,7 +65,8 @@ module Roman
                                   profiles.min_mentions, profiles.max_characters, profiles.max_excerpts,
                                   profiles.max_relations, RomanAi.config.retrieval.quality.min_fact_confidence,
                                   summaries.chapter_summaries(corpus).pick(:prompt_sha256),
-                                  summaries.macro_summaries(corpus).pick(:prompt_sha256)].join("\u0000"))
+                                  summaries.macro_summaries(corpus).pick(:prompt_sha256),
+                                  *(["events", EventPrompt.sha256] if layers.include?("events"))].join("\u0000"))
       end
     end
   end

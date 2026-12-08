@@ -79,10 +79,12 @@ module Roman
       # Bilan d'un import pour l'historique : « Import complet : 1 773 entités, 1 532 relations, 16 fiches personnages »
       def self.summary(stats)
         counts = if stats[:added]
-                   ["#{stats[:added][:summaries]} résumé(s)", "#{stats[:added][:character_profiles]} fiche(s) personnage ajoutée(s)"]
+                   ["#{stats[:added][:summaries]} résumé(s)", "#{stats[:added][:character_profiles]} fiche(s) personnage",
+                    "#{stats[:added][:narrative_events].to_i} événement(s) ajouté(s)"]
                  else
                    ["#{stats[:entities]} entités", "#{stats[:relations]} relations",
-                    "#{stats[:character_profiles]} fiches personnages"]
+                    "#{stats[:character_profiles]} fiches personnages",
+                    ("#{stats[:narrative_events]} événements" if stats[:narrative_events].to_i.positive?)].compact
                  end
         "#{stats[:mode].to_s.upcase_first} : #{counts.join(', ')}"
       end

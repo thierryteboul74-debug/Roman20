@@ -74,8 +74,10 @@ module Roman
           [model, by_graph[model.table_name], "graph_versions.book_id", graph]
         end,
         [NarrativeBackbone, nil, "narrative_backbones.book_id", in_list("narrative_backbones.id", active_backbone_ids)],
-        [CharacterProfile, "JOIN narrative_backbones ON narrative_backbones.id = character_profiles.narrative_backbone_id",
-         "narrative_backbones.book_id", in_list("narrative_backbones.id", active_backbone_ids)],
+        *[CharacterProfile, NarrativeEvent, NarrativeParticipant, NarrativeEvidence].map do |model|
+          [model, "JOIN narrative_backbones ON narrative_backbones.id = #{model.table_name}.narrative_backbone_id",
+           "narrative_backbones.book_id", in_list("narrative_backbones.id", active_backbone_ids)]
+        end,
         [PipelineRun, nil, "pipeline_runs.book_id", in_list("pipeline_runs.id", served_run_ids)],
         [LlmCall, "JOIN pipeline_runs ON pipeline_runs.id = llm_calls.pipeline_run_id", "pipeline_runs.book_id",
          in_list("pipeline_runs.id", served_run_ids)]

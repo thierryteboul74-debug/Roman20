@@ -31,6 +31,7 @@ default: &default
     model: gpt-4o-mini
     prompt_version: narrative-v1
     concurrency: 4
+    layers: [profiles]          # couches construites par défaut ; « events » (WI-1b) : pilote d'abord, LAYERS=profiles,events
     profiles:                   # WI-1a : fiche de 3 à 4 lignes par personnage (carte de l'Explorer)
       prompt_version: character-profile-v3 # v2 : faits sans remplissage ; v3 : preuves hors préambule, phrases « Mrs. »
       min_mentions: 5           # personnages cités au moins N fois (30 pour le roman pilote)
@@ -38,6 +39,18 @@ default: &default
       max_output_tokens: 400
       max_excerpts: 18          # phrases de résumés transmises (les plus centrées sur le personnage)
       max_relations: 8          # relations du graphe transmises (confiance >= retrieval.quality.min_fact_confidence)
+    events:                     # WI-1b : registre des événements (résumés -> candidats, texte -> preuves)
+      prompt_version: event-registry-v1
+      max_characters: 40        # personnages du graphe transmis (les plus cités, au moins profiles.min_mentions)
+      macro:                    # passe macro : synopsis + résumés de chapitres -> événements structurants
+        max_input_chars: 25000  # chapitres traités par lots successifs (sur un long texte, le modèle en retient moins)
+        events_per_chapter: 1.2 # cible indicative (12 au moins, 60 au plus par lot)
+        max_output_tokens: 8000
+      episodes:                 # passe épisodes : un appel par chapitre
+        max_output_tokens: 3000
+      evidence:                 # passe de preuves : texte du chapitre (micro-chunks numérotés) -> citations exactes
+        max_passage_chars: 24000 # chapitre plus long : vérifié par lots de passages
+        max_output_tokens: 3000
   reranking:
     enabled: true
     provider: openai

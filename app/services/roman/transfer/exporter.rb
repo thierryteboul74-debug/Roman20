@@ -74,7 +74,10 @@ module Roman
           [:relations, Relation.where(graph_scope), :predicate_code],
           [:relation_evidences, RelationEvidence.where(graph_scope)],
           [:narrative_backbones, NarrativeBackbone.where(id: backbone&.id)],
-          [:character_profiles, CharacterProfile.where(narrative_backbone_id: backbone&.id)]
+          [:character_profiles, CharacterProfile.where(narrative_backbone_id: backbone&.id)],
+          [:narrative_events, NarrativeEvent.where(narrative_backbone_id: backbone&.id)],
+          [:narrative_participants, NarrativeParticipant.where(narrative_backbone_id: backbone&.id)],
+          [:narrative_evidences, NarrativeEvidence.where(narrative_backbone_id: backbone&.id)]
         ]
       end
 

@@ -141,7 +141,7 @@ class Roman::TransferTest < ActiveSupport::TestCase
     # Source et cible partagent ici la même base et le même PDF : livre d'arrivée imposé.
     stats = Roman::Transfer::Receiver.call(path: @file, book_id: @target.id)
     assert_equal before, counts.call, "ni livre, ni corpus, ni graphe, ni résumé en double"
-    assert_equal ["mise à jour", @target.id, { summaries: 0, character_profiles: 2 }],
+    assert_equal ["mise à jour", @target.id, { summaries: 0, character_profiles: 2, narrative_events: 0 }],
                  stats.values_at(:mode, :book_id, :added)
     assert_equal graph, @target.reload.active_narrative_backbone.graph_version
     assert_equal profiles_of(@source), profiles_of(@target)
@@ -198,7 +198,80 @@ class Roman::TransferTest < ActiveSupport::TestCase
     assert_equal "finalized", @target.reload.active_graph_version.status
   end
 
-  test "un fichier qui n'est pas un export est refusé proprement" do
+  # ---------- Format 3 : registre des événements (WI-1b) ----------
+def build_events!(book) = Roman::Narrative::Builder.call(book.reload.active_graph_version, layers: %w[profiles events])
+
+# Ce qui ne dépend pas des identifiants locaux : clé, contenu, ordres, chapitre, participants, preuves.
+def events_of(book)
+  book.reload.active_narrative_backbone.narrative_events.narrative_ordered.map do |event|
+    [event.stable_key, event.title, event.validation_status, event.narrative_order, event.story_order,
+     event.chapter.position, event.episode_chunk&.position, event.sources.except("summary_ids"),
+     event.narrative_participants.joins(:entity).order("entities.name").pluck("entities.name", :role),
+     event.narrative_evidences.map { |e| [e.quote, e.start_char, e.verdict, e.chunk.level, e.chunk.position] }]
+  end
+end
+
+test "format 3 : le registre des événements voyage avec le backbone, preuves et participants renumérotés" do
+  build_events!(@source)
+  exported = Roman::Transfer::Exporter.call(book: @source, path: @file)
+  assert exported[:narrative_events].positive?
+  assert exported[:narrative_evidences].positive?
+  assert_equal 3, Roman::Transfer.read(@file)["format_version"]
+
+  calls_before = @fake_ai.calls.dup
+  stats = Roman::Transfer::Importer.call(path: @file, book: @target)
+  assert_equal calls_before, @fake_ai.calls, "aucun appel IA pendant l'import"
+  assert_equal exported[:narrative_events], stats[:narrative_events]
+  assert_equal events_of(@source), events_of(@target)
+
+  backbone = @target.reload.active_narrative_backbone
+  assert_equal @source.active_narrative_backbone.prompt_sha256, backbone.prompt_sha256
+  corpus = backbone.corpus_version
+  assert backbone.narrative_evidences.all? { |e| e.chunk.corpus_version_id == corpus.id }
+  assert backbone.narrative_evidences.all? { |e| e.chunk.content[e.start_char...e.end_char] == e.quote }
+  assert backbone.narrative_participants.all? { |p| p.entity.graph_version_id == backbone.graph_version_id }
+  summary_ids = backbone.narrative_events.flat_map { |e| Array(e.sources["summary_ids"]) }
+  assert summary_ids.any?
+  assert_equal summary_ids.uniq.sort, corpus.corpus_summaries.where(id: summary_ids).pluck(:id).sort
+  assert_empty Roman::Integrity.problems
+end
+
+test "format 3, mise à jour : un livre importé avec ses seules fiches reçoit le registre des événements" do
+  build_backbone!(@source)
+  Roman::Transfer::Exporter.call(book: @source, path: @file)
+  Roman::Transfer::Importer.call(path: @file, book: @target)
+  profiles_only = @target.reload.active_narrative_backbone
+
+  build_events!(@source)
+  Roman::Transfer::Exporter.call(book: @source, path: @file)
+  stats = Roman::Transfer::Receiver.call(path: @file, book_id: @target.id)
+  assert_equal "mise à jour", stats[:mode]
+  assert_equal 0, stats[:added][:summaries]
+  assert stats[:added][:narrative_events].positive?
+  assert_equal events_of(@source), events_of(@target)
+  assert_equal "archived", profiles_only.reload.activation_state
+  summary_ids = @target.active_narrative_backbone.narrative_events.flat_map { |e| Array(e.sources["summary_ids"]) }
+  assert_equal summary_ids.uniq.sort, CorpusSummary.where(id: summary_ids, corpus_version_id:
+                                                            profiles_only.corpus_version_id).pluck(:id).sort
+  assert_empty Roman::Integrity.problems
+
+  error = assert_raises(Roman::Transfer::UpToDate) { Roman::Transfer::Receiver.call(path: @file, book_id: @target.id) }
+  assert_match(/même backbone narratif/, error.message)
+end
+
+test "un export au format 2 (backbone sans événements) reste importable" do
+  build_events!(@source)
+  Roman::Transfer::Exporter.call(book: @source, path: @file)
+  rewrite_export! do |data|
+    data["format_version"] = 2
+    %w[narrative_events narrative_participants narrative_evidences].each { |name| data["tables"].delete(name) }
+  end
+  stats = Roman::Transfer::Importer.call(path: @file, book: @target)
+  assert_equal 0, stats[:narrative_events]
+  assert_equal 2, stats[:character_profiles]
+end
+
+test "un fichier qui n'est pas un export est refusé proprement" do
     File.write(@file, "pas un export")
     error = assert_raises(Roman::Transfer::Error) { Roman::Transfer::Receiver.call(path: @file) }
     assert_match(/fichier illisible/, error.message)

@@ -66,11 +66,13 @@ namespace :roman do
     puts "Budget : dépensé #{budget.spent_usd} $, réservé #{budget.reserved_usd} $ / plafond #{budget.cap_usd} $"
   end
 
-  desc "PAYANT (≈ 0,02 $ pour le roman pilote) : Narrative Backbone du graphe actif (fiches personnages). " \
-       "BOOK_ID ; ACTIVATE=1 pour remplacer le backbone actif. Idempotent : rien n'est refait ni repayé"
+  desc "PAYANT (≈ 0,02 $ pour le roman pilote, ≈ 0,10 à 0,20 $ de plus avec les événements) : Narrative Backbone du " \
+       "graphe actif. BOOK_ID ; LAYERS=profiles,events pour ajouter le registre des événements (défaut : " \
+       "narrative.layers) ; ACTIVATE=1 pour remplacer le backbone actif. Idempotent : rien n'est refait ni repayé"
   task narrative: :environment do
     book = Book.find(ENV.fetch("BOOK_ID"))
-    RomanTasks.narrative_build!(book, activate: ENV["ACTIVATE"] == "1" ? :always : :auto)
+    RomanTasks.narrative_build!(book, activate: ENV["ACTIVATE"] == "1" ? :always : :auto,
+                                      layers: ENV["LAYERS"]&.split(","))
   end
 
   desc "PAYANT : Narrative Backbone de TOUS les livres qui ont un graphe actif (≈ 0,40 $ pour 14 livres)"
@@ -81,6 +83,18 @@ namespace :roman do
       puts "  ÉCHEC « #{book.title} » : #{e.class} #{e.message}"
     end
   end
+
+desc "Gratuit : compare le registre des événements (backbone actif, ou BACKBONE_ID) au jeu de référence relu à la " \
+     "main (config/narrative_benchmarks) ; BOOK_ID. Aide à la relecture humaine, aucun appel IA"
+task narrative_check: :environment do
+  book = Book.find(ENV.fetch("BOOK_ID"))
+  backbone = ENV["BACKBONE_ID"] ? book.narrative_backbones.find(ENV["BACKBONE_ID"]) : book.active_narrative_backbone
+  abort "« #{book.title} » n'a pas de backbone narratif." unless backbone
+  report = Roman::Narrative::Benchmark.call(backbone)
+  RomanTasks.print_benchmark(report)
+rescue ArgumentError => e
+  abort e.message
+end
 
   desc "PAYANT (≈ 0,10 $ pour le roman pilote) : résumés de chapitres, d'épisodes et synopsis avec les prompts " \
        "ACTUELS (BOOK_ID). Les anciens résumés restent en base et servis tant que la nouvelle série est incomplète"
@@ -181,11 +195,12 @@ end
 
 # Transfert d'un livre DÉJÀ TRAITÉ entre bases (Roman::Transfer) : aucun appel IA, aucun coût.
 namespace :roman do
-  desc "Exporte un livre traité (corpus scellé, résumés en service, graphe et backbone actifs) : BOOK_ID ; FILE facultatif"
+  desc "Exporte un livre traité (corpus scellé, résumés en service, graphe et backbone actifs) : BOOK_ID ; FILE " \
+       "facultatif (défaut tmp/roman_exports, hors git : le dépôt est public, les exports se transmettent en privé)"
   task export: :environment do
     book = Book.find(ENV.fetch("BOOK_ID"))
     file = ENV.fetch("FILE") do
-      Rails.root.join("db/roman_exports", Roman::Transfer.filename(book)).to_s
+      Rails.root.join("tmp/roman_exports", Roman::Transfer.filename(book)).to_s
     end
     stats = Roman::Transfer::Exporter.call(book: book, path: file)
     puts "Export de « #{book.title} » : #{stats.except(:file, :bytes)}"
@@ -251,7 +266,7 @@ namespace :roman do
     failures = files.count do |file|
       stats = Roman::Transfer::Receiver.call(path: file)
       puts "OK      #{stats[:book]} (#{stats[:mode]} : #{stats[:entities]} entités, #{stats[:relations]} relations, " \
-           "#{stats[:character_profiles]} fiches)"
+           "#{stats[:character_profiles]} fiches, #{stats[:narrative_events]} événements)"
       false
     rescue Roman::Transfer::UpToDate => e
       puts "À JOUR  #{File.basename(file)} : #{e.message}"
@@ -274,11 +289,40 @@ module RomanTasks
     ActiveJob::Base.queue_adapter = :inline if ActiveJob::Base.queue_adapter.is_a?(ActiveJob::QueueAdapters::AsyncAdapter)
   end
 
-  def narrative_build!(book, activate:)
+  def print_benchmark(report)
+    backbone = report.backbone
+    puts "« #{backbone.book.title} », backbone v#{backbone.version} (#{backbone.activation_state}, " \
+         "#{backbone.narrative_events.count} événements)"
+    puts "Référence : #{report.path.relative_path_from(Rails.root)}"
+    puts "\nÉvénements de référence : #{report.found}/#{report.events.size} retrouvés : #{report.count(:verified)} " \
+         "confirmés par une citation, #{report.count(:unproven)} sans citation, #{report.count(:mentioned)} " \
+         "seulement dans la description d'un événement (à relire)"
+    marks = { verified: "OK     ", unproven: "SANS C.", mentioned: "DESCR. ", missing: "MANQUE " }
+    report.events.each do |result|
+      puts "  #{marks.fetch(result.status)} #{result.id.ljust(4)} #{result.label}"
+      puts "                 -> #{benchmark_event(result.event)}" if result.event
+    end
+    puts "\nContrôles : #{report.checks.size - report.failed_checks.size}/#{report.checks.size} réussis"
+    report.checks.each do |check|
+      puts "  #{check.ok ? 'OK     ' : 'ÉCHEC  '} #{check.id} : #{check.label}"
+      puts "                 #{check.detail}" if check.detail
+      check.events.each { |event| puts "                 -> #{benchmark_event(event)}" } unless check.ok
+    end
+  end
+
+  def benchmark_event(event)
+    quote = event.narrative_evidences.min_by(&:start_char)&.quote
+    "[ch. #{event.chapter.position}, récit #{event.narrative_order}, histoire #{event.story_order}] " \
+      "#{event.title} (#{event.validation_status})#{" « #{quote.squish.truncate(110)} »" if quote}"
+  end
+
+  def narrative_build!(book, activate:, layers: nil)
     graph = book.active_graph_version || abort("« #{book.title} » n'a pas de graphe actif.")
     log = ->(message) { puts "[#{Time.current.strftime('%H:%M:%S')}] #{message}" }
     log.call("« #{book.title} » (livre ##{book.id}, graphe #{graph.id})")
-    backbone = Roman::Narrative::Builder.call(graph, activate: activate, log: log)
-    log.call("Fiches : #{backbone.character_profiles.count} ; budget dépensé #{AiBudget.current.spent_usd} $")
+    backbone = Roman::Narrative::Builder.call(graph, activate: activate, layers: layers, log: log)
+    events = backbone.stats["events"]
+    log.call("Fiches : #{backbone.character_profiles.count}#{" ; événements : #{events}" if events} ; " \
+             "budget dépensé #{AiBudget.current.spent_usd} $")
   end
 end

@@ -2,8 +2,12 @@
 # sans relancer l'ingestion. Étape complémentaire du pipeline : lancée après l'activation du graphe
 # (Roman::BuildBackboneJob, depuis Roman::Pipeline) ou à la main (bin/rails roman:narrative BOOK_ID=…).
 #
-# Couches construites : fiches personnages (WI-1a). Les événements, liens causaux, arcs et états s'ajouteront ici
-# comme étapes successives, chacune idempotente.
+# Couches construites, chacune idempotente :
+#  - profiles : fiches personnages (WI-1a), toujours ;
+#  - events   : registre des événements (WI-1b), si demandé (narrative.layers dans config/roman_ai.yml, ou
+#               LAYERS=profiles,events pour roman:narrative). Liens causaux, arcs et états s'ajouteront ici.
+# Les couches font partie de l'empreinte : un backbone avec événements est une autre version que celui des seules
+# fiches (les fiches déjà payées sont rejouées par le cache de la passerelle).
 #
 # Idempotent et reprenable, comme Roman::Pipeline :
 #  - même empreinte (prompts, modèle, réglages, résumés servis) et backbone finalisé : rien à refaire ;
@@ -15,13 +19,25 @@
 module Roman
   module Narrative
     class Builder
-      def self.call(graph, activate: :auto, gateway: Roman::Ai::Gateway.new, log: ->(_msg) {})
-        new(graph, activate, gateway, log).call
+      LAYERS = %w[profiles events].freeze
+
+      def self.call(graph, activate: :auto, layers: nil, gateway: Roman::Ai::Gateway.new, log: ->(_msg) {})
+        new(graph, activate, self.layers(layers), gateway, log).call
       end
 
-      def initialize(graph, activate, gateway, log)
+      # Couches à construire : celles demandées (sinon narrative.layers), fiches personnages toujours comprises.
+      def self.layers(requested = nil)
+        list = Array(requested.presence || RomanAi.config.narrative.layers).map { |layer| layer.to_s.strip }
+        unknown = list - LAYERS
+        raise ArgumentError, "couche narrative inconnue : #{unknown.join(', ')} (#{LAYERS.join(', ')})" if unknown.any?
+
+        LAYERS & (["profiles"] + list)
+      end
+
+      def initialize(graph, activate, layers, gateway, log)
         @graph = graph
         @activate = activate
+        @layers = layers
         @gateway = gateway
         @log = log
       end
@@ -42,7 +58,7 @@ module Roman
       private
 
       def open_or_reuse
-        sha = Prompt.backbone_sha256(@graph.corpus_version)
+        sha = Prompt.backbone_sha256(@graph.corpus_version, @layers)
         existing = @graph.narrative_backbones.where(prompt_sha256: sha,
                                                     status: NarrativeBackbone::OPEN_STATUSES + %w[finalized])
                          .order(:id).last
@@ -56,9 +72,10 @@ module Roman
 
       def build!(backbone)
         @log.call("Backbone narratif #{backbone.id} (v#{backbone.version}, graphe #{@graph.id}) : construction")
-        profiles = ProfileWriter.call(backbone, gateway: @gateway, log: @log)
+        stats = { profiles: ProfileWriter.call(backbone, gateway: @gateway, log: @log).slice(:total, :skipped, :rejected) }
+        stats[:events] = EventRegistry.call(backbone, gateway: @gateway, log: @log) if @layers.include?("events")
         backbone.start_consolidation! if backbone.status == "building"
-        backbone.finalize!(profiles: profiles.slice(:total, :skipped, :rejected))
+        backbone.finalize!(stats.merge(layers: @layers))
       end
 
       def activate!(backbone)
