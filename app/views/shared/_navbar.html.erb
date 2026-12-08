@@ -29,11 +29,9 @@
      <% if user_signed_in? %>id="app-sidebar" data-controller="nav"<% end %>>
 
   <div class="app-navbar__top">
-    <%= link_to root_path, class: "app-navbar__brand", aria: { label: "Roman 2.0" },
-                data: { controller: "brand-ai", action: "mouseenter->brand-ai#play focus->brand-ai#play" } do %>
-      <%# Le nom dans sa pastille (components/_brand_logo) ; colonne repliée : la pastille avec le R seul %>
-      <%# Clin d'œil IA (brand_ai_controller.js) : le A et la barre gauche du N s'allument, on lit ROMAIN %>
-      <span class="app-navbar__brand-full"><span class="brand-ai" data-brand-ai-target="word" aria-hidden="true">ROM<span class="brand-ai__a">A</span><span class="brand-ai__n">N</span> <span class="brand-ai__version">2.0</span></span></span><span class="app-navbar__brand-mini" aria-hidden="true"><span class="brand-ai brand-ai--mini">R</span></span>
+    <%= link_to root_path, class: "app-navbar__brand", aria: { label: "Roman" } do %>
+      <%# Le hibou-livre (shared/_owl_logo) devant le nom en noir ; colonne repliée : le hibou seul %>
+      <span class="app-navbar__brand-full"><span class="brand-name" aria-hidden="true"><%= render "shared/owl_logo" %><span class="brand-name__text">ROMAN</span></span></span><span class="app-navbar__brand-mini" aria-hidden="true"><%= render "shared/owl_logo", css_class: "owl-logo--mini" %></span>
     <% end %>
 
     <% if user_signed_in? %>
