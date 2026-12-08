@@ -30,6 +30,9 @@ const radius = (node) => 6 + Math.sqrt(node.mentions || 1) * 1.1
 const SHAPE_SCALE = { location: 1.35, organization: 1.05, object: 1.25, other: 1.15 }
 const clamp = (value, min, max) => Math.min(max, Math.max(min, value))
 const plural = (count, word) => `${count} ${word}${count > 1 ? "s" : ""}`
+// Comparaison de noms sans accents ni casse : « eleonore » trouve « Éléonore »
+const normalize = (text) => text.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase()
+const SEARCH_RESULTS = 8  // entités proposées par la recherche sur la carte
 
 function svg(name, attributes = {}, parent = null) {
   const element = document.createElementNS(SVG, name)
@@ -40,7 +43,8 @@ function svg(name, attributes = {}, parent = null) {
 
 export default class extends Controller {
   static targets = ["svg", "world", "edges", "nodes", "status", "sheet", "storySheet", "entity", "story", "focus", "trail",
-                    "count", "range", "typeToggle", "linkCount", "expander", "trailSwitch", "toast", "talkForm"]
+                    "count", "range", "typeToggle", "linkCount", "expander", "trailSwitch", "toast", "talkForm",
+                    "search", "searchResults"]
   static values = {
     dataUrl: String, entityUrl: String, factUrl: String, storyUrl: String,
     counts: { type: Object, default: { character: 10, location: 5 } }, // entités affichées par type
@@ -119,7 +123,7 @@ export default class extends Controller {
   // Types affichés sur la carte (au moins une entité demandée)
   get types() {
     return this.typeToggleTargets
-      .filter((toggle) => toggle.getAttribute("aria-pressed") === "true"
+      .filter((toggle) => toggle.checked
         && Number(this.countTargets.find((range) => range.dataset.type === toggle.dataset.type)?.value) > 0)
       .map((toggle) => toggle.dataset.type)
   }
@@ -506,9 +510,8 @@ export default class extends Controller {
     })
     this.typeToggleTargets.forEach((toggle) => {
       if (toggle.dataset.initialized === "true") return
-      const enabled = Number(this.countsValue[toggle.dataset.type] || 0) > 0
-      toggle.setAttribute("aria-pressed", String(enabled))
-      toggle.closest(".graph-filters__type").dataset.enabled = String(enabled)
+      toggle.checked = Number(this.countsValue[toggle.dataset.type] || 0) > 0
+      toggle.closest(".graph-filters__type").dataset.enabled = String(toggle.checked)
       toggle.dataset.initialized = "true"
     })
     this.rangeTargets.forEach((range) => {
@@ -521,10 +524,9 @@ export default class extends Controller {
     const counts = new Map()
     this.nodes.forEach(({ type }) => counts.set(type, (counts.get(type) || 0) + 1))
     this.typeToggleTargets.forEach((toggle) => {
-      const active = toggle.getAttribute("aria-pressed") === "true"
-      const count = active ? counts.get(toggle.dataset.type) || 0 : 0
-      toggle.querySelector("[data-active-count]").textContent = count
-      toggle.setAttribute("aria-label", `${active ? "Masquer" : "Afficher"} les ${toggle.dataset.label.toLowerCase()} (${count} nœuds visibles)`)
+      const count = toggle.checked ? counts.get(toggle.dataset.type) || 0 : 0
+      toggle.closest(".graph-filters__type").querySelector("[data-active-count]").textContent = count
+      toggle.setAttribute("aria-label", `Afficher les ${toggle.dataset.label.toLowerCase()} (${count} nœuds visibles)`)
     })
   }
 
@@ -549,10 +551,9 @@ export default class extends Controller {
     this.reloadSoon()
   }
 
+  // Case à cocher d'un type : seule commande qui l'active ou le masque
   filterType({ currentTarget: toggle }) {
-    const enabled = toggle.getAttribute("aria-pressed") !== "true"
-    toggle.setAttribute("aria-pressed", String(enabled))
-    toggle.closest(".graph-filters__type").dataset.enabled = String(enabled)
+    toggle.closest(".graph-filters__type").dataset.enabled = String(toggle.checked)
     this.showActiveCounts()
     this.reloadSoon()
   }
@@ -613,6 +614,101 @@ export default class extends Controller {
     this.focusTarget.remove()
     window.history.replaceState(window.history.state, "", window.location.pathname)
     this.load()
+  }
+
+  // ---------- Recherche sur la carte ----------
+
+  // Entités dessinées dont le nom contient la saisie (sans tenir compte des accents ni de la casse) : les noms qui
+  // commencent par la saisie d'abord, puis les plus mentionnées. Seules les entités de la carte sont cherchées :
+  // elle respecte déjà les filtres, les chapitres choisis et le marque-page.
+  search() {
+    const query = normalize(this.searchTarget.value.trim())
+    if (!query) return this.closeSearch()
+    this.searchMatches = [...this.nodes.values()]
+      .map((node) => ({ node, name: normalize(node.name) }))
+      .filter(({ name }) => name.includes(query))
+      .sort((a, b) => (b.name.startsWith(query) - a.name.startsWith(query)) || (b.node.mentions || 0) - (a.node.mentions || 0))
+      .slice(0, SEARCH_RESULTS)
+      .map(({ node }) => node)
+    this.searchIndex = 0
+    this.showSearchResults()
+  }
+
+  showSearchResults() {
+    const list = this.searchResultsTarget
+    list.replaceChildren(...this.searchMatches.map((node, index) => {
+      const item = document.createElement("li")
+      item.id = `graph_search_option_${index}`
+      item.className = "graph-search__option"
+      item.setAttribute("role", "option")
+      item.setAttribute("aria-selected", String(index === this.searchIndex))
+      const dot = document.createElement("span")
+      dot.className = `entity-dot entity-dot--${node.type}`
+      dot.setAttribute("aria-hidden", "true")
+      item.append(dot, node.name)
+      // mousedown : le champ garde le focus (pas de blur qui fermerait la liste avant le clic)
+      item.addEventListener("mousedown", (event) => event.preventDefault())
+      item.addEventListener("click", () => this.chooseSearch(node))
+      return item
+    }))
+    if (this.searchMatches.length === 0) {
+      const empty = document.createElement("li")
+      empty.className = "graph-search__empty"
+      empty.textContent = "Aucune entité de ce nom sur la carte"
+      list.append(empty)
+    }
+    list.hidden = false
+    this.searchTarget.setAttribute("aria-expanded", "true")
+    if (this.searchMatches.length) this.searchTarget.setAttribute("aria-activedescendant", `graph_search_option_${this.searchIndex}`)
+    else this.searchTarget.removeAttribute("aria-activedescendant")
+  }
+
+  searchKey(event) {
+    const count = this.searchMatches?.length || 0
+    if (event.key === "Escape") {
+      this.searchTarget.value = ""
+      return this.closeSearch()
+    }
+    if (count === 0 || this.searchResultsTarget.hidden) return
+    if (["ArrowDown", "ArrowUp"].includes(event.key)) {
+      event.preventDefault()
+      this.searchIndex = (this.searchIndex + (event.key === "ArrowDown" ? 1 : count - 1)) % count
+      this.showSearchResults()
+    } else if (event.key === "Enter") {
+      event.preventDefault()
+      this.chooseSearch(this.searchMatches[this.searchIndex])
+    }
+  }
+
+  closeSearchSoon() {
+    setTimeout(() => this.closeSearch(), 150)
+  }
+
+  closeSearch() {
+    this.searchMatches = []
+    this.searchResultsTarget.hidden = true
+    this.searchResultsTarget.replaceChildren()
+    this.searchTarget.setAttribute("aria-expanded", "false")
+    this.searchTarget.removeAttribute("aria-activedescendant")
+  }
+
+  // Entité choisie : sa fiche s'ouvre (geste enregistré dans le parcours), la carte se centre sur elle et la signale
+  chooseSearch(node) {
+    if (!this.nodes.has(node.id)) return this.closeSearch() // carte rechargée entre-temps
+    this.closeSearch()
+    this.searchTarget.value = ""
+    this.searchTarget.blur()
+    this.open(node.id)
+    this.centerOn(node)
+  }
+
+  centerOn(node) {
+    const k = clamp(Math.max(this.view.k, 1.1), MIN_ZOOM, 3)
+    this.autoFit = false
+    this.view = { k, x: -node.x * k, y: -node.y * k }
+    this.applyView()
+    node.element.classList.add("is-new")
+    setTimeout(() => node.element.classList.remove("is-new"), 2000)
   }
 
   // ---------- Fiche de l'entité ----------

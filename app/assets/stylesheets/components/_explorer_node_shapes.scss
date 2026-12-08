@@ -19,17 +19,17 @@ $node-colors: (
 .graph-node--character.is-talked .graph-node__pin--talk { display: inline; }
 .graph-node--character:not(.is-talked) .graph-node__pin { display: none; }
 
-// Légende : les pastilles et les boutons de filtres reprennent ces couleurs, et la forme de leur type
+// Légende : les pastilles et les pastilles de filtres reprennent ces couleurs, et la forme de leur type
 @each $type, $color in $node-colors {
   .entity-dot--#{$type} { background: $color; }
   .graph-filters__type--#{$type} {
     border-color: $color;
     background-color: $color;
-    .graph-filters__toggle { color: if(lightness($color) < 52%, $surface, $ink); }
+    .graph-filters__name { color: if(lightness($color) < 52%, $surface, $ink); }
     &[data-enabled="false"] {
       border-color: rgba($color, 0.1);
       background-color: rgba($color, 0.1);
-      .graph-filters__toggle { color: $muted; }
+      .graph-filters__name { color: $muted; }
     }
   }
   .graph-filters__slider--#{$type} .graph-filters__slider-toggle {

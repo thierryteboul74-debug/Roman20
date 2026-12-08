@@ -100,7 +100,7 @@ class Roman::GraphsTest < ActionDispatch::IntegrationTest
     # Filtres derrière un bouton discret, en haut à droite de la carte ; ni légende ni mode d'emploi
     assert_select ".graph-legend, .graph-help", 0
     assert_select ".explorer__map .graph__overlay--end details.graph-filter-drawer:not([open]) > summary", /Filtres/
-    assert_select ".explorer__map .graph-filter-drawer .graph-filters button[data-graph-target=typeToggle][aria-pressed=false]",
+    assert_select ".explorer__map .graph-filter-drawer .graph-filters input[type=checkbox][data-graph-target=typeToggle]",
                   GraphsHelper::ENTITY_TYPES.size
     assert_select ".graph-filters__active-count[data-active-count]", GraphsHelper::ENTITY_TYPES.size
     assert_select ".graph-filters__links > summary.graph-filters__links-toggle", text: /Liens/
@@ -163,13 +163,14 @@ class Roman::GraphsTest < ActionDispatch::IntegrationTest
     assert_select "turbo-frame#explorer_chat #messages", /Pourquoi ce pari/
   end
 
-  test "fiche : seulement son nom, sa présence au fil du roman et les questions à poser" do
+  test "fiche : seulement son nom et les questions à poser, ni nombre de mentions ni présence au fil du roman" do
     get book_entity_path(@book, @fogg)
     assert_select ".entity-sheet__head .source-title", /Phileas Fogg/
+    assert_select ".entity-sheet__head", text: /mention/, count: 0
+    assert_select ".entity-sheet .presence", 0
     sections = css_select(".entity-sheet > .entity-sheet__section")
-    assert_equal 2, sections.size
-    assert_match(/Présence au fil du roman/, sections[0].text)
-    assert_match(/Questions à poser/, sections[1].text)
+    assert_equal 1, sections.size
+    assert_match(/Questions à poser/, sections[0].text)
     assert_select ".entity-sheet__nature, .entity-sheet__actions, .entity-sheet__more, .entity-sheet__links", 0
   end
 
@@ -178,7 +179,7 @@ class Roman::GraphsTest < ActionDispatch::IntegrationTest
     profile = CharacterProfile.active_for(@graph, @fogg.id)
     get book_entity_path(@book, @fogg)
     sections = css_select(".entity-sheet > .entity-sheet__section")
-    assert_equal 3, sections.size
+    assert_equal 2, sections.size
     assert_includes sections[0]["class"], "entity-sheet__nature"
     assert_select ".entity-sheet__nature .entity-sheet__role", profile.role_label
     assert_select ".entity-sheet__nature .entity-sheet__lead", profile.summary
@@ -247,10 +248,29 @@ class Roman::GraphsTest < ActionDispatch::IntegrationTest
     assert_select "turbo-frame#story_sheet[src=?]", book_story_path(@book, bookmark: 1)
   end
 
-  test "fiche limitée aux chapitres choisis" do
+  test "carte : recherche d'une entité à côté des filtres, chaque type activé par sa seule case à cocher" do
+    get book_graph_path(@book)
+    assert_select ".explorer__map .graph__filters .graph-search[role=search]" do
+      assert_select "input[type=search][data-graph-target=search][role=combobox][aria-controls=graph_search_results]"
+      assert_select "input[data-action*='input->graph#search'][data-action*='keydown->graph#searchKey']"
+      assert_select "ul#graph_search_results[role=listbox][data-graph-target=searchResults][hidden]"
+    end
+    GraphsHelper::ENTITY_TYPES.each do |type, label|
+      assert_select ".graph-filters__type--#{type}" do
+        assert_select "input[type=checkbox][data-type=#{type}][data-graph-target=typeToggle][data-action='change->graph#filterType']"
+        assert_select ".graph-filters__name", text: label
+      end
+    end
+    # La pastille colorée n'est plus un bouton : seul la case à cocher change le filtre
+    assert_select ".graph-filters__type button, .graph-filters__toggle", 0
+  end
+
+  test "fiche limitée aux chapitres choisis : ni nombre de mentions ni frise de présence" do
     get book_entity_path(@book, @fogg), params: { chapter_from: 1, chapter_to: 1 }
-    assert_select ".entity-sheet__head", /dans les chapitres choisis/
-    assert_equal ["1"], css_select(".presence .is-chosen").pluck("data-position")
+    assert_response :success
+    assert_select ".entity-sheet__head h2", /Phileas Fogg/
+    assert_select ".entity-sheet__head", text: /mention|chapitres choisis/, count: 0
+    assert_select ".entity-sheet .presence", count: 0
   end
 
   test "l'entité d'un autre livre est introuvable" do
