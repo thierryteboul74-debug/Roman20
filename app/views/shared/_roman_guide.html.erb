@@ -1,6 +1,6 @@
 <%# Roman, le guide (roman_guide_controller.js, components/_roman_guide.scss) :
     - un clic sur le compagnon de lecture ouvre cette bulle : ce qu'on peut faire sur la page, et comment ;
-    - sur une page dont l'aide n'a pas encore été ouverte, Roman saute une fois et garde un petit point ;
+    - sur une page dont l'aide n'a pas encore été ouverte, l'antenne de Roman frétille et un petit point reste ;
     - au premier passage, le tuto d'accueil (4 écrans, « Passer » toujours visible) ; on le revoit depuis la bulle.
     Le texte de chaque page est dans RomanGuideHelper. Rendu par le layout pour les lecteurs connectés. %>
 <% help = roman_page_help %>
@@ -27,23 +27,40 @@
   <dialog class="roman-tuto" data-roman-guide-target="tuto" aria-labelledby="roman_tuto_title"
           data-action="close->roman-guide#remember">
     <div class="roman-tuto__top">
-      <span class="roman-tuto__count" data-roman-guide-target="count">1 sur 5</span>
+      <span class="roman-tuto__count" data-roman-guide-target="count">1 sur 6</span>
       <button type="button" class="roman-tuto__skip" data-action="roman-guide#skip">Passer</button>
     </div>
 
-    <svg class="roman-tuto__avatar" role="img" aria-label="Roman, ton guide" viewBox="0 0 64 54">
-      <rect x="4" y="4" width="56" height="46" rx="18" fill="#FFFBF5" stroke="#4C2535" stroke-width="3.5"></rect>
-      <rect x="21" y="17" width="7" height="16" rx="3.5" fill="#2E1A24"></rect>
-      <rect x="36" y="17" width="7" height="16" rx="3.5" fill="#2E1A24"></rect>
+    <svg class="roman-tuto__avatar" role="img" aria-label="R. Roman, ton guide" viewBox="0 -42 190 220">
+      <g fill="none" stroke="#2E1A24" stroke-width="7" stroke-linecap="round" stroke-linejoin="round">
+        <line x1="95" y1="36" x2="95" y2="6"/>
+        <circle cx="95" cy="-6" r="10" fill="#FFFBF5"/>
+        <line x1="12" y1="84" x2="30" y2="84"/>
+        <line x1="160" y1="84" x2="178" y2="84"/>
+        <rect x="30" y="36" width="130" height="104" rx="32" fill="#FFFBF5"/>
+        <path d="M 78 112 Q 95 124 112 112"/>
+      </g>
+      <circle cx="70" cy="86" r="9" fill="#2E1A24"/>
+      <circle cx="120" cy="86" r="9" fill="#2E1A24"/>
     </svg>
 
     <div class="roman-tuto__step" data-roman-guide-target="step">
-      <h2 id="roman_tuto_title" class="roman-tuto__title">Bienvenue, je suis Roman</h2>
+      <h2 id="roman_tuto_title" class="roman-tuto__title">Bienvenue, je suis R. Roman</h2>
       <p class="roman-tuto__text">Roman 2.0 te permet de parler avec tes livres comme avec quelqu'un qui les connaît par cœur.</p>
       <ul class="roman-tuto__points">
         <li>Les réponses viennent du <strong>vrai texte du livre</strong>, pas d'Internet.</li>
         <li>Chaque réponse montre ses <strong>sources</strong> : le chapitre et la page.</li>
       </ul>
+      <p class="roman-tuto__note">Le « R. », c'est comme chez Asimov : R pour Robot.</p>
+    </div>
+    <div class="roman-tuto__step" data-roman-guide-target="step" hidden>
+      <h2 class="roman-tuto__title">Mes trois lois</h2>
+      <p class="roman-tuto__text">Comme les robots d'Asimov, je respecte trois lois :</p>
+      <ol class="roman-tuto__points">
+        <li><strong>Je ne gâche jamais ta lecture</strong> : aucun spoiler au-delà de ton marque-page.</li>
+        <li><strong>Je réponds à tes questions</strong>, sauf si cela contredit la première loi.</li>
+        <li><strong>Je reste fidèle au livre</strong> : je n'invente rien, sauf quand tu me demandes de changer l'histoire.</li>
+      </ol>
     </div>
     <div class="roman-tuto__step" data-roman-guide-target="step" hidden>
       <h2 class="roman-tuto__title">1. Choisis un livre</h2>
@@ -77,7 +94,7 @@
       <p class="roman-tuto__text">Je t'accompagne sur chaque page de l'application.</p>
       <ul class="roman-tuto__points">
         <li><strong>Clique sur moi</strong> : je t'explique la page et ce que tu peux y faire.</li>
-        <li>Quand je <strong>saute avec un petit point</strong>, j'ai quelque chose de nouveau à te montrer.</li>
+        <li>Quand mon <strong>antenne frétille avec un petit point</strong>, j'ai quelque chose de nouveau à te montrer.</li>
         <li>Tu peux revoir ce tuto à tout moment depuis ma bulle.</li>
       </ul>
     </div>
