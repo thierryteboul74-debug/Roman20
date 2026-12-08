@@ -1,41 +1,48 @@
-<%# « Le récit » (StoriesController) : zone d'information de l'Explorer quand aucune fiche n'est ouverte %>
+<%# « Le récit » (StoriesController) : contenu de la fenêtre « Résumé de l'histoire » de l'Explorer (graphs/show,
+    story_modal_controller.js). Haut : livre, liste des chapitres, croix. Milieu : le résumé. Bas : précédent, voir sur la
+    carte, suivant. %>
 <% label = ->(chapter) { chapter_heading(chapter) } %>
+<%# Où l'on est : "" = livre entier ; sinon la position du chapitre ; nil = plusieurs chapitres (plage de la frise) %>
+<% single = @chapters.one? ? @chapters.first : nil unless @synopsis %>
+<% current = @synopsis ? "" : single&.position&.to_s %>
+<% leaves = @options.reject(&:part?) %>
+<%# Précédent / suivant : la position visée ("" = livre entier), ou nil quand il n'y en a pas %>
+<% index = single ? leaves.index { |chapter| chapter.position == single.position } : nil %>
+<% if @synopsis %>
+  <% previous_target = nil %>
+  <% next_target = leaves.first&.position&.to_s %>
+<% elsif index %>
+  <% previous_target = index.zero? ? (@bookmark ? nil : "") : leaves[index - 1].position.to_s %>
+  <% next_target = leaves[index + 1]&.position&.to_s %>
+<% else %>
+  <% previous_target = next_target = nil %>
+<% end %>
+<% placeholder = if @chapters.blank?
+                   "Avant le récit"
+                 else
+                   "#{@bookmark ? "Votre lecture" : "Chapitres"} · #{label.call(@chapters.first).delete_prefix("Chapitre ")} → #{label.call(@chapters.last).delete_prefix("Chapitre ")}"
+                 end %>
 <div class="page page--narrow">
   <%= link_to "← Explorer", book_graph_path(@book), class: "back-link" %>
   <%= turbo_frame_tag "story_sheet" do %>
     <article class="story-card" data-graph-target="story">
-      <% if @synopsis %>
-        <header class="story-card__sticky">
-          <p class="story-card__eyebrow">Le livre</p>
-          <h2 class="source-title"><%= @book.title %></h2>
-        </header>
-        <%= render "stories/summary", summary: @synopsis %>
-      <% elsif @chapters.empty? %>
-        <header class="story-card__sticky">
-          <p class="story-card__eyebrow">Avant le récit</p>
-        </header>
-        <p class="text-muted">Ce passage précède le premier chapitre : il n'a pas de résumé.</p>
-      <% elsif @chapters.one? %>
-        <% chapter = @chapters.first %>
-        <header class="story-card__sticky">
-          <p class="story-card__eyebrow"><%= @bookmark ? "Votre lecture" : (chapter.part? ? "La partie" : "Le chapitre") %></p>
-          <h2 class="source-title"><%= label.call(chapter) %></h2>
-        </header>
-        <% if (summary = @summaries[chapter.id]) %>
-          <%= render "stories/summary", summary: summary %>
+      <%= render "stories/head", book: @book, options: @options, current: current, placeholder: placeholder, bookmark: @bookmark %>
+      <div class="story-modal__body">
+        <% if @synopsis %>
+          <%= render "stories/summary", summary: @synopsis %>
+        <% elsif @chapters.empty? %>
+          <p class="text-muted">Ce passage précède le premier chapitre : il n'a pas de résumé.</p>
+        <% elsif single %>
+          <% if (summary = @summaries[single.id]) %>
+            <%= render "stories/summary", summary: summary %>
+          <% else %>
+            <p class="text-muted">Ce chapitre n'a pas encore de résumé.</p>
+          <% end %>
         <% else %>
-          <p class="text-muted">Ce chapitre n'a pas encore de résumé.</p>
-        <% end %>
-      <% else %>
-        <%# Plusieurs chapitres : un résumé à la fois, flèches pour passer de l'un à l'autre (story_controller.js).
-            Marque-page : on s'ouvre sur le dernier chapitre lu ; sinon sur le premier de la sélection. %>
-        <% start = @bookmark ? @chapters.size - 1 : 0 %>
-        <div data-controller="story" data-story-index-value="<%= start %>">
-          <header class="story-card__sticky">
-            <p class="story-card__eyebrow">
-              <%= @bookmark ? "Votre lecture" : "Les chapitres" %> ·
-              <%= label.call(@chapters.first).delete_prefix("Chapitre ") %> → <%= label.call(@chapters.last).delete_prefix("Chapitre ") %>
-            </p>
+          <%# Plusieurs chapitres : un résumé à la fois, flèches pour passer de l'un à l'autre (story_controller.js).
+              Marque-page : on s'ouvre sur le dernier chapitre lu ; sinon sur le premier de la sélection. %>
+          <% start = @bookmark ? @chapters.size - 1 : 0 %>
+          <div data-controller="story" data-story-index-value="<%= start %>">
             <div class="story-card__nav" role="group" aria-label="Navigation entre les chapitres">
               <button type="button" class="graph__icon" data-story-target="previous" data-action="story#previous"
                       aria-label="Résumé précédent" title="Chapitre précédent">
@@ -48,19 +55,33 @@
                 <i class="fa-solid fa-chevron-right" aria-hidden="true"></i>
               </button>
             </div>
-          </header>
-          <% @chapters.each_with_index do |chapter, index| %>
-            <section class="story-card__chapter" data-story-target="chapter" data-title="<%= label.call(chapter) %>"
-                     <%= "hidden" unless index == start %>>
-              <% if (summary = @summaries[chapter.id]) %>
-                <%= render "stories/summary", summary: summary %>
-              <% else %>
-                <p class="text-muted">Pas encore de résumé.</p>
-              <% end %>
-            </section>
-          <% end %>
-        </div>
-      <% end %>
+            <% @chapters.each_with_index do |chapter, index| %>
+              <section class="story-card__chapter" data-story-target="chapter" data-title="<%= label.call(chapter) %>"
+                       <%= "hidden" unless index == start %>>
+                <% if (summary = @summaries[chapter.id]) %>
+                  <%= render "stories/summary", summary: summary %>
+                <% else %>
+                  <p class="text-muted">Pas encore de résumé.</p>
+                <% end %>
+              </section>
+            <% end %>
+          </div>
+        <% end %>
+      </div>
+      <footer class="story-modal__foot">
+        <%# data-position : "" = livre entier ; absent = plusieurs chapitres, la carte les montre déjà %>
+        <button type="button" class="btn btn-outline-primary" data-action="story-modal#go"
+                data-position="<%= previous_target %>" <%= "disabled" if previous_target.nil? %>>
+          <i class="fa-solid fa-arrow-left" aria-hidden="true"></i><span>Précédent</span>
+        </button>
+        <%= tag.button type: "button", class: "btn btn-primary", data: { action: "story-modal#showOnMap", position: current } do %>
+          <i class="fa-solid fa-diagram-project" aria-hidden="true"></i> Voir sur la carte
+        <% end %>
+        <button type="button" class="btn btn-outline-primary" data-action="story-modal#go"
+                data-position="<%= next_target %>" <%= "disabled" if next_target.nil? %>>
+          <span>Suivant</span><i class="fa-solid fa-arrow-right" aria-hidden="true"></i>
+        </button>
+      </footer>
     </article>
   <% end %>
 </div>

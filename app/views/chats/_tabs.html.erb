@@ -1,0 +1,45 @@
+<%# Haut du chat de l'Explorer : onglets « Discuter » (conversation fidèle au livre) et « Et si… ? » (histoire alternative),
+    puis les commandes : nouvelle conversation, continuer dans le Chat, réduire (explorer_layout_controller.js,
+    touche C). « Et si… ? » ouvre (ou reprend) une histoire vide du type « Un événement » : le type se change juste dessous.
+    Variables : book, chat, messages, active ("discuss" ou "whatif"), discussion_chat. %>
+<div class="explorer-chat__tabs" role="tablist" aria-label="Chat">
+  <%= link_to book_chat_path(book, discussion_chat), role: "tab", aria: { selected: active == "discuss" },
+        class: class_names("explorer-chat__tab", "is-active": active == "discuss"),
+        data: { explorer_tab: "discuss", explorer_chat_link: true } do %>
+    <i class="fa-regular fa-comments" aria-hidden="true"></i><span>Discuter</span>
+  <% end %>
+  <% if active == "whatif" %>
+    <span class="explorer-chat__tab is-active" role="tab" aria-selected="true" data-explorer-tab="whatif">
+      <i class="fa-solid fa-wand-magic-sparkles" aria-hidden="true"></i><span>Et si… ?</span>
+    </span>
+  <% else %>
+    <%= button_to book_chats_path(book), method: :post, params: { mode: "alternative", alteration_type: "evenement" },
+          form_class: "explorer-chat__tab-form", role: "tab", aria: { selected: false },
+          class: "explorer-chat__tab", data: { explorer_tab: "whatif" } do %>
+      <i class="fa-solid fa-wand-magic-sparkles" aria-hidden="true"></i><span>Et si… ?</span>
+    <% end %>
+  <% end %>
+  <%# Place du compagnon de lecture sur cet écran (companion_controller.js) %>
+  <span class="explorer-chat__companion" data-companion-slot aria-hidden="true"></span>
+  <div class="explorer-chat__actions">
+    <%# Nouvelle conversation (ou nouvelle histoire du même type) %>
+    <%= button_to book_chats_path(book), method: :post,
+          params: (chat.alternative? ? { mode: "alternative", alteration_type: chat.alteration_type } : {}),
+          class: "graph__icon", form: { class: "m-0", data: { explorer_new_chat: true } },
+          title: (chat.alternative? ? "Nouvelle histoire" : "Nouvelle conversation"),
+          aria: { label: (chat.alternative? ? "Nouvelle histoire" : "Nouvelle conversation") } do %>
+      <i class="fa-regular fa-pen-to-square" aria-hidden="true"></i>
+    <% end %>
+    <% if messages.any? %>
+      <%# Passerelle : la même conversation, en plein écran dans le Chat %>
+      <%= link_to book_chat_path(book, chat), class: "graph__icon", data: { turbo_frame: "_top" },
+            title: "Continuer dans le Chat", aria: { label: "Continuer dans le Chat" } do %>
+        <i class="fa-solid fa-up-right-from-square" aria-hidden="true"></i>
+      <% end %>
+    <% end %>
+    <button type="button" class="graph__icon explorer-chat__reduce" data-action="explorer-layout#hideChat"
+            aria-label="Réduire le chat" title="Réduire le chat (touche C)">
+      <i class="fa-solid fa-angles-right" aria-hidden="true"></i>
+    </button>
+  </div>
+</div>

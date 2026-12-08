@@ -1,0 +1,85 @@
+// En-tête de l'Explorer, comme sur le prototype : un bandeau « fil d'Ariane et Résumé de l'histoire », puis un bandeau
+// « Parcourir les chapitres » (titre, barres, gomme et marque-page), séparés par un trait. Tout tient dans le cadre :
+// rien ne passe à la ligne, seules les barres rétrécissent. Téléphone : la frise reste celle de book_strip_picker.
+// Vues : graphs/show.html.erb et graphs/_strip.html.erb. Ces règles passent après _graph.scss et _explorer_top.scss.
+.explorer__story { padding: 0; } // pas d'overflow caché : le menu des livres doit pouvoir sortir du cadre
+
+// Bandeau du haut : 10 px / 18 px de marge, 56 px de haut au moins, 12 px entre le fil d'Ariane et le bouton
+.explorer__story .explorer-top {
+  flex-wrap: nowrap;
+  gap: 0.75rem;
+  min-height: 56px;
+  margin: 0;
+  padding: 0.625rem 1.125rem;
+  border-bottom: 1px solid $line;
+}
+.explorer__story .crumb__lib {
+  padding: 0.375rem 0.8125rem;
+  background: #FFF;
+}
+.explorer__story .crumb__sep { color: $line; }
+.explorer__story .crumb__book { padding: 0.375rem 0.5rem; }
+.explorer__story .explorer-top__actions { flex: none; margin-left: auto; }
+@media (min-width: 768px) {
+  .explorer__story .explorer-top__story { padding: 0.4375rem 0.9375rem; font-size: 0.88rem; }
+}
+
+// Bandeau des chapitres : 8 px / 18 px de marge, 14 px entre le titre, les barres et les boutons
+.explorer__story .book-strip { padding: 0.5rem 1.125rem; }
+.explorer__story .book-strip__head {
+  flex-wrap: nowrap;
+  gap: 0.875rem;
+  min-height: 0;
+}
+.explorer__story .book-strip__intro { flex: none; max-width: none; }
+.explorer__story .book-strip__title {
+  color: $ink;
+  font-family: $body-font;
+  font-size: 0.86rem;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+// Barres : toutes de la même largeur, 3 px d'écart, 38 px de haut ; le chapitre choisi en cuivre, les autres en prune atténué
+.explorer__story .book-strip__bars {
+  gap: 3px;
+  height: 38px;
+  overflow: clip;
+  &.is-fit .book-strip__bar:not(.is-part),
+  .book-strip__bar:not(.is-part) {
+    flex: 1 1 0;
+    min-width: 3px;
+  }
+  .book-strip__bar.is-part { flex: 0 0 3px; min-width: 3px; }
+  .book-strip__bar .presence__bar { opacity: 0.55; transition: opacity 0.15s; }
+  .book-strip__bar:hover .presence__bar { opacity: 1; }
+  .book-strip__bar.is-chosen .presence__bar { opacity: 1; }
+  .book-strip__bar.is-faded .presence__bar { opacity: 0.55; }
+}
+
+// Gomme (tout le livre) et marque-page : deux ronds de 34 px, fond blanc, bordure beige ; actif = prune plein.
+// La gomme est toujours là : active quand un chapitre est choisi (un clic remet « tout le livre »), grisée sinon.
+.explorer__story .book-strip__actions { gap: 0.5rem; margin-left: 0; }
+.explorer__story .book-strip__clear,
+.explorer__story .book-strip__bookmark {
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 1px solid $line;
+  border-radius: 50%;
+  background: #FFF;
+  color: $prune;
+  &:hover { border-color: $prune; background: $sand; color: $prune; }
+}
+.explorer__story .book-strip__bookmark[aria-pressed="true"] {
+  border-color: $prune;
+  background: $prune;
+  color: #FFF;
+}
+.explorer__story .book-strip__clear:disabled {
+  opacity: 0.4;
+  border-color: $line;
+  background: #FFF;
+  color: $muted;
+  cursor: default;
+}

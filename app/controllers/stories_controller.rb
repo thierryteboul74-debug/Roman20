@@ -2,6 +2,7 @@
 # n'est ouverte. Suit la frise : synopsis pour le livre entier, résumé du chapitre cliqué, ou des chapitres choisis.
 # Anti-spoiler : marque-page actif (bookmark=1), jamais de synopsis ni de chapitre au-delà du dernier chapitre lu.
 # Aucun appel IA : résumés déjà produits par le pipeline.
+# Affiché dans la fenêtre « Résumé de l'histoire » de l'Explorer (story_modal_controller.js).
 class StoriesController < ApplicationController
   include ActiveCorpus
 
@@ -20,7 +21,10 @@ class StoriesController < ApplicationController
       to = [to || @reading_limit, @reading_limit].min
       from = [from || readable.first&.position.to_i, to].min
       chapters = readable
-    elsif from.nil? && to.nil?
+    end
+    # Liste des chapitres proposée dans la fenêtre « Résumé de l'histoire » ; marque-page actif : jusqu'au dernier lu
+    @options = (@bookmark ? chapters.where(position: ..@reading_limit) : chapters).to_a
+    if !@bookmark && from.nil? && to.nil?
       @synopsis = summaries.book.first
       return
     end

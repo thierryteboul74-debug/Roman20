@@ -1,6 +1,6 @@
 import { Controller } from "@hotwired/stimulus"
 
-// « Le récit » (stories/show) : plusieurs chapitres choisis sur la frise, un résumé à la fois.
+// « Le récit » (stories/show, fenêtre « Résumé de l'histoire ») : plusieurs chapitres choisis sur la frise, un résumé à la fois.
 // Flèches (ou ← → au clavier quand la zone a le focus) pour passer d'un chapitre à l'autre.
 export default class extends Controller {
   static targets = ["chapter", "previous", "next", "count", "title"]
@@ -29,6 +29,6 @@ export default class extends Controller {
     this.previousTarget.disabled = index === 0
     this.nextTarget.disabled = index === this.chapterTargets.length - 1
     this.countTarget.textContent = `${index + 1} / ${this.chapterTargets.length}`
-    this.element.closest("#story_sheet")?.scrollTo({ top: 0 })
+    this.element.closest(".story-modal__body")?.scrollTo({ top: 0 })
   }
 }

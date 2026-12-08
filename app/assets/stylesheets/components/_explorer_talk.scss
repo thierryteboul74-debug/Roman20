@@ -1,0 +1,30 @@
+// « Parler avec… » : la bulle de chat posée sur un personnage déjà abordé (graph_controller.js#buildNode, talkTo),
+// et le chat qui s'allume un court instant quand le personnage vient d'y être choisi (graph_controller.js#talk).
+// La bulle remplace le « ? » des nœuds de personnages : elle n'est visible que là où le « ? » l'était.
+.graph-node .graph-node__pin--talk {
+  cursor: pointer;
+  circle:first-child { fill: #FFF; stroke: $prune; stroke-width: 2px; }
+  circle + circle { fill: transparent; stroke: none; } // zone de clic un peu plus large
+  text {
+    fill: $prune;
+    font-family: "Font Awesome 6 Free";
+    font-weight: 400;
+    font-size: 10px;
+    dominant-baseline: central;
+  }
+  &:hover circle:first-child { fill: $prune; }
+  &:hover text { fill: #FFF; }
+}
+.graph-node.is-selected .graph-node__pin--talk {
+  circle:first-child { fill: $prune; }
+  text { fill: #FFF; }
+}
+// Halo du prototype : un contour cuivre qui pulse trois fois autour du chat
+@keyframes explorer-chat-call {
+  0%, 100% { outline: 4px solid rgba(#A0562B, 0); outline-offset: 3px; }
+  50% { outline: 4px solid #A0562B; outline-offset: 3px; }
+}
+.explorer__chat.is-called { animation: explorer-chat-call 0.5s 3; }
+@media (prefers-reduced-motion: reduce) {
+  .explorer__chat.is-called { animation: none; outline: 4px solid #A0562B; outline-offset: 3px; }
+}

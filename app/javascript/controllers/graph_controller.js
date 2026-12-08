@@ -223,7 +223,15 @@ export default class extends Controller {
     svg("text", { class: "graph-node__step", x: -size - 3, y: -size + 2, "text-anchor": "end" }, group)
     const pin = svg("g", { class: "graph-node__pin", transform: `translate(${size * 0.8},${-size * 0.8})` }, group)
     svg("circle", { r: 8 }, pin)
-    svg("text", { y: 4, "text-anchor": "middle" }, pin).textContent = "?"
+    if (node.type === "character") {
+      // Personnage déjà abordé : une bulle de chat, qui ouvre la conversation avec lui (talkTo)
+      pin.classList.add("graph-node__pin--talk")
+      svg("circle", { r: 10 }, pin)
+      svg("text", { y: 0, "text-anchor": "middle" }, pin).textContent = "\uf4ad"
+      svg("title", {}, pin).textContent = `Parler avec ${node.name}`
+    } else {
+      svg("text", { y: 4, "text-anchor": "middle" }, pin).textContent = "?"
+    }
     return group
   }
 
@@ -324,6 +332,60 @@ export default class extends Controller {
   toggleTrail({ target }) {
     try { localStorage.setItem(TRAIL_KEY, target.checked ? "1" : "0") } catch (_) { /* stockage indisponible */ }
     this.dispatch("trail", { detail: { shown: target.checked } })
+  }
+
+  // Bulle de chat d'un nœud : sa fiche s'ouvre, puis le personnage répond dans le chat
+  talkTo(id) {
+    this.open(id)
+    this.talk()
+  }
+
+  // « Parler avec… » (fiche d'un personnage, ou bulle du nœud) : le personnage répond dans le chat, qui s'allume
+  talk() {
+    window.dispatchEvent(new Event("explorer-chat:open"))
+    const chat = document.querySelector(".explorer__chat")
+    if (!chat) return
+    const node = this.nodes.get(Number(this.selected))
+    const discuss = chat.querySelector('[data-explorer-tab="discuss"]:not(.is-active)')
+    if (discuss && node) {
+      // L'onglet « Et si… ? » est ouvert : retour à « Discuter », puis le personnage y est choisi
+      chat.querySelector("turbo-frame#explorer_chat").addEventListener("turbo:frame-load", () => {
+        window.dispatchEvent(new CustomEvent("explorer-chat:promote", { detail: { id: node.id, name: node.name, type: node.type } }))
+        this.talk()
+      }, { once: true })
+      discuss.click()
+      return
+    }
+    // « Depuis la carte » (explorer_chat_controller.js#promoteCharacter) : l'option du personnage ouvert en dernier
+    const option = chat.querySelector(".persona-menu__selected-group form")
+    if (option?.querySelector('input[name="entity_id"]')?.value === String(this.selected)) option.requestSubmit()
+    chat.classList.remove("is-called")
+    void chat.offsetWidth // relance l'animation si elle tournait encore
+    chat.classList.add("is-called")
+    clearTimeout(this.calling)
+    this.calling = setTimeout(() => chat.classList.remove("is-called"), 1800)
+    setTimeout(() => chat.querySelector("#message_form textarea:not([disabled])")?.focus(), 50)
+  }
+
+  // « Et si… ? » (fiche, en-tête) : le chat s'ouvre sur son onglet « Et si… ? », l'élément choisi en point de départ
+  // (le champ s'ouvre pré-rempli : « Et si Phileas Fogg »)
+  whatIf() {
+    window.dispatchEvent(new Event("explorer-chat:open"))
+    const chat = document.querySelector(".explorer__chat")
+    if (!chat) return
+    const node = this.nodes.get(Number(this.selected))
+    const text = node ? `Et si ${node.name} ` : ""
+    const form = chat.querySelector("form.explorer-chat__tab-form") // onglet « Et si… ? » pas encore ouvert
+    if (form) {
+      form.querySelector('input[name="question"]')?.remove()
+      if (text) form.insertAdjacentHTML("beforeend", '<input type="hidden" name="question">')
+      if (text) form.querySelector('input[name="question"]').value = text
+      form.requestSubmit()
+    } else {
+      const field = chat.querySelector("#message_form textarea:not([disabled])")
+      if (field && text) field.value = text
+      field?.focus()
+    }
   }
 
   showMap({ detail: { map } }) {
@@ -636,11 +698,21 @@ export default class extends Controller {
   grab(event) {
     if (event.button !== 0) return
     this.svgTarget.setPointerCapture(event.pointerId)
-    this.pointer = { node: this.nodeAt(event), relationId: event.target.closest(".graph-edge")?.dataset.relationId, startX: event.clientX, startY: event.clientY,
+    // Deux doigts : pincer pour zoomer (pinchMove) ; le geste à un doigt est abandonné
+    this.touches ||= new Map()
+    this.touches.set(event.pointerId, { x: event.clientX, y: event.clientY })
+    if (this.touches.size === 2) {
+      this.pointer = null
+      this.pinchDistance = this.touchesDistance()
+      return
+    }
+    this.pointer = { node: this.nodeAt(event), talk: Boolean(event.target.closest(".graph-node__pin--talk")), relationId: event.target.closest(".graph-edge")?.dataset.relationId, startX: event.clientX, startY: event.clientY,
                      viewX: this.view.x, viewY: this.view.y, moved: false }
   }
 
   drag(event) {
+    if (this.touches?.has(event.pointerId)) this.touches.set(event.pointerId, { x: event.clientX, y: event.clientY })
+    if (this.pinchDistance) return this.pinchMove()
     const pointer = this.pointer
     if (!pointer) return
     const dx = event.clientX - pointer.startX
@@ -660,7 +732,28 @@ export default class extends Controller {
     }
   }
 
+  // Pincer : l'écart entre les deux doigts donne le zoom, autour du milieu des deux doigts
+  pinchMove() {
+    if (this.touches.size !== 2) return
+    const [a, b] = [...this.touches.values()]
+    const distance = this.touchesDistance()
+    const box = this.svgTarget.getBoundingClientRect()
+    this.zoomBy(distance / this.pinchDistance, (a.x + b.x) / 2 - box.left - box.width / 2, (a.y + b.y) / 2 - box.top - box.height / 2)
+    this.pinchDistance = distance
+  }
+
+  touchesDistance() {
+    const [a, b] = [...this.touches.values()]
+    return Math.max(1, Math.hypot(a.x - b.x, a.y - b.y))
+  }
+
   release(event) {
+    this.touches?.delete(event.pointerId)
+    if (this.pinchDistance) { // fin d'un pincement : aucun clic sur un nœud
+      if (this.touches.size < 2) this.pinchDistance = 0
+      this.pointer = null
+      return
+    }
     const pointer = this.pointer
     this.pointer = null
     if (!pointer) return
@@ -670,6 +763,8 @@ export default class extends Controller {
       return // geste interrompu par le navigateur
     } else if (pointer.relationId) {
       this.openLink(Number(pointer.relationId))
+    } else if (pointer.node && pointer.talk) {
+      this.talkTo(pointer.node.id) // la bulle de chat du nœud
     } else if (pointer.node) {
       const again = this.lastClick?.id === pointer.node.id && event.timeStamp - this.lastClick.at < DOUBLE_CLICK_MS
       this.lastClick = again ? null : { id: pointer.node.id, at: event.timeStamp }

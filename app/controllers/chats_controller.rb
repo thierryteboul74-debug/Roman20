@@ -27,9 +27,11 @@ class ChatsController < ApplicationController
     @sidebar_chats = current_user.chats.where(book: @book, mode: @chat.mode)
                                  .where.associated(:messages).distinct.order(updated_at: :desc)
     # Chat de l'Explorer (turbo-frame « explorer_chat ») : la conversation en version compacte, à côté de la carte
-    return unless turbo_frame_request_id == "explorer_chat" && !@chat.alternative?
+    return unless turbo_frame_request_id == "explorer_chat"
 
-    render partial: "chats/panel", locals: { book: @book, chat: @chat, messages: @messages }
+    # Onglets « Discuter » et « Et si… ? » : la conversation classique reste à un clic, même depuis une histoire alternative
+    render partial: "chats/panel", locals: { book: @book, chat: @chat, messages: @messages, message: @message,
+                                             questions: @questions, discussion_chat: discussion_chat_for(@book, @chat) }
   end
 
   # GET /books/:book_id/chats/new : choisir le type d'histoire alternative (« Et si… »)
@@ -38,7 +40,7 @@ class ChatsController < ApplicationController
 
   # POST /books/:book_id/chats
   # Sans paramètre : conversation classique. Avec mode=alternative : histoire « Et si… ».
-  # question (depuis le graphe) : pré-remplie dans la conversation classique, jamais envoyée automatiquement.
+  # question (depuis le graphe, ou « Et si… » + point de départ) : pré-remplie, jamais envoyée automatiquement.
   def create
     current_user.books << @book unless current_user.books.include?(@book)
 
@@ -61,7 +63,7 @@ class ChatsController < ApplicationController
     prepare_starters if @chat.alternative? && @chat.setup["starters"].blank?
 
     if @chat.save
-      question = params[:question].to_s.strip.presence if mode == "discussion"
+      question = params[:question].to_s.strip.presence # pré-remplie dans le champ, jamais envoyée (« Et si… » compris)
       redirect_to book_chat_path(@book, @chat, question: question)
     else
       redirect_to book_chats_path(@book), alert: "Impossible de créer la conversation."
@@ -149,6 +151,14 @@ def destroy
 end
 
   private
+
+  # La conversation classique du livre (onglet « Discuter ») : celle d'où l'on vient, sinon la plus récente, sinon une nouvelle
+  def discussion_chat_for(book, chat)
+    return chat if chat && !chat.alternative?
+
+    discussions = current_user.chats.discussions.where(book: book)
+    discussions.order(updated_at: :desc).first || discussions.create!(title: Chat::DEFAULT_TITLE, mode: "discussion")
+  end
 
   def render_perspective
     respond_to do |format|

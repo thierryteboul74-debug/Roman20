@@ -1,0 +1,44 @@
+// Sur la carte de l'Explorer : « Mon parcours » discret, bouton « Filtres » sous le titre, fiche d'un personnage
+// avec son bouton « Parler avec… » (app/views/graphs/show.html.erb, app/views/entities/show.html.erb).
+// « Mon parcours » : un bouton discret, sans interrupteur ; il se teinte quand le parcours est montré
+.graph__trail {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  flex: none;
+  margin: 0;
+  padding: 0.15rem 0.6rem;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  color: $muted;
+  font-size: 0.8125rem;
+  white-space: nowrap;
+  cursor: pointer;
+  input {
+    position: absolute;
+    opacity: 0;
+    pointer-events: none;
+  }
+  &:hover { color: $prune; background: rgba($prune, 0.06); }
+  &:has(input:checked) {
+    color: $prune;
+    border-color: rgba($prune, 0.35);
+    background: rgba($prune, 0.08);
+  }
+  &:has(input:focus-visible) { outline: 3px solid rgba($prune, 0.35); outline-offset: 2px; }
+}
+// « Filtres » : sous le titre, sur sa propre ligne ; le panneau s'ouvre vers la droite
+.graph__filters { flex-basis: 100%; }
+.graph-filter-drawer--under-title {
+  display: inline-block;
+  > .graph-filter-drawer__panel {
+    left: 0;
+    right: auto;
+  }
+}
+// Fiche d'un personnage : « Parler avec… » juste sous sa présentation
+.entity-sheet__cta {
+  margin: 0.75rem 0 0.25rem;
+  .btn { white-space: normal; }
+}

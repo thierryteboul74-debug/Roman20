@@ -1,5 +1,5 @@
-<%# Fiche d'une entité : dans le turbo-frame sous la carte de l'Explorer, ou en page entière si on ouvre le lien
-    directement. Son nom, puis seulement où elle apparaît dans le roman et quoi lui demander.
+<%# Fiche d'une entité : posée sur la carte de l'Explorer (en bas à gauche), ou en page entière si on ouvre le lien
+    directement. Son nom, sa présentation, « Parler avec… » pour un personnage, puis quoi lui demander.
     data-neighbours : voisins ajoutés à la carte par un double-clic sur l'entité (graph_controller.js#expand). %>
 <% scope = @details[:scope] %>
 <% best = @details[:edges].first %>
@@ -50,7 +50,20 @@
         </section>
       <% end %>
 
-      <%# 2. Questions à poser : posées aussitôt dans le chat de l'Explorer (explorer_chat_controller.js) %>
+      <%# Parler avec ce personnage (graph_controller.js#talk) et imaginer une autre trajectoire à partir de lui ou d'elle
+          (graph_controller.js#whatIf : onglet « Et si… ? » du chat) %>
+      <div class="entity-sheet__cta">
+        <% if @entity[:type] == "character" %>
+          <button type="button" class="btn btn-primary btn-sm" data-action="graph#talk">
+            <i class="fa-regular fa-comment-dots" aria-hidden="true"></i> Parler avec <%= @entity[:name] %>
+          </button>
+        <% end %>
+        <button type="button" class="btn btn-outline-primary btn-sm" data-action="graph#whatIf">
+          <i class="fa-solid fa-wand-magic-sparkles" aria-hidden="true"></i> Et si… ?
+        </button>
+      </div>
+
+      <%# Questions à poser : posées aussitôt dans le chat de l'Explorer (explorer_chat_controller.js) %>
       <section class="entity-sheet__section">
         <h3>Questions à poser</h3>
         <%# Questions déjà résolues d'abord : leur réponse est conservée, donc gratuite %>
