@@ -253,6 +253,16 @@
         </li>
       <% end %>
 
+      <% if policy(:transfer).index? %>
+        <li>
+          <%# Transferts : export / import de livres traités entre bases, volume de la base (administrateur) %>
+          <%= link_to transfers_path, title: "Transferts",
+                class: class_names("app-navbar__tab", "app-navbar__tab--maintenance", "is-active": controller_name == "transfers") do %>
+            <i class="fa-solid fa-right-left" aria-hidden="true"></i><span>Transferts</span>
+          <% end %>
+        </li>
+      <% end %>
+
       <% if policy(DeletionRequest).index? %>
         <li>
           <%# Maintenance : demandes de suppression de livres ; le rond indique celles qui ne sont pas traitées %>

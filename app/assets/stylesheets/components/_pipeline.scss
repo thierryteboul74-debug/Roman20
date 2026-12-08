@@ -160,3 +160,22 @@ $pipeline-failed: #9D3A32;
   &--failed { background: rgba($pipeline-failed, 0.12); color: $pipeline-failed; }
   &--pending { background: transparent; color: $muted; outline: 1.5px dashed $line; outline-offset: -1.5px; }
 }
+
+// ---------- Page Transferts (transfers/index) : mêmes listes, en deux sections ----------
+.transfer-section {
+  margin-top: 2.25rem;
+  &__lead {
+    max-width: 62rem;
+    margin: 0.3rem 0 0.9rem;
+    color: $muted;
+    font-size: 0.9375rem;
+  }
+}
+.transfer-upload {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+  .form-control { max-width: 460px; }
+}

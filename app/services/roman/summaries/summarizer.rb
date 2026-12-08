@@ -29,11 +29,11 @@ module Roman
         missing = @corpus.chapters.includes(:children).where.not(id: existing.where(level: "chapter").select(:chapter_id)).to_a
         missing_leaves, missing_parts = missing.partition { |ch| !ch.part? || ch.children.empty? }
         unless missing.empty? && existing.book.exists?
-          run = open_run
-          create_chapter_summaries(run, missing_leaves) if missing_leaves.any?
-          create_part_summaries(run, missing_parts) if missing_parts.any?
-          create_book_summary(run) unless existing.book.exists?
-          run.succeed!
+          within_run do |run|
+            create_chapter_summaries(run, missing_leaves) if missing_leaves.any?
+            create_part_summaries(run, missing_parts) if missing_parts.any?
+            create_book_summary(run) unless existing.book.exists?
+          end
         end
         { chapters: existing.where(level: "chapter").count, book: existing.book.count }
       end
@@ -44,9 +44,24 @@ module Roman
 
       def item_key(item) = item.position
 
+      # Un échec met le run en pause (motif « error ») au lieu de le laisser « en cours » : il ne bloque plus rien
+      # (suppression du livre…) et la reprise suivante le relance, réponses déjà payées rejouées depuis le cache.
+      def within_run
+        run = open_run
+        yield run
+        run.succeed!
+      rescue StandardError => e
+        run&.reload
+        run.pause!("error", "#{e.class}: #{e.message}".truncate(1000)) if run&.status == "running"
+        raise
+      end
+
       def open_run
         open = @corpus.pipeline_runs.where(kind: "summarization", status: %w[running paused]).first
-        return open if open&.prompt_sha256 == @sha
+        if open&.prompt_sha256 == @sha
+          open.resume! if open.status == "paused"
+          return open
+        end
 
         open&.cancel!("remplacé : autre prompt de résumé")
         PipelineRun.create!(book: @corpus.book, corpus_version: @corpus, kind: "summarization",
@@ -122,7 +137,7 @@ module Roman
         parsed, call = @gateway.complete_json_for_pipeline(
           run: run, purpose: "summary", model: @settings.model, system: Prompt::PART_SYSTEM,
           prompt: Prompt.part_user(part, children), schema: Prompt.chapter_schema,
-          max_tokens: @settings.chapter_max_output_tokens,
+          max_tokens: @settings.part_max_output_tokens,
           idempotency_key: "pipeline:summary:cv#{@corpus.id}:part#{part.id}:#{@sha[0, 12]}:#{SecureRandom.hex(4)}"
         )
         { item: part, parsed: parsed, call: call, text: parsed["summary"].to_s }

@@ -23,12 +23,13 @@ class PipelineRun < ApplicationRecord
     super || (persisted? && !open?)
   end
 
-  def pause!(reason)
-    update!(status: "paused", pause_reason: reason, paused_at: Time.current)
+  # reason : budget, manual ou error (contrainte en base) ; message : la cause, pour l'écran de suivi.
+  def pause!(reason, message = nil)
+    update!(status: "paused", pause_reason: reason, paused_at: Time.current, error_message: message)
   end
 
   def resume!
-    update!(status: "running", pause_reason: nil, paused_at: nil)
+    update!(status: "running", pause_reason: nil, paused_at: nil, error_message: nil)
   end
 
   def succeed!

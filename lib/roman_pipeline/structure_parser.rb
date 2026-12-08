@@ -13,21 +13,33 @@ module RomanPipeline
   #  - distinction explicite `kind: :part` vs `kind: :chapter`, `parent_index`, et `has_body` pour ne pas
   #    chunker les séparateurs de partie sans matière narrative propre.
   class StructureParser
-    VERSION = "section-boundaries/6"
+    VERSION = "section-boundaries/7"
 
     ROMAN = /(?=[MDCLXVI])M{0,3}(?:CM|CD|D?C{0,3})(?:XC|XL|L?X{0,3})(?:IX|IV|V?I{0,3})/
     ORDINALS = "PREMI[EÈeè]RE?|DEUXI[EÈeè]ME|TROISI[EÈeè]ME|QUATRI[EÈeè]ME|CINQUI[EÈeè]ME|SIXI[EÈeè]ME|SEPTI[EÈeè]ME|" \
                "HUITI[EÈeè]ME|NEUVI[EÈeè]ME|DIXI[EÈeè]ME|DERNI[EÈeè]RE?"
 
-    # « Chapitre IV », « CHAPTER 12 », « Chapitre 3 : Le départ ». Majuscule initiale obligatoire.
-    CHAPTER_WORD = /\A(?:Chapitre|CHAPITRE|Chapter|CHAPTER)\s+(?<number>\d{1,3}|#{ROMAN.source})\b(?<rest>.*)\z/
+    # Nombres en toutes lettres des titres (« CHAPITRE TROIS », « BOOK FOUR », « LIVRE PREMIER ») et leur valeur.
+    NUMBER_WORD_VALUES = {
+      "premier" => 1, "un" => 1, "second" => 2, "deux" => 2, "trois" => 3, "quatre" => 4, "cinq" => 5, "six" => 6,
+      "sept" => 7, "huit" => 8, "neuf" => 9, "dix" => 10, "onze" => 11, "douze" => 12, "treize" => 13,
+      "quatorze" => 14, "quinze" => 15, "seize" => 16, "vingt" => 20,
+      "one" => 1, "two" => 2, "three" => 3, "four" => 4, "five" => 5, "seven" => 7, "eight" => 8,
+      "nine" => 9, "ten" => 10, "eleven" => 11, "twelve" => 12, "thirteen" => 13, "fourteen" => 14,
+      "fifteen" => 15, "sixteen" => 16, "seventeen" => 17, "eighteen" => 18, "nineteen" => 19, "twenty" => 20
+    }.freeze
+    NUMBER_WORDS = NUMBER_WORD_VALUES.keys.sort_by { |word| -word.length }.join("|")
+    # Chiffres romains formant un mot entier, jamais vide (ROMAN seul accepte la chaîne vide : « CHAPITRE DEUX » était
+    # lu « CHAPITRE » + numéro vide + « DEUX », et « CHAPITRE TROIS » pas du tout).
+    ROMAN_TOKEN = /(?=[MDCLXVI]+\b)#{ROMAN.source}(?<=[MDCLXVI])/
+    # « Chapitre IV », « CHAPTER 12 », « CHAPITRE TROIS », « Chapitre 3 : Le départ ». Majuscule initiale obligatoire.
+    CHAPTER_WORD = /\A(?:Chapitre|CHAPITRE|Chapter|CHAPTER)\s+
+                    (?<number>\d{1,3}|(?i:#{NUMBER_WORDS})|#{ROMAN_TOKEN.source})\b(?<rest>.*)\z/x
     # « PREMIERE PARTIE », « PREMIER CHAPITRE »
     ORDINAL_PART = /\A(?:#{ORDINALS})\s+PARTIE\.?\s*\z/i
     ORDINAL_CHAPTER = /\A(?:#{ORDINALS})\s+CHAPITRE\.?\s*\z/i
     # « PARTIE I », « PARTIE 2 »
     # « PARTIE 2 », « Part 1 – Holston », « BOOK FOUR », « Book IV », « LIVRE PREMIER », « TOME II ».
-    NUMBER_WORDS = "one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|premier|second|un|deux|trois|" \
-                   "quatre|cinq|six|sept|huit|neuf|dix"
     PART_NUMBER = /\A(?:Partie|PARTIE|Part|PART|Book|BOOK|Livre|LIVRE|Tome|TOME)\s+
                    (?:\d{1,3}|#{ROMAN.source}|(?i:#{NUMBER_WORDS}))\b\.?(?:\s*[–—:-]\s*\S.{0,60})?\s*\z/x
     CHAPTER_NUMBER_ONLY = /\A(?i:chapitre|chapter|chap\.?)\s+\d{1,3}\z/
@@ -553,8 +565,7 @@ module RomanPipeline
           match = @lines[index].text.match(CHAPTER_WORD)
           next unless match && chapter_rest?(match[:rest])
 
-          number = match[:number]
-          value = number.match?(/\A\d+\z/) ? number.to_i : roman_value(number)
+          value = number_value(match[:number])
           next unless value.positive?
 
           if seen_numbers.include?(value) && value <= max_number && seen_numbers.size >= 2
@@ -813,6 +824,13 @@ module RomanPipeline
       values = { "I" => 1, "V" => 5, "X" => 10, "L" => 50, "C" => 100, "D" => 500, "M" => 1000 }
       digits = roman.chars.map { |c| values.fetch(c) }
       digits.each_with_index.sum { |value, i| digits[i + 1].to_i > value ? -value : value }
+    end
+
+    # Valeur d'un numéro de titre : « 12 », « XII » ou « douze ».
+    def number_value(token)
+      return token.to_i if token.match?(/\A\d+\z/)
+
+      NUMBER_WORD_VALUES.fetch(token.downcase) { roman_value(token) }
     end
 
     def build_section(title, start_char, end_char, kind:, parent_index:, has_body:)

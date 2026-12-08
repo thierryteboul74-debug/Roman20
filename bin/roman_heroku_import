@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Importe des exports Roman (*.roman.json.gz) dans la base d'une app Heroku, un livre par dyno one-off.
 # Aucun appel IA. Le fichier passe par l'entrée standard en base64 (le binaire brut y est corrompu).
+# Alternative sans terminal : page Transferts de l'application (administrateur), import en tâche de fond.
 #   bin/roman_heroku_import [-a APP] [FICHIER|DOSSIER ...]     (défaut : tmp/roman_exports)
 set -euo pipefail
 
@@ -23,4 +24,4 @@ for file in "${files[@]}"; do
     failures=$((failures + 1))
   fi
 done
-echo "${#files[@]} fichier(s), ${failures} échec(s) ou refus (un livre « déjà importé » compte comme refus)"
+echo "${#files[@]} fichier(s), ${failures} échec(s) ou refus (un livre déjà à jour n'est pas un échec)"
