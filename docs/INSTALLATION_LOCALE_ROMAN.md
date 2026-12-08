@@ -126,28 +126,29 @@ bin/rails db:seed
 - `db:seed` crée les comptes de démo, les livres et les prédicats du graphe.
 
 **Les livres traités ne sont pas dans le dépôt.** Celui-ci est public, et certaines traductions (par exemple
-*Alice au pays des merveilles*) peuvent être protégées par le droit d'auteur. Thierry vous transmet les
-fichiers `*.roman.json.gz` en privé. Déposez-les dans `tmp/roman_exports/` (ignoré par git), puis :
+*Alice au pays des merveilles*) peuvent être protégées par le droit d'auteur. Thierry vous partage les
+fichiers `*.roman.json.gz` en privé. Importez-les ensuite avec le **module d'import** (page Transferts) :
 
-```bash
-bin/rails roman:import_all
-```
+1. Lancez `bin/rails server`.
+2. Connectez-vous sur http://localhost:3000 avec le compte administrateur local `emma@example.com` /
+   `password456`. Il est créé par `db:seed` et ne vaut qu'en local.
+3. Ouvrez **Transferts** dans la barre latérale (`/transfers`).
+4. Dans « Importer », déposez un fichier, puis recommencez pour chacun des autres.
 
-`roman:import_all` copie chaque livre déjà traité : 0 $, quelques secondes par livre. Pour un seul fichier :
+L'import se fait en arrière-plan, avec un suivi en direct sur la page. Il copie un livre déjà traité, sans
+appel IA : 0 $, de quelques secondes à une minute par livre. Le bilan s'affiche dans l'historique des imports,
+par exemple « Import complet : 523 entités, 507 relations, 30 fiches personnages ».
+
+Sans navigateur, la même chose en ligne de commande : déposez les fichiers dans `tmp/roman_exports/` (ignoré
+par git), puis lancez `bin/rails roman:import_all`. Pour un seul fichier :
 `bin/rails roman:import FILE=chemin/du/fichier.roman.json.gz ACTIVATE=1`.
-
-Résultat attendu, une ligne par livre :
-
-```
-OK      Le Tour du monde en quatre-vingts jours (… : 523 entités, 507 relations, …)
-```
 
 **Contenu importé :**
 - texte, chapitres, chunks et embeddings, résumés en service, graphe actif ;
 - le Narrative Backbone actif : fiches personnages (format 2), et registre des événements avec leurs
   participants et leurs citations (format 3, exports produits depuis le 8 décembre 2026, phase WI-1b). Les
   anciens fichiers (formats 1 et 2) restent importables. Une base dont le code est antérieur à WI-1b refuse
-  un fichier au format 3 : déployez d'abord ;
+  un fichier au format 3 : mettez d'abord votre code à jour (`git pull`, puis `bin/rails db:migrate`) ;
 - la trace des appels IA d'origine. Ces appels servent de cache : un traitement identique ne sera jamais
   repayé.
 
@@ -163,9 +164,9 @@ OK      Le Tour du monde en quatre-vingts jours (… : 523 entités, 507 relatio
   l'ancienne reste en base, archivée, et les conversations des lecteurs sont conservées ;
 - traitement plus ancien : il refuse.
 
-**Page Transferts (administrateur, `/transfers`).** La même chose sans terminal, en local comme sur Heroku :
-- « Exporter » télécharge le fichier d'un livre traité ;
-- « Importer » dépose un fichier, importé en arrière-plan (suivi en direct sur la page) ;
+**Page Transferts (administrateur, `/transfers`), autres fonctions,** en local comme sur Heroku :
+- « Exporter » télécharge le fichier d'un livre traité : c'est ainsi que les fichiers à partager sont
+  produits ;
 - le volume de la base est comparé au plafond Heroku (1 Go ; variable `ROMAN_DATABASE_CAP_MB` pour un autre
   plan), avec pour chaque livre ce qui est en service et ce qui a été remplacé.
 
