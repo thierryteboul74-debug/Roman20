@@ -5,14 +5,18 @@ module Roman
   module Catalog
     class DescriptionGenerator
       DESCRIPTION_SOURCE = "roman20:public_description".freeze
-      PROMPT_VERSION = "public_description_v2".freeze
+      PROMPT_VERSION = "public_description_v3".freeze
       MAX_OUTPUT_TOKENS = 2000
 
       PROMPT = <<~TEXT.freeze
       Tu es un rédacteur éditorial spécialisé dans la littérature.
 
-      Rédige une présentation du roman de 250 à 400 mots,
+      Rédige une présentation du roman d'environ 250 mots,
       destinée à un lecteur qui n'a pas encore commencé sa lecture.
+
+      Respecte impérativement une longueur de 200 à 300 mots.
+      Ne dépasse jamais 300 mots.
+      Vérifie le nombre de mots avant de retourner la description.
 
       OBJECTIFS :
       - Immerger le lecteur dans l'univers du roman.
