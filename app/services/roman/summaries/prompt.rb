@@ -19,7 +19,6 @@ module Roman
         - "characters" : personnages présents. Utilise leur nom le plus complet.
         N'invente rien : uniquement ce que dit le texte. Liste vide si une rubrique ne s'applique pas.
       TEXT
-
       BOOK_SYSTEM = <<~TEXT.freeze
         À partir des résumés de TOUS les chapitres d'un roman, dans l'ordre, rédige une synthèse fiable pour un
         assistant de lecture. Règles :
