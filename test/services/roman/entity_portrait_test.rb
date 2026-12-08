@@ -14,6 +14,13 @@ class Roman::EntityPortraitTest < ActiveSupport::TestCase
     Roman::EntityPortrait.new(@graph, entity, reading_limit: reading_limit).call
   end
 
+  test "découpage en phrases : pas de coupure après une civilité (Mr., Mrs., M.)" do
+    text = "Dans ce chapitre, Fix propose une partie de whist avec le soutien de Mrs. Aouda et de Passepartout. " \
+           "M. Fix attend ensuite sur le quai l'arrivée du train de Mr. Fogg !"
+    assert_equal ["Fix propose une partie de whist avec le soutien de Mrs. Aouda et de Passepartout.",
+                  "M. Fix attend ensuite sur le quai l'arrivée du train de Mr. Fogg !"], Roman::EntityPortrait.sentences(text)
+  end
+
   test "personnage du synopsis : son rôle et son évolution, sans appel IA" do
     calls = @fake_ai.calls.size
     assert_equal({ role: "héros", text: "s'ouvre aux autres", chapter: nil }, portrait("Phileas Fogg"))

@@ -25,7 +25,8 @@ class FakeAiClient
   def complete_json(model:, system:, prompt:, schema:, max_tokens:)
     raise Faraday::TimeoutError, "simulated timeout" if @fail_on.call(prompt)
 
-    kind = if schema.dig(:properties, :equivalent) then :equivalence
+    kind = if schema.dig(:properties, :used_chapters) then :character_profile
+           elsif schema.dig(:properties, :equivalent) then :equivalence
            elsif schema.dig(:properties, :scores) then :rerank
            elsif schema.dig(:properties, :events) then :chapter_summary
            elsif schema.dig(:properties, :itinerary) then :book_summary
@@ -94,6 +95,17 @@ class FakeAiClient
       "itinerary" => places.map { |p| { "place" => p, "chapters" => [1], "transport_to_next" => "" } },
       "characters" => [{ "name" => "Phileas Fogg", "role" => "héros", "evolution" => "s'ouvre aux autres" }],
       "themes" => ["Le voyage"], "ending" => "Fogg revient à Londres." }
+  end
+
+  # Fiche personnage (Roman::Narrative::ProfileWriter) : n'emploie que le nom du personnage et ses relations
+  # présentes dans le prompt ; s'appuie sur les deux premiers chapitres cités.
+  def character_profile(prompt)
+    name = prompt[/^Personnage : (.*)$/, 1]
+    partners = prompt.scan(/ — .*? → (.*?)(?: :|$)/).flatten.uniq - [name]
+    chapters = prompt.scan(/\[ch\. (\d+)\]/).flatten.map(&:to_i).uniq
+    summary = "#{name} voyage tout au long du récit et prend part aux étapes décisives de l'histoire, " \
+              "aux côtés de #{partners.first || 'ses compagnons'}, avec constance et sang-froid."
+    { "summary" => summary, "role_label" => "Voyageur", "used_chapters" => chapters.first(2) }
   end
 
   # Contrôle d'équivalence du cache : équivalentes si elles citent les mêmes noms propres dans le même

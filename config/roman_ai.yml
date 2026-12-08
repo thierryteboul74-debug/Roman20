@@ -19,12 +19,24 @@ default: &default
   summarization:                # étape 4.5 : résumés par chapitre + synopsis du livre (contexte large)
     provider: openai
     model: gpt-4o-mini
-    prompt_version: summary-v1
+    prompt_version: summary-v2         # v2 : règles de fidélité (intention ≠ acte, véritable auteur d'une action)
     chapter_max_output_tokens: 1400
-    macro_prompt_version: summary-macro-v1  # résumés des chunks macro (option 2)
+    macro_prompt_version: summary-macro-v2  # résumés des chunks macro (option 2) ; v2 : règles de fidélité
     macro_max_output_tokens: 800
     book_max_output_tokens: 3000
     concurrency: 4
+  narrative:                    # Narrative Backbone (docs/NARRATIVE_BACKBONE_PHASE0.md), après l'activation du graphe
+    provider: openai
+    model: gpt-4o-mini
+    prompt_version: narrative-v1
+    concurrency: 4
+    profiles:                   # WI-1a : fiche de 3 à 4 lignes par personnage (carte de l'Explorer)
+      prompt_version: character-profile-v3 # v2 : faits sans remplissage ; v3 : preuves hors préambule, phrases « Mrs. »
+      min_mentions: 5           # personnages cités au moins N fois (30 pour le roman pilote)
+      max_characters: 80        # plafond par livre (les plus cités d'abord)
+      max_output_tokens: 400
+      max_excerpts: 18          # phrases de résumés transmises (les plus centrées sur le personnage)
+      max_relations: 8          # relations du graphe transmises (confiance >= retrieval.quality.min_fact_confidence)
   reranking:
     enabled: true
     provider: openai

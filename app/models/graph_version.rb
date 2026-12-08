@@ -14,6 +14,7 @@ class GraphVersion < ApplicationRecord
   has_many :entities
   has_many :entity_aliases
   has_many :relations
+  has_many :narrative_backbones
 
   scope :finalized,  -> { where(status: "finalized") }
   scope :active,     -> { where(activation_state: "active") }

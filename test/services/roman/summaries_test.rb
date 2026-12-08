@@ -38,6 +38,25 @@ class Roman::SummariesTest < ActiveSupport::TestCase
     assert_db_rejects(/insertion seule/) { CorpusSummary.where(id: id).delete_all }
   end
 
+  test "nouveau prompt de résumé : la dernière série complète reste servie tant que la nouvelle ne l'est pas" do
+    old = "b" * 64
+    summarizer = Roman::Summaries::Summarizer.new(@corpus, Roman::Ai::Gateway.new, ->(_msg) {})
+    summarizer.instance_variable_set(:@sha, old) # série produite par un prompt antérieur
+    summarizer.call
+    current = Roman::Summaries::Prompt.sha256
+    served = -> { Roman::Rag::Retriever.chapter_summaries(@corpus).distinct.pluck(:prompt_sha256) }
+    assert_equal [old], served.call, "aucun résumé au prompt courant : l'ancienne série complète est servie"
+
+    Roman::Summaries::Summarizer.call(@corpus)
+    assert_equal [current], served.call, "série courante complète : elle est servie"
+    expected = @corpus.chapters.count
+    assert_equal current, Roman::Rag::Retriever.served_prompt_sha(@corpus, current, level: "chapter", expected: expected)
+    assert_equal current, Roman::Rag::Retriever.served_prompt_sha(@corpus, current, level: "chapter", expected: expected + 1),
+                 "aucune série complète : le prompt courant, s'il a des résumés"
+    assert_equal current, Roman::Rag::Retriever.served_prompt_sha(@corpus, "c" * 64, level: "chapter", expected: expected),
+                 "prompt inconnu : la série complète la plus récente"
+  end
+
   test "un corpus non scellé ne peut pas recevoir de résumé" do
     corpus = sealed_corpus!(roman_book!, seal: false)
     run = PipelineRun.create!(book: corpus.book, corpus_version: corpus, kind: "summarization", started_at: Time.current)

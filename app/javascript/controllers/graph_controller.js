@@ -471,11 +471,13 @@ export default class extends Controller {
       query.set("from", this.chapters.from)
       query.set("to", this.chapters.to)
     }
-    if (this.element.querySelector("[data-book-strip-target=bookmark]")?.getAttribute("aria-pressed") === "true") {
-      query.set("bookmark", "1")
-    }
+    if (this.bookmarkActive()) query.set("bookmark", "1")
     const url = `${this.storyUrlValue}?${query}`
     if (this.storySheetTarget.getAttribute("src") !== url) this.storySheetTarget.src = url
+  }
+
+  bookmarkActive() {
+    return this.element.querySelector("[data-book-strip-target=bookmark]")?.getAttribute("aria-pressed") === "true"
   }
 
   reloadSoon() {
@@ -520,6 +522,8 @@ export default class extends Controller {
     // Voisins de tous types : « Afficher ses liens » peut faire apparaître un lieu ou une organisation masqués
     const query = new URLSearchParams({ min_confidence: this.minConfidenceValue,
                                         limit: this.expandLimitValue, ...this.chapterParams })
+    // Marque-page actif : la fiche d'un personnage ne dévoile rien au-delà du dernier chapitre lu (EntitiesController)
+    if (this.bookmarkActive()) query.set("bookmark", "1")
     this.element.classList.add("has-entity")
     this.sheetTarget.src = `${this.entityUrlValue.replace("ENTITY_ID", id)}?${query}`
   }
