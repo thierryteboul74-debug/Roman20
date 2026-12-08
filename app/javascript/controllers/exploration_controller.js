@@ -1,10 +1,5 @@
 import { Controller } from "@hotwired/stimulus"
 
-// Roman 2.0 : « Mon exploration », sous-menu de la barre latérale de l'Explorer (explorations/_sidebar).
-// Enregistre les gestes du lecteur sur la carte (par lots, pour ne jamais ralentir la page), puis recharge le panneau
-// rendu par Rails. Le panneau contient la carte (data-map), transmise au graphe et à la frise par l'événement
-// « exploration:map » : { map }, ou { map: null } si le lecteur l'a masquée. La carte étant hors de la barre latérale,
-// tout passe par des événements de fenêtre (gestes : graph:*, chapitres : book-strip:change, ajout : exploration:reveal).
 const FLUSH_MS = 3000
 const MAX_BATCH = 20
 const MAX_QUEUE = 100 // limite d'un envoi côté serveur
@@ -31,7 +26,7 @@ export default class extends Controller {
     if (event.persisted) this.frameTarget.reload()
   }
 
-  // Question résolue dans le chat de l'Explorer : elle rejoint « Mes questions » et le parcours
+
   refresh() {
     this.frameTarget.reload()
   }

@@ -24,18 +24,20 @@ class UniverseTest < ActionDispatch::IntegrationTest
     assert_select ".book-card .card-title a[href=?]", book_path(@book)
   end
 
-  test "univers sans activité : présentation, fiche sur demande, trois portes au premier plan" do
+    test "univers sans activité : présentation du roman et trois portes d'exploration" do
     get universe_book_path(@book)
+
     assert_response :success
+    assert_select ".universe--merged"
     assert_select ".universe-hero__title", text: @book.title
-    assert_select ".universe-hero__lead", text: /tour du monde/
-    assert_select ".universe-hero__cover-link[href=?]", book_path(@book)
-    assert_select ".universe-hero__about[href=?]", book_path(@book)
+    assert_select ".universe-summary__text", text: /tour du monde/
+    assert_select ".universe-hero__cover-wrap .universe-hero__cover"
     assert_select ".universe-body--fresh"
     assert_select ".universe-resume h2", text: "Votre exploration commence ici"
-    assert_select ".door-list form[action=?]", book_chats_path(@book)            # Chat
+
+    assert_select ".door-list form[action=?]", book_chats_path(@book)
     assert_select ".door--explorer[href=?]", book_graph_path(@book), text: /Phileas Fogg|Passepartout/
-    assert_select ".door--what-if[href=?]", new_book_chat_path(@book)            # What If (Changer l'histoire)
+    assert_select ".door--what-if[href=?]", new_book_chat_path(@book)
   end
 
   test "reprendre : conversation, histoire alternative et séance d'exploration, avec leur contexte" do
@@ -59,11 +61,11 @@ class UniverseTest < ActionDispatch::IntegrationTest
     assert_equal 3, cards.size # de la plus récente à la plus ancienne
 
     assert_select cards[0], ".activity-card__link[href=?]", book_chat_path(@book, chat)
-    assert_select cards[0], ".activity-card__kind", text: /Chat/
+    assert_select cards[0], ".activity-card__kind", text: /Discussion/
     assert_select cards[0], ".activity-card__meta", text: /Aujourd'hui.*2 messages/m
     assert_select cards[0], ".activity-card__preview", text: "Fogg est un homme méthodique, attaché à la précision."
 
-    assert_select cards[1], ".activity-card__kind", text: /What If/
+    assert_select cards[1], ".activity-card__kind", text: "Et si...?"
     assert_select cards[1], ".activity-card__meta", text: /Un événement.*Il y a 2 jours/m
 
     assert_select cards[2], ".activity-card__title", text: "Autour de Passepartout"
@@ -77,9 +79,9 @@ class UniverseTest < ActionDispatch::IntegrationTest
     assert_select ".nav-universe__titles.is-active[href=?]", universe_book_path(@book)
     # Mini-barre : la couverture du lien vers l'univers (la couverture vers la fiche y est masquée)
     assert_select ".nav-universe__titles .nav-universe__mini"
-    assert_select ".nav-universe .app-navbar__tab", text: "Chat"
+    assert_select ".nav-universe .app-navbar__tab", text: "Discussion"
     assert_select ".nav-universe .app-navbar__tab[href=?]", book_graph_path(@book), text: "Explorer"
-    assert_select ".nav-universe .app-navbar__tab[href=?]", new_book_chat_path(@book), text: "What If"
+    assert_select ".nav-universe .app-navbar__tab[href=?]", new_book_chat_path(@book), text: "Et si...?"
     assert_select ".app-navbar__tab", text: "Catalogue", count: 0
 
     # Le livre actif reste rappelé ailleurs dans l'application (dernier univers ouvert)
@@ -91,7 +93,7 @@ class UniverseTest < ActionDispatch::IntegrationTest
     chat = Chat.create!(book: @book, user: @user, title: "Le pari")
     chat.messages.create!(role: "user", content: "Le pari ?")
     get book_chat_path(@book, chat)
-    assert_select ".nav-universe .app-navbar__tab.is-active[href=?]", book_chat_path(@book, chat), text: "Chat"
+    assert_select ".nav-universe .app-navbar__tab.is-active[href=?]", book_chat_path(@book, chat), text: "Discussion"
 
     other = roman_book!(title: "Sans graphe #{SecureRandom.hex(2)}")
     get universe_book_path(other)
@@ -105,48 +107,95 @@ class UniverseTest < ActionDispatch::IntegrationTest
     assert_redirected_to analysis_book_path(@book)
   end
 
-  test "fiche du livre : entrer dans l'univers" do
+  test "fiche du livre en bibliothèque : redirection vers son univers" do
     get book_path(@book)
-    assert_select ".book-hero__actions a.btn-primary[href=?]", universe_book_path(@book), text: /Entrer dans l'univers/
+
+    assert_redirected_to universe_book_path(@book)
+
+    follow_redirect!
+
+    assert_response :success
+    assert_select ".universe--merged"
+    assert_select ".universe-hero__title", text: @book.title
   end
 
-  test "page du chat : historique en sous-menu de « Chat », en-tête réduit au titre et à « Nouvelle conversation »" do
+    test "page du chat : historique accessible depuis la page du roman" do
     chat = Chat.create!(book: @book, user: @user, title: "Le pari")
     chat.messages.create!(role: "user", content: "Le pari ?")
+
     older = Chat.create!(book: @book, user: @user, title: "Passepartout")
     older.messages.create!(role: "user", content: "Qui est Passepartout ?")
 
     get book_chat_path(@book, chat)
-    # Sous-menu de l'entrée Chat de la barre latérale
-    assert_select ".nav-universe li:has(> .app-navbar__tab.is-active) .nav-history" do
-      assert_select "li#item_chat_#{chat.id}.is-active .nav-history__item-title", text: "Le pari"
-      assert_select "li#item_chat_#{older.id} a[href=?]", book_chat_path(@book, older)
-      assert_select "li#item_chat_#{older.id} form[action=?] input[name=current_chat_id][value=?]", chat_path(older), chat.id.to_s
-    end
+
+    # Historique accessible depuis la navigation du roman
+    assert_select ".nav-universe a.app-navbar__tab[href=?]",
+                  universe_book_path(@book, anchor: "universe-resume-title"),
+                  text: "Historique"
+
+    # Aucun ancien tiroir d'historique
+    assert_select ".nav-history", count: 0
     assert_select ".chat-app__sidebar", count: 0
-    # En-tête : titre de la conversation, pas de livre ni de « Changer l'histoire »
+
+    # En-tête de la conversation
     assert_select ".chat-app__header h1#chat_title", text: "Le pari"
-    # Compagnon de lecture : un seul, rendu par le layout (au-dessus des pages), plus dans l'en-tête
+
+    # Compagnon de lecture
     assert_select "body > #companion.companion[data-turbo-permanent][data-controller=companion] svg[data-state=neutral]", count: 1
     assert_select ".chat-app__header .companion", count: 0
+
     assert_select ".chat-app[data-what-if=false]"
     assert_select ".chat-app__header .chat-app__cover, .chat-app__header .btn-story", count: 0
-    assert_select ".chat-app__header form[action=?] button[aria-label=?]", book_chats_path(@book), "Nouvelle conversation"
+    assert_select ".chat-app__header form[action=?] button[aria-label=?]",
+                  book_chats_path(@book), "Nouvelle conversation"
 
-    # Ailleurs dans l'univers : pas d'historique ; le compagnon est toujours là
+    # Historique des activités sur la page du roman
     get universe_book_path(@book)
+
     assert_select ".nav-history", count: 0
+    assert_select "#universe-resume-title", text: "Reprendre là où vous en étiez"
+
+    assert_select ".activity-card--chat" do
+      assert_select "a[href=?]", book_chat_path(@book, chat)
+      assert_select "a[href=?]", book_chat_path(@book, older)
+      assert_select "form[action=?] input[name=from_history][value='1']", chat_path(older)
+    end
+
     assert_select "body > #companion[data-turbo-permanent]", count: 1
   end
 
-  test "histoire alternative : historique en sous-menu de « What If »" do
-    alternative = Chat.create!(book: @book, user: @user, title: "Et si…", mode: "alternative", alteration_type: "evenement")
-    alternative.messages.create!(role: "user", content: "Et si Fogg perdait ?")
+  test "histoire alternative : historique accessible depuis la page du roman" do
+    alternative = Chat.create!(
+      book: @book,
+      user: @user,
+      title: "Et si…",
+      mode: "alternative",
+      alteration_type: "evenement"
+    )
+
+    alternative.messages.create!(
+      role: "user",
+      content: "Et si Fogg perdait ?"
+    )
+
     get book_chat_path(@book, alternative)
-    assert_select ".app-navbar__tab.is-active", text: "What If"
-    assert_select "li:has(> .app-navbar__tab.is-active) .nav-history li#item_chat_#{alternative.id}"
-    # Le compagnon reconnaît le What If (surprise à l'arrivée d'une suite)
+
+    assert_select ".app-navbar__tab.is-active", text: "Et si...?"
+
+    assert_select ".nav-universe a.app-navbar__tab[href=?]",
+                  universe_book_path(@book, anchor: "universe-resume-title"),
+                  text: "Historique"
+
+    assert_select ".nav-history", count: 0
+
+    # Le compagnon reconnaît une histoire alternative
     assert_select ".chat-app[data-what-if=true]"
+
+    # L'histoire alternative apparaît dans l'historique du roman
+    get universe_book_path(@book)
+
+    assert_select ".activity-card--what-if a[href=?]",
+                  book_chat_path(@book, alternative)
   end
 
   test "compagnon de lecture : absent hors connexion" do
@@ -177,32 +226,63 @@ class UniverseTest < ActionDispatch::IntegrationTest
     assert_select ".graph[data-book-strip-saved-value='1'][data-book-strip-bookmark-url-value=?]", book_bookmark_path(@book)
   end
 
-  test "conversation supprimée entre-temps : pas de page d'erreur ; confirmation dans la fenêtre de l'application" do
+    test "conversation supprimée entre-temps : récupération et confirmation depuis l'historique" do
     kept = Chat.create!(book: @book, user: @user, title: "Le pari")
     kept.messages.create!(role: "user", content: "Le pari ?")
+
     gone = Chat.create!(book: @book, user: @user, title: "Fix")
     gone.messages.create!(role: "user", content: "Qui est Fix ?")
 
+    # La page du chat ne doit pas être restaurée depuis le cache Turbo
     get book_chat_path(@book, kept)
+
     assert_select "meta[name=turbo-cache-control][content=no-cache]"
     assert_select "#confirm_dialog.confirm-dialog"
-    assert_select "li#item_chat_#{gone.id} form[data-turbo-confirm][data-confirm-button=Supprimer][data-confirm-tone=danger]"
+
+    # Le formulaire de suppression se trouve dans l'historique du roman
+    get universe_book_path(@book)
+
+    assert_select "#confirm_dialog.confirm-dialog"
+
+    assert_select ".activity-card form[action=?][data-turbo-confirm][data-confirm-button=Supprimer][data-confirm-tone=danger]",
+                  chat_path(gone) do
+      assert_select "input[name=from_history][value='1']"
+    end
+
     gone_id = gone.id
     gone.destroy!
 
-    # Page restaurée qui montrait la conversation supprimée
+    # Ouverture d'une conversation supprimée entre-temps
     get book_chat_path(@book, gone_id)
+
     assert_redirected_to book_chat_path(@book, kept)
     assert_equal "Cette conversation a été supprimée.", flash[:notice]
 
-    # Suppression d'une ligne déjà supprimée : la ligne disparaît, sans erreur
-    delete chat_path(gone_id), params: { current_chat_id: kept.id, book_id: @book.id },
-                               headers: { "Accept" => "text/vnd.turbo-stream.html, text/html" }
-    assert_response :success
-    assert_match %(<turbo-stream action="remove" target="item_chat_#{gone_id}">), response.body
+    # Suppression depuis l'historique d'une conversation déjà supprimée
+    delete chat_path(gone_id), params: {
+      book_id: @book.id,
+      from_history: "1"
+    }
 
-    # Suppression de la conversation ouverte, déjà supprimée : on rejoint la plus récente
-    delete chat_path(gone_id), params: { current_chat_id: gone_id, book_id: @book.id }
+    assert_redirected_to universe_book_path(
+      @book,
+      anchor: "universe-resume-title"
+    )
+
+    follow_redirect!
+
+    assert_select ".activity-card a[href=?]",
+                  book_chat_path(@book, gone_id), count: 0
+
+    assert_select ".activity-card a[href=?]",
+                  book_chat_path(@book, kept)
+
+    # Suppression de la conversation ouverte, déjà supprimée
+    delete chat_path(gone_id), params: {
+      current_chat_id: gone_id,
+      book_id: @book.id
+    }
+
     assert_redirected_to book_chat_path(@book, kept)
   end
 end
