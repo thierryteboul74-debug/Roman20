@@ -4,10 +4,12 @@
 <%# autofocus : false dans le chat de l'Explorer %>
 <% autofocus = local_assigns.fetch(:autofocus, true) %>
 
-<%# Le placeholder évolue après la première question %>
-<% placeholder = chat.messages.exists?(role: "user") ?
-  "Poursuivez votre exploration…" :
-  "Tout commence par une question…" %>
+<%# Le texte du champ et le picto du bouton changent selon l'onglet du chat :
+    « Et si… ? » (histoire alternative) : « Et si… » et la baguette ; « Discuter » : « Posez votre question… » et l'avion en papier %>
+<% whatif = chat.alternative? %>
+<% placeholder = whatif ? "Et si…" : "Posez votre question…" %>
+<% send_label = whatif ? "Lancer l'histoire alternative" : "Envoyer" %>
+<% send_icon = whatif ? "fa-solid fa-wand-magic-sparkles" : "fa-solid fa-paper-plane" %>
 
 <div id="message_form" class="chat-form">
   <%= simple_form_for [chat, message], html: { class: "chat-form__form" } do |f| %>
@@ -17,7 +19,7 @@
           wrapper_html: { class: "chat-form__field" },
           placeholder: placeholder,
           input_html: {
-            rows: 2,
+            rows: 1,
             autofocus: autofocus,
             disabled: busy,
             data: {
@@ -26,11 +28,12 @@
             }
           } %>
 
-    <%= f.button :submit,
-          (busy ? "…" : "Envoyer"),
-          class: "btn btn-primary chat-form__send",
-          disabled: busy,
-          data: { turbo_submits_with: "Envoi..." } %>
+    <%# Bouton rond : seul le picto est visible, le texte est lu par les lecteurs d'écran %>
+    <%= button_tag type: "submit", class: "btn btn-primary chat-form__send", disabled: busy,
+          title: send_label, data: { turbo_submits_with: "…" } do %>
+      <i class="<%= busy ? "fa-solid fa-ellipsis" : send_icon %>" aria-hidden="true"></i>
+      <span class="visually-hidden"><%= send_label %></span>
+    <% end %>
 
   <% end %>
 </div>
