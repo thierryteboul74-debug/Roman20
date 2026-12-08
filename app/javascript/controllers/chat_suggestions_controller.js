@@ -15,7 +15,7 @@ export default class extends Controller {
     document.removeEventListener("keydown", this.handleKeydown)
   }
 
-  // Insère la question sélectionnée sans envoyer le message.
+  // Insère la question sélectionnée sans envoyer le message. Dans le chat de l'Explorer, la question part aussitôt.
   select(event) {
     event.preventDefault()
 
@@ -37,6 +37,12 @@ export default class extends Controller {
     )
 
     this.close()
+
+    // Chat de l'Explorer : un clic sur une suggestion l'envoie directement, sans la laisser dans le champ
+    if (this.element.matches(".explorer-chat__composer")) {
+      input.form.requestSubmit()
+      return
+    }
 
     input.focus({ preventScroll: true })
     input.setSelectionRange(input.value.length, input.value.length)
