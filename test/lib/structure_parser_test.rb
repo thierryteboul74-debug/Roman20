@@ -436,7 +436,97 @@ class StructureParserTest < ActiveSupport::TestCase
     assert_nil "CHAPITRE IIII".match(pattern)
   end
 
+  test "Le Tour du monde : page de titre + sommaire et notice de l'éditeur hors œuvre, chapitres intacts" do
+    outline = [entry("Table des matières", 1), entry("I DANS LEQUEL PHILEAS FOGG ET PASSEPARTOUT S’ACCEPTENT RÉCIP", 2),
+               entry("II OÙ PASSEPARTOUT EST CONVAINCU", 3), entry("III OÙ S’ENGAGE UNE CONVERSATION", 4),
+               entry("À propos de cette édition électronique", 5)]
+    text, pages = pages_for([
+      "Jules Verne\n\nLE TOUR DU MONDE EN\nQUATRE-VINGTS JOURS\n\n(1873)\n\nTable des matières\n\n" \
+      "I DANS LEQUEL PHILEAS FOGG ET PASSEPARTOUT\nS’ACCEPTENT RÉCIPROQUEMENT.................6\n\n" \
+      "II OÙ PASSEPARTOUT EST CONVAINCU.................12\n\nIII OÙ S’ENGAGE UNE CONVERSATION.................17\n",
+      "I\n\nDANS LEQUEL PHILEAS FOGG ET PASSEPARTOUT S’ACCEPTENT\n\n#{PROSE}",
+      "II\n\nOÙ PASSEPARTOUT EST CONVAINCU\n\n#{PROSE}", "III\n\nOÙ S’ENGAGE UNE CONVERSATION\n\n#{PROSE}",
+      "À propos de cette édition électronique\n\nTexte libre de droits.\n\nCorrections, édition, conversion " \
+      "informatique et publication par le groupe :\n\nEbooks libres et gratuits\n\nhttp://www.ebooksgratuits.com/\n"
+    ])
+    result = RomanPipeline::StructureParser.segment(text, pages, outline: outline)
+    sections = result[:sections]
+
+    assert_equal "outline", result[:source]
+    assert_equal ["Début de l'œuvre", "I DANS LEQUEL PHILEAS FOGG ET PASSEPARTOUT S’ACCEPTENT RÉCIP",
+                  "II OÙ PASSEPARTOUT EST CONVAINCU", "III OÙ S’ENGAGE UNE CONVERSATION",
+                  "À propos de cette édition électronique"], sections.map { |s| s[:title] }
+    assert_equal [true, false, false, false, true], sections.map { |s| s[:paratext] }
+    chunked = RomanPipeline::Chunker.new.build(sections).map { |c| c[:chapter_title] }.uniq
+    assert_equal sections[1..3].map { |s| s[:title] }, chunked, "ni le sommaire ni la notice ne sont indexés"
+  end
+
+  test "préambule ou sommaire SANS phrase rédigée : paratexte ; avec une dédicace, même justifiée et coupée : œuvre" do
+    toc = "Table des matières\nPREMIER CHAPITRE..........\nCHAPITRE II..........\n\n"
+    body = "PREMIER CHAPITRE\n\nLorsque j'avais six ans.\n\nCHAPITRE II\n\nJ'ai ainsi vécu seul.\n"
+    dedication = "À LÉON WERTH\n\nJe demande pardon aux enfants d’avoir dédié ce livre à une\n" \
+                 "grande personne. J’ai une excuse sérieuse : cette grande per-\nsonne est le meilleur ami\n\n"
+    poem = "Trois Anneaux pour les rois Elfes sous le ciel,\nAu Pays de Mordor où s’étendent les Ombres.\n\n"
+
+    assert_equal [true, false, false], parse(toc + body).map { |s| s[:paratext] }
+    assert_equal [false, false, false], parse(toc + dedication + body).map { |s| s[:paratext] }
+    assert_equal [true, false, false], parse("LE PETIT PRINCE\n\n(1943)\n\n#{body}").map { |s| s[:paratext] }
+    assert_equal [false, false, false], parse("LE SEIGNEUR DES ANNEAUX\n\n#{poem}#{body}").map { |s| s[:paratext] }
+  end
+
+  test "Alice : les notes placées après la notice de l'éditeur restent indexées dans une section « Notes »" do
+    outline = [entry("CHAPITRE I", 1), entry("CHAPITRE II", 2), entry("CHAPITRE III", 3),
+               entry("À propos de cette édition électronique", 4)]
+    sections = segment_pages([
+      "CHAPITRE I\n\n#{PROSE}", "CHAPITRE II\n\n#{PROSE}", "CHAPITRE III\n\n#{PROSE}",
+      "À propos de cette édition électronique\n\nTexte libre de droits.\n\nEbooks libres et gratuits\n\n{1}\n\n" \
+      "En anglais : Antipathies. Jeu de mots intraduisible.\n\n{2}\n\nParodie d’un poème de Jane Taylor.\n"
+    ], outline: outline)[:sections]
+
+    assert_equal ["CHAPITRE I", "CHAPITRE II", "CHAPITRE III", "À propos de cette édition électronique", "Notes"],
+                 sections.map { |s| s[:title] }
+    assert_equal [false, false, false, true, false], sections.map { |s| s[:paratext] }
+    assert sections.last[:text].start_with?("{1}")
+    assert_no_match(/Ebooks/, sections.last[:text])
+  end
+
+  test "notices de l'éditeur en fin de livre (guide de lecture, Copyright) : paratexte ; entretien : œuvre" do
+    outline = [entry("Chapter 1", 1), entry("Chapter 2", 2), entry("Chapter 3", 3),
+               entry("Q&A With Author Hugh Howey", 4), entry("Reading Group Questions on Wool", 5),
+               entry("Copyright", 6)]
+    sections = segment_pages([
+      "Chapter 1\n\n#{PROSE}", "Chapter 2\n\n#{PROSE}", "Chapter 3\n\n#{PROSE}",
+      "Q&A With Author Hugh Howey\n\nQ: Is this really the end?\n\nA: Every end is a new beginning.\n",
+      "Reading Group Questions on Wool\n\nWhy does Holston want to go cleaning?\n",
+      "Copyright\n\n© 2013 by Hugh Howey. All rights reserved.\n"
+    ], outline: outline)[:sections]
+
+    assert_equal [false, false, false, false, true, true], sections.map { |s| s[:paratext] }
+  end
+
+  test "garde-fou : une notice d'éditeur trop longue a sans doute avalé du texte, elle reste dans l'œuvre" do
+    outline = [entry("Chapter 1", 1), entry("Chapter 2", 2), entry("Chapter 3", 3), entry("Copyright", 4)]
+    long = PROSE * (2 * RomanPipeline::StructureParser::PARATEXT_MAX_CHARS / PROSE.length)
+    sections = segment_pages(["Chapter 1\n\n#{PROSE}", "Chapter 2\n\n#{PROSE}", "Chapter 3\n\n#{PROSE}",
+                              "Copyright\n\n#{long}"], outline: outline)[:sections]
+
+    assert_equal "Copyright", sections.last[:title]
+    assert_equal false, sections.last[:paratext]
+  end
+
+  test "titres du paratexte d'édition, en toutes casses ; jamais une pièce de l'auteur ni un chapitre" do
+    paratext = ["À propos de cette édition électronique", "À PROPOS DE CETTE ÉDITION ÉLECTRONIQUE",
+                "a propos de cette edition", "Copyright", "COPYRIGHT", "Mentions légales", "Du même auteur",
+                "DU MÊME AUTEUR", "Also by Hugh Howey", "Reading Group Questions on Wool", "Table des matières",
+                "TABLE DES MATIÈRES", "Contents", "Sommaire"]
+    work = ["Notes", "Remerciements", "Préface", "Épilogue", "Dédicace", "Q&A With Author Hugh Howey",
+            "À propos de Phileas Fogg", "XII Copyright et contrefaçon", "Chapitre 3"]
+
+    assert paratext.all? { |title| RomanPipeline::StructureParser.edition_matter_title?(title) }
+    assert work.none? { |title| RomanPipeline::StructureParser.edition_matter_title?(title) }
+  end
+
   test "la version du découpage change (les corpus découpés avant restent identifiables)" do
-    assert_equal "section-boundaries/7", RomanPipeline::StructureParser::VERSION
+    assert_equal "section-boundaries/8", RomanPipeline::StructureParser::VERSION
   end
 end

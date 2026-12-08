@@ -12,8 +12,13 @@ module RomanPipeline
   #    « PROLOGUE » + « EXTRAIT DU BLOG / DE KAMEL NASIR, / 12 SEPTEMBRE. ») ;
   #  - distinction explicite `kind: :part` vs `kind: :chapter`, `parent_index`, et `has_body` pour ne pas
   #    chunker les séparateurs de partie sans matière narrative propre.
+  #
+  # /8 (paratexte d'édition, constaté sur Le Tour du monde, Alice, Wool) : `paratext: true` marque les sections
+  # qui ne sont pas du texte de l'œuvre et ne sont ni chunkées, ni résumées, ni proposées au lecteur
+  # (voir #paratext?). Les notes placées après la notice de l'éditeur restent indexées dans « Notes ».
   class StructureParser
-    VERSION = "section-boundaries/7"
+    VERSION = "section-boundaries/8"
+    PREAMBLE_TITLE = "Début de l'œuvre".freeze # Chapter::PREAMBLE_TITLE, sans dépendre de Rails
 
     ROMAN = /(?=[MDCLXVI])M{0,3}(?:CM|CD|D?C{0,3})(?:XC|XL|L?X{0,3})(?:IX|IV|V?I{0,3})/
     ORDINALS = "PREMI[EÈeè]RE?|DEUXI[EÈeè]ME|TROISI[EÈeè]ME|QUATRI[EÈeè]ME|CINQUI[EÈeè]ME|SIXI[EÈeè]ME|SEPTI[EÈeè]ME|" \
@@ -84,6 +89,26 @@ module RomanPipeline
     COVER = /\A(?:cover(?:\s+page)?|couverture)\z/i
     PART_LIKE = /\A(?:(?:#{ORDINALS})\s+PARTIE|(?i:partie|part|book|livre|tome)\s+\S+)/
     TOC_MIN_CONCORDANCE = 0.5 # part des entrées retrouvées dans le corps pour faire confiance au sommaire
+
+    # Paratexte d'édition : tables (des matières, des illustrations) et notices de l'éditeur (édition numérique,
+    # copyright, catalogue, guide de lecture). Jamais une dédicace, une préface, des notes ou des annexes.
+    # Lettres accentuées dans les deux casses : avec /i, Onigmo ne replie pas « À » sur la classe [àa].
+    TABLE_TITLE = /\A(?:contents|table\s+of\s+contents|sommaire|table\s+des\s+(?:mati[ÈEèe]res|illustrations))\s*:?\z/i
+    EDITION_NOTICE = /\A(?:[ÀAàa]\s+propos\s+de\s+cette\s+[ÉEée]dition\b.*|copyright(?:\s+page)?|
+                        mentions\s+l[ÉEée]gales|du\s+m[ÊEêe]me\s+auteur\b.*|also\s+by\b.*|
+                        reading\s+group\s+(?:questions|guide)\b.*)\s*:?\z/ix
+    PARATEXT_MAX_CHARS = 20_000 # au-delà, la section a sans doute avalé du texte dont le titre n'a pas été reconnu
+    # Fin de phrase rédigée (« personne. », « Ombres. », « souviennent.) ») : un mot en minuscules suivi de sa
+    # ponctuation finale, n'importe où dans la ligne (texte justifié et coupé : « cette grande per- / sonne. »).
+    SENTENCE_END = /\p{Ll}{2}[.!?…]["»”)]?(?=\s|\z)/
+    # Première note seule sur sa ligne (« {1} », « [1] ») : début des notes de l'édition après sa notice.
+    FIRST_NOTE = /\A[{\[]1[}\]]\z/
+    NOTES_SECTION_TITLE = "Notes".freeze
+
+    def self.edition_matter_title?(title)
+      title = title.to_s.strip
+      title.match?(TABLE_TITLE) || title.match?(EDITION_NOTICE)
+    end
 
     Line = Struct.new(:text, :start_char, :page_break_before, :page_break_after, keyword_init: true)
 
@@ -284,9 +309,9 @@ module RomanPipeline
 
     # Passe 3 : sections délimitées par les titres retenus, hiérarchie Parties / Chapitres.
     def assemble_sections(headings)
-      headings = merge_title_only_headings(headings.map(&:dup))
+      headings = split_edition_notes(merge_title_only_headings(headings.map(&:dup)))
       result = []
-      current = { title: "Début de l'œuvre", kind: :chapter, header_end_line: -1 }
+      current = { title: PREAMBLE_TITLE, kind: :chapter, header_end_line: -1, index: 0 }
       current_start_char = 0
       current_parent_index = nil
       active_part_index = nil
@@ -296,7 +321,8 @@ module RomanPipeline
         section = build_section(
           current[:title], current_start_char, heading_start_char,
           kind: current[:kind], parent_index: current_parent_index,
-          has_body: section_has_body?(current[:kind], current[:header_end_line], heading[:index])
+          has_body: section_has_body?(current[:kind], current[:header_end_line], heading[:index]),
+          paratext: paratext?(current, heading[:index])
         )
         if section
           result << section
@@ -316,10 +342,52 @@ module RomanPipeline
       final_section = build_section(
         current[:title], current_start_char, @text.length,
         kind: current[:kind], parent_index: current_parent_index,
-        has_body: section_has_body?(current[:kind], current[:header_end_line], @lines.size)
+        has_body: section_has_body?(current[:kind], current[:header_end_line], @lines.size),
+        paratext: paratext?(current, @lines.size)
       )
       result << final_section if final_section
       result
+    end
+
+    # Paratexte d'édition : section qui n'est pas du texte de l'œuvre (ni chunks, ni graphe, ni résumé).
+    #  - préambule ou table des matières SANS texte rédigé : page de titre et entrées du sommaire seules
+    #    (Le Tour du monde : ses intitulés racontent toute l'intrigue). Une dédicace, une épigraphe, un avis au
+    #    lecteur gardent le préambule dans l'œuvre (Le Petit Prince, Tolkien, Les Arcanes du chaos) ;
+    #  - notice de l'éditeur (« À propos de cette édition électronique », « Copyright », « Du même auteur »…).
+    # Au-delà de PARATEXT_MAX_CHARS, la section a sans doute avalé du texte dont le titre n'a pas été reconnu :
+    # elle reste dans l'œuvre.
+    def paratext?(heading, next_heading_line)
+      return false unless heading[:kind] == :chapter
+
+      title = heading[:title].to_s.strip
+      lines = (heading[:index]...next_heading_line).map { |i| @lines[i].text }.reject(&:empty?)
+      return false if lines.sum(&:length) > PARATEXT_MAX_CHARS
+
+      if title == PREAMBLE_TITLE || title.match?(TABLE_TITLE)
+        !written_text?(lines)
+      else
+        title.match?(EDITION_NOTICE)
+      end
+    end
+
+    # Au moins une phrase rédigée, hors lignes de sommaire (points de suite) : dédicace, épigraphe, avis…
+    def written_text?(lines)
+      lines.grep_v(TABLE_OF_CONTENTS_LINE).any? { |line| line.match?(SENTENCE_END) }
+    end
+
+    # Notes de l'édition placées après sa notice (Alice : « À propos de cette édition électronique », puis {1},
+    # {2}…) : elles éclairent le texte et restent indexées, dans une section « Notes » distincte de la notice.
+    def split_edition_notes(headings)
+      headings.each_with_index.flat_map do |heading, pos|
+        next [heading] unless heading[:kind] == :chapter && heading[:title].to_s.strip.match?(EDITION_NOTICE)
+
+        to = pos + 1 < headings.size ? headings[pos + 1][:index] : @lines.size
+        first_note = ((heading[:header_end_line] + 1)...to).find { |i| @lines[i].text.match?(FIRST_NOTE) }
+        next [heading] unless first_note
+
+        [heading, { title: NOTES_SECTION_TITLE, kind: :chapter, index: first_note, header_end_line: first_note - 1,
+                    closes_part: true }]
+      end
     end
 
     # Sommaire découpé en chapitres (Wool, The Two Towers, Prime Time…) : une suite d'au moins
@@ -833,7 +901,7 @@ module RomanPipeline
       NUMBER_WORD_VALUES.fetch(token.downcase) { roman_value(token) }
     end
 
-    def build_section(title, start_char, end_char, kind:, parent_index:, has_body:)
+    def build_section(title, start_char, end_char, kind:, parent_index:, has_body:, paratext: false)
       return if start_char >= end_char
 
       section_text = @text[start_char...end_char]
@@ -848,6 +916,7 @@ module RomanPipeline
         kind: kind,
         parent_index: parent_index,
         has_body: has_body,
+        paratext: paratext,
         text: section_text,
         canonical_start_char: start_char,
         canonical_end_char: end_char,

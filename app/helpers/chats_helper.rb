@@ -10,10 +10,7 @@ module ChatsHelper
 
     bookmark = Roman::Rag::Perspective.reading_limit_for(chat.user, chat.book)
 
-    chapters = graph.corpus_version.chapters.leaves
-                    .where.not(title: Chapter::PREAMBLE_TITLE)
-                    .order(:position)
-                    .pluck(:position, :title)
+    chapters = graph.corpus_version.chapters.leaves.in_story.pluck(:position, :title)
 
     {
       perspective: Roman::Rag::Perspective.for(chat, graph),

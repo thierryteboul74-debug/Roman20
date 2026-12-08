@@ -16,10 +16,10 @@ class BookmarksController < ApplicationController
 
   private
 
-  # Un vrai chapitre du livre (le préambule, qui résume toute l'intrigue, n'est pas un marque-page)
+  # Un vrai chapitre du livre (ni le préambule, qui résume toute l'intrigue, ni le paratexte d'édition)
   def readable?(position)
     corpus = @book.active_graph_version&.corpus_version
-    corpus.present? && corpus.chapters.where.not(title: Chapter::PREAMBLE_TITLE).exists?(position: position)
+    corpus.present? && corpus.chapters.in_story.exists?(position: position)
   end
 
   def respond(chat, position)

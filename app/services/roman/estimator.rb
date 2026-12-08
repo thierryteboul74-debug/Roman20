@@ -31,7 +31,7 @@ module Roman
       chapters = document[:sections].map do |s|
         { title: s[:title].to_s, kind: (s[:kind] || :chapter).to_s, parent_index: s[:parent_index],
           has_body: s[:has_body] != false, chars: s[:canonical_end_char] - s[:canonical_start_char],
-          preamble: s[:title] == Chapter::PREAMBLE_TITLE }
+          preamble: s[:title] == Chapter::PREAMBLE_TITLE, paratext: s[:paratext] == true }
       end
       Result.new(
         pages: document[:pages].size, sha256: Digest::SHA256.file(@pdf_path).hexdigest,
@@ -79,7 +79,8 @@ module Roman
 
     def summaries(document)
       sum = @settings.summarization
-      sections = document[:sections].size
+      # Le paratexte d'édition n'est pas résumé (Summarizer : résumé vide, sans appel IA).
+      sections = document[:sections].count { |s| !s[:paratext] }
       input = tokens(document[:cleaned_text]) + (sections * 900) + (sections * 500)
       Step.new(label: "Résumés des chapitres + synopsis", model: sum.model, calls: sections + 1, input_tokens: input,
                cost_usd: cost(sum.model, input, (sections * 600) + 1500),

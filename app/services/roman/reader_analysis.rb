@@ -97,7 +97,7 @@ module Roman
     # ---------- Résultat de l'analyse ----------
 
     def pages = @corpus.chunks.maximum(:page_end) || book.page_number
-    def chapters = (@chapters ||= @corpus.chapters.reject { |c| c.preamble? || c.part? })
+    def chapters = (@chapters ||= @corpus.chapters.reject { |c| c.outside_story? || c.part? })
     def passages_count = @corpus.chunks.micro.count
 
     def synopsis = (@synopsis ||= @corpus.corpus_summaries.book.order(:id).last)
@@ -112,7 +112,7 @@ module Roman
     def chapter_summaries
       @corpus.corpus_summaries.chapters.includes(:chapter).order(:id)
              .index_by(&:chapter_id).values
-             .reject { |s| s.chapter&.preamble? }
+             .reject { |s| s.chapter&.outside_story? }
              .sort_by { |s| s.chapter&.position.to_i }
     end
 

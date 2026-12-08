@@ -9,7 +9,7 @@ class StoriesController < ApplicationController
   # GET /books/:book_id/story?from=&to=&bookmark=1
   def show
     summaries = Roman::Rag::Retriever.chapter_summaries(@corpus)
-    chapters = @corpus.chapters.where.not(title: Chapter::PREAMBLE_TITLE).order(:position)
+    chapters = @corpus.chapters.in_story
     @bookmark = params[:bookmark] == "1"
     @reading_limit = Roman::Rag::Perspective.reading_limit_for(current_user, @book) if @bookmark
     from, to = params[:from].presence&.to_i, params[:to].presence&.to_i

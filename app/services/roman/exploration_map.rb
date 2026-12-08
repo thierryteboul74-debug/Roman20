@@ -170,7 +170,7 @@ module Roman
                              .pluck("chunks.chapter_id", :entity_id).group_by(&:first)
         seen = visited.keys.to_set
         viewed = viewed_positions
-        @graph.corpus_version.chapters.order(:position).map do |c|
+        @graph.corpus_version.chapters.order(:position).reject(&:paratext?).map do |c|
           entities = Array(pairs[c.id]).map(&:last)
           explored = entities.count { |id| seen.include?(id) }
           { position: c.position, title: c.title, preamble: c.preamble?, part: c.part?, entities: entities.size,
@@ -184,7 +184,7 @@ module Roman
     # (passage ouvert dans ce chapitre).
     def viewed_positions
       counts = Hash.new(0)
-      positions = @graph.corpus_version.chapters.leaves.where.not(title: Chapter::PREAMBLE_TITLE).pluck(:position)
+      positions = @graph.corpus_version.chapters.leaves.in_story.pluck(:position)
       events.select { |e| e.kind == "chapters_viewed" }.each do |e|
         from = e.chapter_from || positions.min.to_i
         to = e.chapter_to || positions.max.to_i

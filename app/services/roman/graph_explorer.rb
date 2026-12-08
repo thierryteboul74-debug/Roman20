@@ -55,7 +55,7 @@ module Roman
       relations = RelationEvidence.joins(:chunk).where(graph_version_id: @graph.id)
                                   .group("chunks.chapter_id").distinct.count(:relation_id)
       {
-        chapters: @graph.corpus_version.chapters.order(:position).map do |c|
+        chapters: @graph.corpus_version.chapters.order(:position).reject(&:paratext?).map do |c|
           { position: c.position, title: c.title, preamble: c.preamble?, part: c.part?,
             mentions: by_chapter.fetch(c.id, 0), entities: entities.fetch(c.id, 0), relations: relations.fetch(c.id, 0) }
         end
@@ -196,7 +196,7 @@ module Roman
     def chapter_distribution(entity)
       counts = EntityMention.joins(:chunk).where(graph_version_id: @graph.id, entity_id: entity.id)
                             .group("chunks.chapter_id").count
-      @graph.corpus_version.chapters.order(:position).map do |chapter|
+      @graph.corpus_version.chapters.order(:position).reject(&:paratext?).map do |chapter|
         { position: chapter.position, title: chapter.title, preamble: chapter.preamble?,
           part: chapter.part?,
           mentions: counts.fetch(chapter.id, 0) }
