@@ -199,6 +199,37 @@ class CorpusVersionsTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "retour arrière vers l'analyse pendant un retraitement : renvoi au suivi, pas de second lancement payant" do
+    sealed_corpus!(@book, sha: Digest::SHA256.file(tiny_pdf_path).hexdigest) # version d'un pipeline antérieur
+    fresh = Roman::Ingestion::Importer.call(book: @book, pdf_path: tiny_pdf_path, reprocess: true) # en cours
+    blob = ActiveStorage::Blob.create_and_upload!(io: File.open(tiny_pdf_path), filename: "tour.pdf")
+
+    get preview_book_corpus_versions_path(@book, blob: blob.signed_id, reprocess: 1)
+    assert_redirected_to book_corpus_version_path(@book, fresh)
+    assert_no_enqueued_jobs do
+      post launch_book_corpus_versions_path(@book), params: { blob: blob.signed_id, mode: "full", reprocess: "1" }
+    end
+    assert_redirected_to book_corpus_version_path(@book, fresh)
+    assert_match "déjà été traité (version #{fresh.version})", flash[:notice]
+  end
+
+  test "retour arrière vers l'analyse après le traitement : PDF supprimé, ni erreur ni lancement" do
+    blob = ActiveStorage::Blob.create_and_upload!(io: File.open(tiny_pdf_path), filename: "tour.pdf")
+    signed_id = blob.signed_id
+    blob.purge # fin du traitement (Roman::ProcessBookJob)
+
+    get preview_book_corpus_versions_path(@book, blob: signed_id, reprocess: 1)
+    assert_redirected_to book_corpus_versions_path(@book)
+    assert_match "n'est plus disponible", flash[:alert]
+    assert_no_enqueued_jobs do
+      post launch_book_corpus_versions_path(@book), params: { blob: signed_id, mode: "full", reprocess: "1" }
+    end
+    assert_redirected_to book_corpus_versions_path(@book)
+
+    get preview_book_corpus_versions_path(@book, blob: "falsifié")
+    assert_redirected_to book_corpus_versions_path(@book)
+  end
+
   test "étape nettoyage : texte nettoyé conservé, sans comparaison (PDF non conservé)" do
     Roman::Pipeline.process!(book: @book, pdf_path: tiny_pdf_path)
     corpus = @book.corpus_versions.last

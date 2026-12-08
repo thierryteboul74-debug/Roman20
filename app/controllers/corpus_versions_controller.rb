@@ -5,6 +5,8 @@
 # Le PDF n'est jamais conservé : déposé, il reste un fichier temporaire jusqu'à la fin du traitement.
 #   preview  -> pages, chapitres détectés, chunks, appels et coût ESTIMÉS ; choix complet / essai partiel
 #   launch   -> lance le traitement en arrière-plan (Roman::ProcessBookJob) : appels IA PAYANTS
+#   preview et launch revisités (retour arrière du navigateur) : PDF déjà traité ou en cours -> suivi de sa version,
+#   sans second lancement payant ; PDF temporaire déjà supprimé -> liste des versions du corpus.
 #   waiting  -> page d'attente (extraction du PDF) jusqu'à la création de la version, puis suivi
 #   show     -> état et détail des étapes : PDF, nettoyage, structure, chunks, embeddings, résumés, graphe, coûts
 #   resume   -> reprend un traitement inachevé (essai partiel, erreur, budget) sans repayer ce qui est fait
@@ -14,6 +16,7 @@ class CorpusVersionsController < ApplicationController
 
   before_action :set_book
   before_action :set_corpus, only: %i[show resume progress]
+  before_action :set_blob, only: %i[preview launch]
 
   WAITING_TIMEOUT = 2.minutes # sans version de corpus après ce délai, le lancement a probablement échoué
 
@@ -37,12 +40,9 @@ class CorpusVersionsController < ApplicationController
     end
 
     sha = Digest::SHA256.file(file.tempfile.path).hexdigest
-    existing = @book.corpus_versions.where(source_sha256: sha).where.not(status: "failed").order(:version).last
+    existing = latest_version(sha)
     reprocess = params[:reprocess] == "1" && existing&.outdated_pipeline?
-    if existing && !reprocess
-      return redirect_to book_corpus_version_path(@book, existing),
-                         notice: "Ce PDF a déjà été traité (version #{existing.version}) : aucun nouveau traitement."
-    end
+    return redirect_to_processed(existing) if already_processed?(existing, reprocess)
 
     blob = ActiveStorage::Blob.create_and_upload!(io: file, filename: file.original_filename, content_type: "application/pdf")
     redirect_to preview_book_corpus_versions_path(@book, blob: blob.signed_id, reprocess: ("1" if reprocess))
@@ -50,20 +50,24 @@ class CorpusVersionsController < ApplicationController
 
   def preview
     authorize CorpusVersion
-    @blob = find_blob
     @reprocess = params[:reprocess] == "1"
     @estimate = @blob.open { |file| Roman::Estimator.call(file.path) }
+    existing = latest_version(@estimate.sha256)
+    return redirect_to_processed(existing) if already_processed?(existing, @reprocess)
+
     @budget = AiBudget.current
   end
 
   def launch
     authorize CorpusVersion
-    blob = find_blob
     limit = params[:mode] == "partial" ? params[:limit].to_i.clamp(1, 1000) : nil
     reprocess = params[:reprocess] == "1"
     activate = params[:activate] == "always" || reprocess ? "always" : "auto"
-    sha = blob.open { |file| Digest::SHA256.file(file.path).hexdigest }
-    Roman::ProcessBookJob.perform_later(@book.id, blob.id, limit, activate, reprocess)
+    sha = @blob.open { |file| Digest::SHA256.file(file.path).hexdigest }
+    existing = latest_version(sha)
+    return redirect_to_processed(existing) if already_processed?(existing, reprocess)
+
+    Roman::ProcessBookJob.perform_later(@book.id, @blob.id, limit, activate, reprocess)
     notice = limit ? "Essai partiel lancé (#{limit} extractions)." : "Traitement complet lancé."
     notice = "Retraitement avec le pipeline actuel : #{notice.downcase}" if reprocess
     redirect_to waiting_book_corpus_versions_path(@book, sha: sha, since: Time.current.to_i), notice: notice
@@ -117,8 +121,30 @@ class CorpusVersionsController < ApplicationController
     @corpus = @book.corpus_versions.find(params[:id])
   end
 
-  def find_blob
-    ActiveStorage::Blob.find_signed!(params.require(:blob))
+  # Le PDF déposé est supprimé à la fin de son traitement (ou après un jour s'il n'a jamais été lancé) : une page
+  # d'analyse revisitée ensuite (retour arrière) ne le retrouve plus. Les résultats sont dans la liste des versions.
+  def set_blob
+    @blob = ActiveStorage::Blob.find_signed!(params.require(:blob))
+  rescue ActiveRecord::RecordNotFound, ActiveSupport::MessageVerifier::InvalidSignature
+    redirect_to book_corpus_versions_path(@book),
+                alert: "Ce PDF n'est plus disponible : un PDF déposé n'est gardé que le temps de son traitement. " \
+                       "Les versions traitées sont ci-dessous ; pour un nouveau traitement, redépose le PDF."
+  end
+
+  # Dernière version (non échouée) du corpus produite à partir de ce PDF.
+  def latest_version(sha)
+    @book.corpus_versions.where(source_sha256: sha).where.not(status: "failed").order(:version).last
+  end
+
+  # Un PDF n'est traité qu'une fois (traitement terminé ou en cours) ; seule exception : le retraitement
+  # demandé d'une version produite par un pipeline antérieur.
+  def already_processed?(existing, reprocess)
+    existing.present? && !(reprocess && existing.outdated_pipeline?)
+  end
+
+  def redirect_to_processed(existing)
+    redirect_to book_corpus_version_path(@book, existing),
+                notice: "Ce PDF a déjà été traité (version #{existing.version}) : aucun nouveau traitement."
   end
 
   # Données propres à l'étape affichée (calculées seulement pour elle).
