@@ -1,21 +1,67 @@
-<%# Connecté : colonne latérale gauche (barre du haut sur téléphone). Non connecté : barre du haut avec le logo. %>
-<%# Ordinateur : la colonne se replie en mini-barre d'icônes (choix retenu dans le navigateur : nav_controller.js) %>
+<%# Connecté : colonne latérale gauche sur ordinateur, tiroir sur téléphone. %>
+<%# Non connecté : barre du haut avec le logo. %>
+<%# Ordinateur : la colonne se replie en mini-barre d'icônes. %>
+
+<% if user_signed_in? %>
+  <%# Barre supérieure mobile %>
+  <div class="app-navbar__mobile-bar">
+    <button type="button"
+            id="nav-mobile-burger"
+            class="app-navbar__burger"
+            aria-label="Ouvrir le menu"
+            aria-controls="app-sidebar"
+            aria-expanded="false">
+      <i class="fa-solid fa-bars" aria-hidden="true"></i>
+    </button>
+
+    <%= link_to root_path, class: "app-navbar__brand", aria: { label: "Roman 2.0" } do %>
+      <span class="app-navbar__brand-full">Roman 2.0</span>
+    <% end %>
+  </div>
+
+  <%# Arrière-plan assombri et flouté du menu mobile %>
+  <div id="nav-mobile-backdrop"
+       class="app-navbar__backdrop"
+       aria-hidden="true"></div>
+<% end %>
+
 <nav class="<%= class_names('app-navbar', 'app-navbar--side': user_signed_in?) %>"
-     <% if user_signed_in? %>data-controller="nav"<% end %>>
+     <% if user_signed_in? %>id="app-sidebar" data-controller="nav"<% end %>>
+
   <div class="app-navbar__top">
     <%= link_to root_path, class: "app-navbar__brand", aria: { label: "Roman 2.0" } do %>
       <span class="app-navbar__brand-full">Roman 2.0</span><span class="app-navbar__brand-mini" aria-hidden="true">R</span>
     <% end %>
+
     <% if user_signed_in? %>
-      <button type="button" class="app-navbar__collapse" data-action="nav#toggle"
-              aria-label="Replier la barre latérale" title="Replier / déplier la barre latérale">
+      <%# Fermeture du menu mobile %>
+      <button type="button"
+              class="app-navbar__mobile-close"
+              data-action="nav#closeMobile"
+              aria-label="Fermer le menu"
+              title="Fermer le menu">
+        <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+      </button>
+
+      <%# Réduction de la colonne sur ordinateur %>
+      <button type="button"
+              class="app-navbar__collapse"
+              data-action="nav#toggle"
+              aria-label="Replier la barre latérale"
+              title="Replier / déplier la barre latérale">
         <i class="fa-solid fa-angles-left" aria-hidden="true"></i>
       </button>
-      <%# Largeur de la colonne : glisser le bord droit (ou flèches au clavier) ; double-clic : largeur par défaut %>
-      <button type="button" class="app-navbar__resize" data-nav-target="resize"
+
+      <%# Largeur de la colonne : glisser le bord droit ou utiliser les flèches du clavier %>
+      <button type="button"
+              class="app-navbar__resize"
+              data-nav-target="resize"
               data-action="pointerdown->nav#startResize dblclick->nav#resetWidth keydown->nav#resizeKey"
-              role="separator" aria-orientation="vertical" aria-label="Redimensionner la barre latérale"
-              title="Glisser pour élargir la barre latérale · double-clic : largeur par défaut"></button>
+              role="separator"
+              aria-orientation="vertical"
+              aria-label="Redimensionner la barre latérale"
+              title="Glisser pour élargir la barre latérale · double-clic : largeur par défaut">
+      </button>
     <% end %>
   </div>
 
@@ -23,10 +69,13 @@
     <%# Mon univers : le livre actif (dernier univers ouvert). Sa couverture ouvre la fiche du livre. %>
     <% book = universe_book %>
     <% in_universe = book && @book == book %>
+
     <% if book %>
       <% section = universe_section %>
+
       <div class="nav-universe">
         <p class="nav-section">Mon univers</p>
+
         <div class="nav-universe__book">
           <%= link_to book_path(book), class: "nav-universe__cover-link", title: "À propos du livre « #{book.title} »" do %>
             <% if book.image.present? %>
@@ -37,132 +86,211 @@
               </span>
             <% end %>
           <% end %>
+
           <%# Titre : retour à l'accueil de l'univers. Mini-barre : la couverture seule, qui y ramène aussi %>
           <%= link_to universe_book_path(book), title: "Mon univers : #{book.title}",
                 class: class_names("nav-universe__titles", "is-active": in_universe && section == :home),
                 aria: { current: (in_universe && section == :home ? "page" : nil) } do %>
+
             <span class="nav-universe__mini" aria-hidden="true">
               <% if book.image.present? %>
                 <%= image_tag book.image, alt: "", class: "nav-universe__cover" %>
               <% else %>
-                <span class="nav-universe__cover nav-universe__cover--empty"><i class="fa-solid fa-book"></i></span>
+                <span class="nav-universe__cover nav-universe__cover--empty">
+                  <i class="fa-solid fa-book"></i>
+                </span>
               <% end %>
             </span>
+
             <span class="nav-universe__title"><%= book.title %></span>
-            <% unless book.author.unknown? %><span class="nav-universe__author"><%= book.author.full_name %></span><% end %>
+
+            <% unless book.author.unknown? %>
+              <span class="nav-universe__author"><%= book.author.full_name %></span>
+            <% end %>
           <% end %>
         </div>
 
+
+
         <p class="nav-section">Explorer l'univers</p>
+
         <ul class="app-navbar__tabs">
+
+          <%# DISCUSSION %>
           <li>
-            <%# Chat : reprend la dernière conversation du livre, sinon en ouvre une nouvelle %>
-            <% last_chat = current_user.chats.discussions.where(book: book).where.associated(:messages).order(updated_at: :desc).first %>
+            <% last_chat = current_user.chats.discussions
+                .where(book: book)
+                .where.associated(:messages)
+                .order(updated_at: :desc)
+                .first %>
+
             <% if last_chat %>
-              <%= link_to book_chat_path(book, last_chat), title: "Chat",
-                    class: class_names("app-navbar__tab", "is-active": in_universe && section == :chat) do %>
-                <i class="fa-regular fa-comments" aria-hidden="true"></i><span>Chat</span>
+              <%= link_to book_chat_path(book, last_chat),
+                    title: "Discussion",
+                    class: class_names(
+                      "app-navbar__tab",
+                      "is-active": in_universe && section == :chat
+                    ) do %>
+
+                <i class="fa-regular fa-comments" aria-hidden="true"></i>
+                <span>Discussion</span>
+
               <% end %>
             <% else %>
-              <%= button_to book_chats_path(book), method: :post, form_class: "app-navbar__tab-form", title: "Chat",
-                    class: class_names("app-navbar__tab", "is-active": in_universe && section == :chat) do %>
-                <i class="fa-regular fa-comments" aria-hidden="true"></i><span>Chat</span>
+              <%= button_to book_chats_path(book),
+                    method: :post,
+                    form_class: "app-navbar__tab-form",
+                    title: "Discussion",
+                    class: class_names(
+                      "app-navbar__tab",
+                      "is-active": in_universe && section == :chat
+                    ) do %>
+
+                <i class="fa-regular fa-comments" aria-hidden="true"></i>
+                <span>Discussion</span>
+
               <% end %>
-            <% end %>
-            <%# Page d'une conversation : son historique en sous-menu %>
-            <% if in_universe && section == :chat && @sidebar_chats %>
-              <%= render "chats/history", book: book, chat: @chat, chats: @sidebar_chats %>
             <% end %>
           </li>
+
+          <%# EXPLORER %>
           <% if CorpusExplorationPolicy.new(current_user, book).explore? %>
+
             <li>
-              <%= link_to book_graph_path(book), title: "Explorer",
-                    class: class_names("app-navbar__tab", "is-active": in_universe && section == :explorer) do %>
-                <i class="fa-solid fa-diagram-project" aria-hidden="true"></i><span>Explorer</span>
+              <%= link_to book_graph_path(book),
+                    title: "Explorer",
+                    class: class_names(
+                      "app-navbar__tab",
+                      "is-active": in_universe && section == :explorer
+                    ) do %>
+
+                <i class="fa-solid fa-earth-americas" aria-hidden="true"></i>
+                <span>Explorer</span>
+
               <% end %>
-              <%# Page Explorer : « Mon exploration » et « Mes questions » en sous-menu %>
+
               <% if in_universe && section == :explorer && @exploration_sidebar %>
                 <%= render "explorations/sidebar", book: book %>
               <% end %>
             </li>
+
           <% end %>
+
+          <%# ET SI...? %>
           <li>
-            <%# What If : « Changer l'histoire » existant, en attendant le développement dédié %>
-            <%= link_to new_book_chat_path(book), title: "What If",
-                  class: class_names("app-navbar__tab", "is-active": in_universe && section == :what_if) do %>
-              <i class="fa-solid fa-wand-magic-sparkles" aria-hidden="true"></i><span>What If</span>
-            <% end %>
-            <%# Page d'une histoire alternative : son historique en sous-menu %>
-            <% if in_universe && section == :what_if && @sidebar_chats %>
-              <%= render "chats/history", book: book, chat: @chat, chats: @sidebar_chats %>
+            <%= link_to new_book_chat_path(book),
+                  title: "Et si...?",
+                  class: class_names(
+                    "app-navbar__tab",
+                    "is-active": in_universe && section == :what_if
+                  ) do %>
+
+              <i class="fa-solid fa-wand-magic-sparkles" aria-hidden="true"></i>
+              <span>Et si...?</span>
+
             <% end %>
           </li>
+
+          <%# HISTORIQUE GLOBAL DU ROMAN %>
+          <%# HISTORIQUE : accès direct à la rubrique du roman %>
+        <li>
+          <%= link_to universe_book_path(book, anchor: "universe-resume-title"),
+                title: "Historique",
+                aria: { label: "Historique" },
+                class: "app-navbar__tab",
+                data: { action: "click->nav#closeMobile" } do %>
+
+            <i class="fa-solid fa-clock-rotate-left" aria-hidden="true"></i>
+            <span>Historique</span>
+
+          <% end %>
+        </li>
+
         </ul>
       </div>
     <% end %>
 
+    <%# Mon espace : navigation générale, indépendante du roman sélectionné %>
     <ul class="app-navbar__tabs app-navbar__tabs--general">
+      <li class="nav-section nav-section--general">Mon espace</li>
+
       <li>
         <%# Bibliothèque : mes livres, et le Catalogue qu'on ouvre depuis la bibliothèque %>
         <%= link_to books_path, title: "Bibliothèque",
               class: class_names("app-navbar__tab",
                                  "is-active": controller_name == "books" && action_name.in?(%w[index catalogue show new analysis confirm_destroy])) do %>
           <i class="fa-solid fa-book" aria-hidden="true"></i><span>Bibliothèque</span>
+
           <%# Nombre de livres de Ma bibliothèque, mis à jour en direct après un ajout ou un retrait %>
           <span id="library_count" class="app-navbar__count"><%= current_user.users_books.count %></span>
         <% end %>
       </li>
-       <li>
+
+      <li>
         <%# Notifications : livre supprimé du Catalogue, demande refusée ; le rond compte les non lues %>
         <% unread_notifications = current_user.notifications.unread.count %>
+
         <%= link_to notifications_path, title: "Notifications",
               class: class_names("app-navbar__tab", "app-navbar__tab--notifications", "is-active": controller_name == "notifications") do %>
           <i class="fa-regular fa-bell" aria-hidden="true"></i><span>Notifications</span>
+
           <% if unread_notifications.positive? %>
             <span class="app-navbar__badge" aria-label="<%= unread_notifications %> notification(s) non lue(s)"><%= unread_notifications %></span>
           <% end %>
         <% end %>
       </li>
+
       <% if policy(CorpusVersion).index? %>
-      <li>
-        <%# Roman 2.0 : import des PDF et suivi du pipeline %>
-        <%= link_to pipeline_path, title: "Pipeline",
-              class: class_names("app-navbar__tab", "app-navbar__tab--maintenance", "is-active": controller_name.in?(%w[maintenance deletion_requests])) do %>
-          <i class="fa-solid fa-gears" aria-hidden="true"></i><span>Pipeline</span>
-        <% end %>
-      </li>
-      <% end %>
-      <% if policy(DeletionRequest).index? %>
-      <li>
-        <%# Maintenance : demandes de suppression de livres ; le rond indique celles qui ne sont pas traitées %>
-        <% pending_count = DeletionRequest.pending.count %>
-        <%= link_to maintenance_path, title: "Maintenance",
-              class: class_names("app-navbar__tab", "app-navbar__tab--maintenance", "is-active": controller_name == "maintenance") do %>
-          <i class="fa-solid fa-screwdriver-wrench" aria-hidden="true"></i><span>Maintenance</span>
-          <% if pending_count.positive? %>
-            <span class="app-navbar__badge" aria-label="<%= pending_count %> demande(s) non traitée(s)"><%= pending_count %></span>
+        <li>
+          <%# Roman 2.0 : import des PDF et suivi du pipeline %>
+          <%= link_to pipeline_path, title: "Pipeline",
+                class: class_names("app-navbar__tab", "app-navbar__tab--maintenance", "is-active": controller_name.in?(%w[maintenance deletion_requests])) do %>
+            <i class="fa-solid fa-gears" aria-hidden="true"></i><span>Pipeline</span>
           <% end %>
-        <% end %>
-      </li>
+        </li>
+      <% end %>
+
+      <% if policy(DeletionRequest).index? %>
+        <li>
+          <%# Maintenance : demandes de suppression de livres ; le rond indique celles qui ne sont pas traitées %>
+          <% pending_count = DeletionRequest.pending.count %>
+
+          <%= link_to maintenance_path, title: "Maintenance",
+                class: class_names("app-navbar__tab", "app-navbar__tab--maintenance", "is-active": controller_name == "maintenance") do %>
+            <i class="fa-solid fa-screwdriver-wrench" aria-hidden="true"></i><span>Maintenance</span>
+
+            <% if pending_count.positive? %>
+              <span class="app-navbar__badge" aria-label="<%= pending_count %> demande(s) non traitée(s)"><%= pending_count %></span>
+            <% end %>
+          <% end %>
+        </li>
       <% end %>
     </ul>
 
     <%# Analyses de PDF en cours : suivies en direct, affichées uniquement pendant l'analyse %>
     <% analyses = Roman::ReaderAnalysis.in_progress(current_user) %>
+
     <% if analyses.any? %>
       <%= render "shared/analyses_in_progress_frame", analyses: analyses %>
     <% end %>
 
     <div class="dropup app-navbar__account">
-      <%# strategy « fixed » : le menu se place par rapport à l'écran et n'est plus coupé par la colonne repliée (overflow) %>
-      <button type="button" class="app-navbar__avatar" id="navbarDropdown" data-bs-toggle="dropdown"
-              data-bs-popper-config='{"strategy":"fixed"}' aria-expanded="false" aria-label="Mon compte">
-      <i class="fa-regular fa-user"></i>
+      <%# strategy « fixed » : le menu se place par rapport à l'écran %>
+      <button type="button"
+              class="app-navbar__avatar"
+              id="navbarDropdown"
+              data-bs-toggle="dropdown"
+              data-bs-popper-config='{"strategy":"fixed"}'
+              aria-expanded="false"
+              aria-label="Mon compte">
+        <i class="fa-regular fa-user"></i>
       </button>
+
       <%# Prénom renseigné à l'inscription ; « Bonjour » seul s'il est vide %>
       <span class="app-navbar__greeting">
         Bonjour<% if current_user.first_name.present? %> <strong><%= current_user.first_name %></strong><% end %>
       </span>
+
       <div class="dropdown-menu" aria-labelledby="navbarDropdown">
         <%= link_to "Se déconnecter", destroy_user_session_path, data: { turbo_method: :delete }, class: "dropdown-item" %>
       </div>

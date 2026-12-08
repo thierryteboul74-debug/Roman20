@@ -31,7 +31,7 @@ Rails.application.routes.draw do
       get :analysis
       get :analysis_progress
       get :confirm_destroy # avertissements avant la suppression définitive (admin)
-      get :universe        # Mon univers : accueil du livre (reprendre, Chat, Explorer, What If)
+      get :universe       # Mon univers : accueil du livre (reprendre, Chat, Explorer, What If)
       patch :cover         # Remplacer / charger la couverture du livre (Cloudinary)
     end
 

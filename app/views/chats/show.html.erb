@@ -6,42 +6,56 @@
 <%= turbo_stream_from @chat %>
 
 <%# Page du chat sur toute la hauteur de l'écran (style : components/_chat_layout.scss).
-    L'historique des conversations est un sous-menu de la barre latérale (chats/_history). %>
+    L'historique des activités est accessible depuis la navbar du roman. %>
+
 <div class="chat-app" data-what-if="<%= @chat.alternative? %>">
 
   <section class="chat-app__main">
+
     <%# En-tête : le titre de la conversation au centre, puis « Nouvelle conversation ».
         Le compagnon de lecture (shared/_companion, rendu par le layout) se tient à côté de la dernière réponse.
-        Le livre est rappelé dans la barre latérale ; « Changer l'histoire » y est accessible (What If).
+        Le livre est rappelé dans la barre latérale.
         Conversation : sélecteur de persona et anti-spoiler (chats/_perspective). %>
+
     <header class="chat-app__header">
-      <%# À gauche, sur téléphone : bouton de l'historique (tiroir) %>
-      <div class="chat-app__start">
-        <button type="button" class="chat-app__icon-btn chat-app__open-sidebar" data-controller="history-drawer"
-                data-action="history-drawer#toggle" aria-label="Afficher l'historique" aria-controls="nav_history">
-          <i class="fa-solid fa-clock-rotate-left" aria-hidden="true"></i>
-        </button>
-      </div>
+
+      <%# Espace conservé pour maintenir le titre centré %>
+      <div class="chat-app__start" aria-hidden="true"></div>
 
       <div class="chat-app__titles">
         <% if @chat.alternative? %>
-          <span class="chat-app__badge">Version alternative · <%= @chat.alteration_label %></span>
+          <span class="chat-app__badge">
+            Version alternative · <%= @chat.alteration_label %>
+          </span>
         <% end %>
-        <h1 id="chat_title" class="chat-app__conversation"><%= @chat.untitled? ? "Nouvelle conversation" : @chat.title %></h1>
+
+        <h1 id="chat_title" class="chat-app__conversation">
+          <%= @chat.untitled? ? "Nouvelle conversation" : @chat.title %>
+        </h1>
       </div>
 
       <div class="chat-app__actions">
-        <%= button_to book_chats_path(@book), method: :post, class: "chat-app__new-icon",
-              form: { class: "m-0" }, title: "Nouvelle conversation", aria: { label: "Nouvelle conversation" } do %>
+        <%= button_to book_chats_path(@book),
+              method: :post,
+              class: "chat-app__new-icon",
+              form: { class: "m-0" },
+              title: "Nouvelle conversation",
+              aria: { label: "Nouvelle conversation" } do %>
+
           <span class="chat-app__new-glyph" aria-hidden="true">
-            <i class="fa-regular fa-comment"></i><i class="fa-solid fa-plus"></i>
+            <i class="fa-regular fa-comment"></i>
+            <i class="fa-solid fa-plus"></i>
           </span>
+
         <% end %>
       </div>
+
     </header>
 
-    <%# Sélection persona : qui répond, et jusqu'où (anti-spoiler). Sous le titre, toujours visible : la lecture
-        défile en dessous. Conversations fidèles au livre seulement ; le What If a son propre moteur. %>
+    <%# Sélection persona : qui répond, et jusqu'où (anti-spoiler).
+        Sous le titre, toujours visible : la lecture défile en dessous.
+        Conversations fidèles au livre seulement ; le What If a son propre moteur. %>
+
     <% unless @chat.alternative? %>
       <div class="chat-app__persona">
         <span class="persona-title">Qui vous répond ?</span>
@@ -49,50 +63,79 @@
       </div>
     <% end %>
 
-    <%# Zone de lecture : elle seule défile ; la colonne est centrée, de la largeur d'une page.
-        Dedans : le fil des messages (#messages), puis les suggestions de questions, juste sous la dernière réponse. %>
-    <div data-controller="chat-scroll" class="chat-app__messages chat-app__reading">
+    <%# Zone de lecture : elle seule défile ; la colonne est centrée,
+        de la largeur d'une page. %>
+
+    <div data-controller="chat-scroll"
+         class="chat-app__messages chat-app__reading">
+
       <div id="messages" class="chat-app__thread">
+
         <%# Accueil (non enregistré), retiré dès le premier message envoyé %>
+
         <% if @messages.empty? %>
           <div id="welcome" class="chat-empty">
+
             <p class="chat-empty__brand">Roman 2.0</p>
+
             <% if @chat.alternative? %>
-              <p class="chat-empty__question">Quelle histoire veux-tu réécrire ?</p>
-              <p class="chat-empty__hint"><%= @chat.alteration_label %> · choisis un point de départ dans les suggestions, ou écris ton idée.</p>
+
+              <p class="chat-empty__question">
+                Quelle histoire veux-tu réécrire ?
+              </p>
+
+              <p class="chat-empty__hint">
+                <%= @chat.alteration_label %> · choisis un point de départ dans les suggestions, ou écris ton idée.
+              </p>
+
             <% else %>
-              <p class="chat-empty__question">On se parle de quoi aujourd'hui ?</p>
-              <p class="chat-empty__hint">Choisis un thème, ou pose directement ta question.</p>
+
+              <p class="chat-empty__question">
+                On se parle de quoi aujourd'hui ?
+              </p>
+
+              <p class="chat-empty__hint">
+                Choisis un thème, ou pose directement ta question.
+              </p>
+
             <% end %>
+
           </div>
         <% end %>
 
         <%= render partial: "messages/message", collection: @messages %>
+
       </div>
     </div>
 
-    <%# En bas : la saisie. Les suggestions de questions sont un bouton à droite, en dehors de la colonne
-        de lecture ; il déroule un panneau au-dessus (le chat reste au premier plan). %>
     <%# Barre d'écriture avec volet de suggestions intégré %>
-      <div class="chat-app__bottom chat-app__reading">
-        <div class="chat-composer"
-            data-controller="chat-suggestions">
 
-          <%= render "messages/form",
+    <div class="chat-app__bottom chat-app__reading">
+
+      <div class="chat-composer"
+           data-controller="chat-suggestions">
+
+        <%= render "messages/form",
+              chat: @chat,
+              message: @message,
+              busy: @messages.last&.role == "assistant" && @messages.last.content.blank? %>
+
+        <div class="chat-composer__suggestions">
+
+          <%= render "chats/suggestions",
                 chat: @chat,
-                message: @message,
-                busy: @messages.last&.role == "assistant" && @messages.last.content.blank? %>
-
-          <div class="chat-composer__suggestions">
-            <%= render "chats/suggestions",
-                  chat: @chat,
-                  questions: @questions %>
-          </div>
+                questions: @questions %>
 
         </div>
+
       </div>
+
+    </div>
+
   </section>
+
 </div>
 
 <%# Sources d'une réponse (bouton « Sources » sous chaque réponse) : tiroir à droite %>
+
 <%= render "shared/source_drawer" %>
