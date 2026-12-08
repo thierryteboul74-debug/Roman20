@@ -20,6 +20,7 @@
      data-action="book-strip:change->graph#changeChapters
                   exploration:map@window->graph#showMap exploration:map@window->book-strip#showCoverage
                   exploration:reveal@window->graph#revealMap explorer-chat:answered@window->graph#refreshSheetSoon
+                  explorer-chat:answered@window->graph#markTalked
                   book-strip:bookmark->graph#showStory book-strip:bookmark->graph#refreshSheetSoon
                   graph:ready->book-strip#announce story-modal:map->book-strip#showChapter
                   exploration:map@window->explorer-layout#expandMap exploration:reveal@window->explorer-layout#expandMap
@@ -31,6 +32,12 @@
      data-graph-entity-url-value="<%= book_entity_path(@book, "ENTITY_ID") %>"
      data-graph-story-url-value="<%= book_story_path(@book) %>"
      data-story-modal-url-value="<%= book_story_path(@book) %>">
+
+  <%# « Parler avec… » : la conversation de ce personnage s'ouvre (ou se crée) dans le chat (graph_controller.js#talk) %>
+  <%= form_with url: book_chats_path(@book), method: :post, html: { hidden: true },
+                data: { turbo_frame: "explorer_chat", graph_target: "talkForm" } do %>
+    <%= hidden_field_tag :entity_id, nil, id: nil %>
+  <% end %>
 
   <%# En tête, sur toute la largeur : fil d'Ariane et « Résumé de l'histoire », puis la progression du récit %>
   <section class="explorer__zone explorer__story" aria-label="Progression du récit">
@@ -96,10 +103,10 @@
     <%= render "chats/panel", book: @book, chat: @chat, messages: @chat.messages.order(:created_at) %>
   </section>
 
-  <%# Chat réduit : une languette sur le bord (bouton en bas sur téléphone) le rouvre ; touche C (explorer_layout_controller.js) %>
+  <%# Chat réduit : une languette « Discuter » sur le bord (bouton en bas sur téléphone) le rouvre ; touche C (explorer_layout_controller.js) %>
   <button type="button" class="explorer__chat-tab" data-action="explorer-layout#showChat"
-          aria-label="Ouvrir le chat (touche C)" title="Ouvrir le chat (C)">
-    <i class="fa-regular fa-comments" aria-hidden="true"></i><span>Chat</span>
+          aria-label="Ouvrir Discuter (touche C)" title="Ouvrir Discuter (C)">
+    <i class="fa-regular fa-comments" aria-hidden="true"></i><span>Discuter</span>
   </button>
 
   <%# 3. Carte de l'univers : filtres à droite, à la demande ; masquable %>
@@ -131,9 +138,6 @@
           </details>
         </div>
       </div>
-    </div>
-    <div class="graph__overlay graph__overlay--end graph__tools">
-      <%= render "graphs/maximize" %>
     </div>
     <%# Colonne de droite : Mon parcours (marqué sur la carte avec ses entités ajoutées, graph_controller.js#toggleTrail),
           zoom avant, zoom arrière, recentrer %>

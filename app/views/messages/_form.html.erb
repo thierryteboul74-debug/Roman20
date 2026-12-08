@@ -11,7 +11,10 @@
 <% send_label = whatif ? "Lancer l'histoire alternative" : "Envoyer" %>
 <% send_icon = whatif ? "fa-solid fa-wand-magic-sparkles" : "fa-solid fa-paper-plane" %>
 
-<div id="message_form" class="chat-form">
+<%# Le personnage qui répond dans cette conversation : lu par la carte (graph_controller.js#markTalked, #talk) %>
+<% persona = chat.setup.to_h["persona"].to_h %>
+<div id="message_form" class="chat-form"
+     data-persona-entity-id="<%= persona["entity_id"] if persona["kind"] == "character" %>">
   <%= simple_form_for [chat, message], html: { class: "chat-form__form" } do |f| %>
 
     <%= f.input :content,
