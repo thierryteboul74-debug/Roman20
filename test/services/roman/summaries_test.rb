@@ -22,6 +22,34 @@ class Roman::SummariesTest < ActiveSupport::TestCase
     assert_no_match(/Itinéraire du récit/, synopsis.context_text)
   end
 
+  test "un appel en échec met le run en pause : le livre reste supprimable, et la reprise termine le même run" do
+    install_fake_ai!(fail_on: ->(_prompt) { true })
+    assert_raises(Faraday::TimeoutError) { Roman::Summaries::Summarizer.call(@corpus) }
+    run = @corpus.pipeline_runs.find_by!(kind: "summarization")
+    assert_equal %w[paused error], [run.status, run.pause_reason]
+    assert_match(/TimeoutError/, run.error_message)
+    assert_nil Roman::BookPurge.new(@corpus.book).refusal_reason, "un run en pause ne bloque pas la suppression du livre"
+
+    install_fake_ai!
+    assert_no_difference -> { PipelineRun.count } do
+      Roman::Summaries::Summarizer.call(@corpus)
+    end
+    assert_equal ["succeeded", nil, nil], run.reload.values_at(:status, :pause_reason, :error_message)
+  end
+
+  test "config/roman_ai.yml modifié sans redémarrer (réglage absent) : message explicite, aucun appel" do
+    settings = RomanAi.config.summarization
+    saved = settings.chapter_max_output_tokens
+    settings.chapter_max_output_tokens = nil
+    error = assert_no_difference(-> { LlmCall.count }) do
+      assert_raises(ArgumentError) { Roman::Summaries::Summarizer.call(@corpus) }
+    end
+    assert_match(/sans redémarrer le serveur/, error.message)
+    assert_match(/sans redémarrer/, @corpus.pipeline_runs.find_by!(kind: "summarization").error_message)
+  ensure
+    settings.chapter_max_output_tokens = saved
+  end
+
   test "relance : rien n'est refait ni repayé" do
     Roman::Summaries::Summarizer.call(@corpus)
     calls = @fake_ai.calls.dup
@@ -112,7 +140,7 @@ class Roman::SummariesTest < ActiveSupport::TestCase
 
     prompts = []
     @fake_ai.define_singleton_method(:complete_json) do |model:, system:, prompt:, schema:, max_tokens:|
-      prompts << [system, prompt]
+      prompts << [system, prompt, max_tokens]
       super(model: model, system: system, prompt: prompt, schema: schema, max_tokens: max_tokens)
     end
 
@@ -123,8 +151,9 @@ class Roman::SummariesTest < ActiveSupport::TestCase
     part_summary = corpus.corpus_summaries.find_by(level: "chapter", chapter: part)
     assert part_summary.present?
     assert part_summary.embedding.present?
-    part_system, part_prompt = prompts.find { |_, p| p.include?("Partie : PREMIERE PARTIE") }
+    part_system, part_prompt, part_tokens = prompts.find { |_, p, _| p.include?("Partie : PREMIERE PARTIE") }
     assert_equal Roman::Summaries::Prompt::PART_SYSTEM, part_system
+    assert_equal RomanAi.config.summarization.part_max_output_tokens, part_tokens, "une partie agrège tous ses chapitres"
     assert_includes part_prompt, "### I"
     assert_includes part_prompt, "### II"
   ensure

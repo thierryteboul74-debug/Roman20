@@ -47,6 +47,11 @@ module Roman
 
       # Appel JSON du pipeline (extraction du graphe). Retourne [parsed, llm_call].
       def complete_json_for_pipeline(run:, purpose:, model:, system:, prompt:, schema:, max_tokens:, idempotency_key:)
+        if max_tokens.nil?
+          raise ArgumentError, "max_tokens absent (#{purpose}) : config/roman_ai.yml a-t-il été modifié sans redémarrer " \
+                               "le serveur ? (bin/rails restart)"
+        end
+
         request_sha = digest(model, system, prompt, schema.to_json, max_tokens)
         cached = LlmCall.where(request_sha256: request_sha, status: "succeeded", purpose: purpose).first
         return replay(cached, run, purpose, model, request_sha) if cached

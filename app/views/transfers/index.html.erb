@@ -1,0 +1,98 @@
+<%# Transferts (administrateur) — GET /transfers : partager des livres traités d'une base à l'autre (export, puis
+    import sans appel IA) et surveiller le volume de la base face à son plafond (Heroku : 1 Go).
+    Mêmes composants que la page Pipeline (components/_pipeline.scss). %>
+<% content_for :title, "Transferts" %>
+<div class="page page--collection pipeline">
+  <div class="page-head pipeline__head">
+    <div>
+      <h1 class="page-title">Transferts</h1>
+      <p class="page-lead">Un livre traité passe d'une base à l'autre sans repayer le pipeline : exportez-le ici, importez le fichier sur l'autre base.</p>
+    </div>
+    <% share = [(100 * @footprint.ratio).round, 100].min %>
+    <div class="pipeline-budget" aria-label="Volume de la base">
+      <p class="pipeline-budget__value"><%= roman_bytes(@footprint.database_bytes) %></p>
+      <p class="pipeline-budget__label">utilisés sur <%= roman_bytes(@footprint.cap_bytes) %> de base</p>
+      <div class="pipeline-budget__bar" role="progressbar" aria-valuenow="<%= share %>" aria-valuemin="0" aria-valuemax="100">
+        <span style="width: <%= share %>%"></span>
+      </div>
+    </div>
+  </div>
+
+  <section class="transfer-section">
+    <h2 class="section-title">Importer un export</h2>
+    <p class="transfer-section__lead">
+      Fichier <%= Roman::Transfer::EXTENSION %> produit par « Exporter ». Le livre est créé s'il manque, complété s'il
+      est déjà là (résumés, fiches personnages), ou mis à jour si le fichier vient d'un traitement plus récent :
+      l'ancienne version reste alors en base, dans « remplacés ». L'import se poursuit en arrière-plan.
+    </p>
+    <%= form_with url: transfers_path, multipart: true, class: "transfer-upload" do %>
+      <%= file_field_tag :file, accept: ".gz,application/gzip", required: true, class: "form-control",
+                                aria: { label: "Fichier d'export" } %>
+      <%= submit_tag "Importer", class: "btn btn-primary", data: { turbo_submits_with: "Envoi du fichier…" } %>
+    <% end %>
+    <%= render "transfers/imports", uploads: @uploads, refresh: false %>
+  </section>
+
+  <section class="transfer-section">
+    <h2 class="section-title">Livres de cette base</h2>
+    <p class="transfer-section__lead">
+      Volume estimé : ce que l'application sert aux lecteurs, et ce qu'elle garde des versions remplacées
+      (<%= roman_bytes(@footprint.superseded_bytes) %> au total). Comptes, conversations et cache :
+      <%= roman_bytes(@footprint.other_bytes) %>.
+    </p>
+
+    <% if @books.empty? %>
+      <div class="empty-state">
+        <p>Aucun livre traité dans cette base.</p>
+      </div>
+    <% else %>
+      <ul class="pipeline-list">
+        <% @books.each do |book| %>
+          <% line = @footprint.line_for(book) %>
+          <% graph = book.active_graph_version %>
+          <% exportable = graph&.status == "finalized" %>
+          <% author = book.author && !book.author.unknown? ? book.author.full_name : nil %>
+          <li class="pipeline-row">
+            <span class="pipeline-row__cover" aria-hidden="true">
+              <% if book.image.present? %>
+                <%= image_tag book.image, alt: "", loading: "lazy" %>
+              <% else %>
+                <i class="fa-solid fa-book"></i>
+              <% end %>
+            </span>
+
+            <div class="pipeline-row__body">
+              <h3 class="pipeline-row__title" title="<%= book.title %>"><%= book.title %></h3>
+              <p class="pipeline-row__meta">
+                <%= [author,
+                     ("#{roman_bytes(line.served_bytes)} en service" if line&.served_bytes&.positive?),
+                     ("#{roman_bytes(line.superseded_bytes)} remplacés" if line&.superseded_bytes&.positive?)].compact.join(" · ") %>
+              </p>
+            </div>
+
+            <div class="pipeline-row__state">
+              <% if !exportable %>
+                <%= pipeline_status(:pending, "Pas de graphe actif") %>
+              <% elsif book.active_narrative_backbone %>
+                <%= pipeline_status(:done, "Fiches personnages") %>
+              <% else %>
+                <%= pipeline_status(:partial, "Sans fiches personnages") %>
+              <% end %>
+            </div>
+
+            <div class="pipeline-row__actions">
+              <% if exportable %>
+                <%= link_to export_transfers_path(book_id: book.id), class: "btn btn-sm btn-primary", data: { turbo: false } do %>
+                  <i class="fa-solid fa-file-export" aria-hidden="true"></i> Exporter
+                <% end %>
+              <% end %>
+              <%= link_to confirm_destroy_book_path(book), class: "btn btn-sm btn-quiet-danger", title: "Supprimer définitivement ce livre de cette base" do %>
+                <i class="fa-regular fa-trash-can" aria-hidden="true"></i> Supprimer…
+              <% end %>
+            </div>
+          </li>
+        <% end %>
+      </ul>
+    <% end %>
+  </section>
+</div>

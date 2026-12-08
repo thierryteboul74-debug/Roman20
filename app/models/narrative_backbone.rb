@@ -81,4 +81,16 @@ class NarrativeBackbone < ApplicationRecord
   def archive!
     update!(activation_state: "archived", deactivated_at: Time.current)
   end
+
+  # Mise en service AUTOMATIQUE (fin de construction, import) : seulement si ce backbone est finalisé, que son graphe
+  # est le graphe actif du livre, et que le backbone actif porte sur un autre graphe ou est plus ancien.
+  # Retourne true si ce backbone est en service.
+  def promote!
+    return true if activation_state == "active"
+    return false unless status == "finalized" && graph_version.reload.activation_state == "active"
+
+    current = self.class.active.find_by(book_id: book_id)
+    activate! if current.nil? || current.graph_version_id != graph_version_id || current.version < version
+    activation_state == "active"
+  end
 end

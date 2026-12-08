@@ -100,6 +100,120 @@ class Roman::TransferTest < ActiveSupport::TestCase
     FileUtils.rm_f(other_pdf) if other_pdf
   end
 
+  # ---------- Format 2 : Narrative Backbone, mise à jour ----------
+  def build_backbone!(book) = Roman::Narrative::Builder.call(book.reload.active_graph_version)
+  def profiles_of(book) = book.reload.active_narrative_backbone.character_profiles.joins(:entity)
+                              .order("entities.name").pluck("entities.name", :role_label, :summary)
+  def rewrite_export!(path = @file)
+    data = JSON.parse(Zlib::GzipReader.open(path, &:read))
+    yield data
+    Zlib::GzipWriter.open(path) { |gz| gz.write(JSON.generate(data)) }
+  end
+
+  test "format 2 : le backbone actif et ses fiches voyagent avec le livre, et sont en service à l'arrivée" do
+    build_backbone!(@source)
+    exported = Roman::Transfer::Exporter.call(book: @source, path: @file)
+    assert_equal [1, 2], exported.values_at(:narrative_backbones, :character_profiles)
+
+    calls_before = @fake_ai.calls.dup
+    stats = Roman::Transfer::Importer.call(path: @file, book: @target)
+    assert_equal calls_before, @fake_ai.calls
+    assert_equal ["import complet", 2], stats.values_at(:mode, :character_profiles)
+    backbone = @target.reload.active_narrative_backbone
+    assert_equal %w[finalized active], [backbone.status, backbone.activation_state]
+    assert_equal @target.active_graph_version, backbone.graph_version
+    assert_equal "succeeded", backbone.pipeline_run.status
+    assert_equal profiles_of(@source), profiles_of(@target)
+    assert backbone.character_profiles.all? { |p| p.entity.graph_version_id == backbone.graph_version_id }
+    assert_empty Roman::Integrity.problems
+  end
+
+  test "mise à jour : un livre importé avant ses fiches les reçoit au second import, sans doublon" do
+    Roman::Transfer::Exporter.call(book: @source, path: @file)
+    Roman::Transfer::Importer.call(path: @file, book: @target)
+    assert_nil @target.reload.active_narrative_backbone
+    graph = @target.active_graph_version
+
+    build_backbone!(@source)
+    Roman::Transfer::Exporter.call(book: @source, path: @file)
+    counts = -> { [Book.count, CorpusVersion.count, GraphVersion.count, Entity.count, CorpusSummary.count] }
+    before = counts.call
+    # Source et cible partagent ici la même base et le même PDF : livre d'arrivée imposé.
+    stats = Roman::Transfer::Receiver.call(path: @file, book_id: @target.id)
+    assert_equal before, counts.call, "ni livre, ni corpus, ni graphe, ni résumé en double"
+    assert_equal ["mise à jour", @target.id, { summaries: 0, character_profiles: 2 }],
+                 stats.values_at(:mode, :book_id, :added)
+    assert_equal graph, @target.reload.active_narrative_backbone.graph_version
+    assert_equal profiles_of(@source), profiles_of(@target)
+    assert_empty Roman::Integrity.problems
+
+    error = assert_raises(Roman::Transfer::UpToDate) { Roman::Transfer::Receiver.call(path: @file, book_id: @target.id) }
+    assert_match(/déjà à jour/, error.message)
+  end
+
+  test "même PDF, autre traitement mais pas plus récent : refus explicite, sans rien écrire" do
+    Roman::Transfer::Exporter.call(book: @source, path: @file)
+    Roman::Transfer::Importer.call(path: @file, book: @target)
+    rewrite_export! { |data| data["tables"]["graph_versions"].first["prompt_sha256"] = "f" * 64 }
+    counts = [CorpusVersion.count, GraphVersion.count, LlmCall.count, PipelineRun.count]
+    error = assert_raises(Roman::Transfer::Error) { Roman::Transfer::Importer.call(path: @file, book: @target) }
+    assert_not_kind_of Roman::Transfer::UpToDate, error
+    assert_match(/déjà dans cette base une version aussi récente/, error.message)
+    assert_equal counts, [CorpusVersion.count, GraphVersion.count, LlmCall.count, PipelineRun.count]
+  end
+
+  test "même PDF retraité depuis : la version plus récente est importée et mise en service, l'ancienne archivée" do
+    build_backbone!(@source)
+    Roman::Transfer::Exporter.call(book: @source, path: @file)
+    Roman::Transfer::Importer.call(path: @file, book: @target)
+    previous = @target.reload.active_graph_version
+    previous_backbone = @target.active_narrative_backbone
+    rewrite_export! do |data| # autre traitement (autre prompt d'extraction), finalisé plus tard
+      data["tables"]["graph_versions"].first["prompt_sha256"] = "f" * 64
+      data["tables"]["graph_versions"].first["finalized_at"] = 1.hour.from_now.iso8601(6)
+    end
+
+    stats = assert_difference -> { CorpusVersion.count } => 1, -> { GraphVersion.count } => 1 do
+      Roman::Transfer::Importer.call(path: @file, book: @target)
+    end
+    assert_equal "remplacement", stats[:mode]
+    graph = @target.reload.active_graph_version
+    assert_equal stats[:graph_version_id], graph.id
+    assert_equal "archived", previous.reload.activation_state
+    assert_equal graph, @target.active_narrative_backbone.graph_version
+    assert_equal "archived", previous_backbone.reload.activation_state
+    assert_empty Roman::Integrity.problems
+  end
+
+  test "un export au format 1 (sans backbone narratif) reste importable" do
+    build_backbone!(@source)
+    Roman::Transfer::Exporter.call(book: @source, path: @file)
+    rewrite_export! do |data|
+      data["format_version"] = 1
+      data["tables"].delete("narrative_backbones")
+      data["tables"].delete("character_profiles")
+    end
+    stats = Roman::Transfer::Importer.call(path: @file, book: @target)
+    assert_equal ["import complet", 0], stats.values_at(:mode, :character_profiles)
+    assert_equal "finalized", @target.reload.active_graph_version.status
+  end
+
+  test "un fichier qui n'est pas un export est refusé proprement" do
+    File.write(@file, "pas un export")
+    error = assert_raises(Roman::Transfer::Error) { Roman::Transfer::Receiver.call(path: @file) }
+    assert_match(/fichier illisible/, error.message)
+  end
+
+  test "l'export ne garde que les résumés en service" do
+    Roman::Transfer::Exporter.call(book: @source, path: @file)
+    corpus = @source.reload.active_graph_version.corpus_version
+    served = [Roman::Rag::Retriever.chapter_summaries(corpus), Roman::Rag::Retriever.macro_summaries(corpus)]
+             .map { |scope| scope.pick(:prompt_sha256) }.compact
+    exported = Roman::Transfer.read(@file).dig("tables", "corpus_summaries")
+    assert exported.any?
+    assert_equal served.sort, exported.map { |row| row["prompt_sha256"] }.uniq.sort
+  end
+
   test "un prédicat absent de la base cible bloque l'import avant toute écriture" do
     Roman::Transfer::Exporter.call(book: @source, path: @file)
     data = JSON.parse(Zlib::GzipReader.open(@file, &:read))

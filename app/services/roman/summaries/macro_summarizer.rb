@@ -16,17 +16,17 @@ module Roman
         existing = @corpus.corpus_summaries.for_prompt(@sha).macros
         missing = @corpus.chunks.macro.where.not(id: existing.select(:chunk_id)).includes(:chapter).order(:position).to_a
         if missing.any?
-          run = open_run
-          results = summarize_in_parallel(run, missing)
-          vectors = embed(run, results.map { |r| r[:text] }, "macro")
-          CorpusSummary.transaction do
-            results.zip(vectors).each do |r, vector|
-              insert(run, level: "macro", chunk: r[:item], position: r[:item].position, parsed: r[:parsed],
-                          content: r[:parsed]["summary"], call: r[:call], embedding: vector)
+          within_run do |run|
+            results = summarize_in_parallel(run, missing)
+            vectors = embed(run, results.map { |r| r[:text] }, "macro")
+            CorpusSummary.transaction do
+              results.zip(vectors).each do |r, vector|
+                insert(run, level: "macro", chunk: r[:item], position: r[:item].position, parsed: r[:parsed],
+                            content: r[:parsed]["summary"], call: r[:call], embedding: vector)
+              end
             end
+            @log.call("Résumés d'épisodes (macro) : #{results.size} créés")
           end
-          run.succeed!
-          @log.call("Résumés d'épisodes (macro) : #{results.size} créés")
         end
         existing.count
       end
