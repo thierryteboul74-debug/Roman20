@@ -1,0 +1,33 @@
+<%# Onglet « Et si… ? » du chat de l'Explorer : choisir ce qu'on change, puis commencer l'histoire alternative.
+    Rendu par ChatsController#new dans le turbo-frame « explorer_chat » ; le formulaire crée l'histoire (ChatsController#create),
+    qui s'ouvre aussitôt dans le même cadre. Variables : book, discussion_chat ; facultative : about (point de départ). %>
+<%= turbo_frame_tag "explorer_chat" do %>
+  <%= render "chats/tabs", book: book, active: "whatif", discussion_chat: discussion_chat, about: about %>
+  <div class="explorer-whatif">
+    <h2 class="explorer-whatif__title">Imaginer une autre trajectoire</h2>
+    <p class="explorer-whatif__lead">Choisissez ce que vous voulez changer. L'histoire est réécrite en version alternative, sans toucher au livre.</p>
+    <% if about %>
+      <p class="explorer-whatif__about">
+        <i class="fa-solid fa-location-crosshairs" aria-hidden="true"></i> Point de départ : <strong><%= about %></strong>
+      </p>
+    <% end %>
+    <%= form_with url: book_chats_path(book), method: :post, class: "explorer-whatif__form" do %>
+      <%= hidden_field_tag :mode, "alternative" %>
+      <%= hidden_field_tag :question, "Et si #{about} " if about %>
+      <div class="explorer-whatif__types">
+        <% Chat::OFFERED_ALTERATION_TYPES.each_with_index do |(key, type), index| %>
+          <label class="explorer-whatif__type" for="whatif_type_<%= key %>">
+            <%= radio_button_tag :alteration_type, key, index.zero?, id: "whatif_type_#{key}" %>
+            <span>
+              <strong><%= type[:label] %></strong>
+              <small><%= type[:description] %></small>
+              <em>Exemple : « <%= type[:example] %> »</em>
+            </span>
+          </label>
+        <% end %>
+      </div>
+      <%= submit_tag "Commencer", class: "btn btn-primary",
+            data: { turbo_submits_with: "Je prépare l'histoire…" } %>
+    <% end %>
+  </div>
+<% end %>

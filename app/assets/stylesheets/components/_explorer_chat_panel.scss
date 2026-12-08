@@ -1,0 +1,225 @@
+// Chat de l'Explorer : onglets « Discuter » / « Et si… ? », suggestions en rangée, chat réduit (languette sur le bord),
+// feuille du chat sur téléphone, bouton « Et si… ? » de l'en-tête
+// (chats/_panel, chats/_tabs, chats/_what_if_start, graphs/show, explorer_layout_controller.js).
+
+// En-tête de la page : « Et si… ? » à côté de « Résumé de l'histoire »
+.explorer-top__actions {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 0.5rem;
+}
+.explorer-top__whatif {
+  @include focus-ring;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-height: 40px;
+  padding: 0.35rem 0.95rem;
+  border: 1.5px solid $prune;
+  border-radius: 999px;
+  background: $surface;
+  color: $prune;
+  font-size: 0.875rem;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+  &:hover { background: $sand; }
+  @include on-mobile {
+    width: 40px;
+    padding: 0;
+    justify-content: center;
+    span { display: none; }
+  }
+}
+
+// Onglets du chat
+.explorer-chat__tabs {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.5rem 0.75rem 0;
+  border-bottom: 1px solid $line;
+}
+.explorer-chat__tab {
+  @include focus-ring;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin-bottom: -1px;
+  padding: 0.4rem 0.75rem;
+  border-bottom: 2px solid transparent;
+  color: $muted;
+  font-size: 0.875rem;
+  font-weight: 700;
+  text-decoration: none;
+  &:hover { color: $prune; }
+  &.is-active {
+    border-bottom-color: $prune;
+    color: $prune;
+  }
+}
+.explorer-chat__reduce { margin: 0 0 0.25rem auto; }
+.explorer-chat__badge {
+  display: inline-block;
+  padding: 0.1rem 0.6rem;
+  border-radius: 999px;
+  background: rgba($prune, 0.1);
+  color: $prune;
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+// Onglet « Et si… ? » : choisir ce qu'on change
+.explorer-whatif {
+  flex: 1;
+  min-height: 0;
+  padding: 1rem;
+  overflow-y: auto;
+  &__title { margin: 0 0 0.25rem; font-size: 1.05rem; }
+  &__lead { margin: 0 0 0.75rem; color: $muted; font-size: 0.875rem; }
+  &__about {
+    margin: 0 0 0.75rem;
+    padding: 0.4rem 0.7rem;
+    border-radius: 10px;
+    background: $sand;
+    font-size: 0.875rem;
+    i { color: #A0562B; }
+  }
+  &__types { display: flex; flex-direction: column; gap: 0.5rem; margin-bottom: 0.9rem; }
+  &__type {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.6rem;
+    padding: 0.7rem 0.85rem;
+    border: 1px solid $line;
+    border-radius: 12px;
+    background: $cream;
+    cursor: pointer;
+    input { margin-top: 0.25rem; accent-color: $prune; }
+    span { display: flex; flex-direction: column; gap: 0.1rem; }
+    small { color: $muted; font-size: 0.8125rem; }
+    em { color: $muted; font-size: 0.8125rem; }
+    &:hover { border-color: $prune; }
+    &:has(input:checked) { border-color: $prune; background: rgba($prune, 0.06); }
+  }
+}
+
+// Suggestions : une rangée qu'on fait glisser, juste au-dessus du champ (chat_slider_controller.js)
+.explorer-chat__composer {
+  flex: none;
+  .chat-suggest { padding: 0.35rem 1rem 0; }
+  .chat-suggest__toggle,
+  .chat-suggest__title { display: none; }
+  .chat-suggest__questions {
+    display: flex;
+    gap: 0.5rem;
+    overflow-x: auto;
+    padding-bottom: 0.4rem;
+    scroll-snap-type: x mandatory;
+    -webkit-overflow-scrolling: touch;
+  }
+  .chat-suggest__question {
+    display: flex;
+    flex: 0 0 78%;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.55rem 0.75rem;
+    border: 1px solid $line;
+    border-radius: 12px;
+    background: $cream;
+    color: $ink;
+    font-size: 0.85rem;
+    text-align: left;
+    cursor: pointer;
+    scroll-snap-align: start;
+    span { flex: 1; }
+    i { flex: none; color: $prune; }
+    &:hover { border-color: $prune; background: $sand; }
+  }
+}
+
+// Chat réduit : la languette qui le rouvre n'existe que dans cet état
+.explorer__chat-tab { display: none; }
+.explorer.explorer--dock {
+  position: relative;
+  &.is-chat-hidden > .explorer__chat-tab {
+    @include focus-ring;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    position: absolute;
+    z-index: 19;
+    border: 0;
+    background: $prune;
+    color: #FFF;
+    font-weight: 700;
+    cursor: pointer;
+    &:hover { background: $prune-dark; }
+  }
+}
+
+// Ordinateur : le chat glisse hors de l'écran, la carte reprend toute la largeur, la languette est sur le bord droit
+@media (min-width: 992px) {
+  .explorer.explorer--dock:not(.has-max) {
+    > .explorer__chat { transition: transform 0.28s cubic-bezier(0.3, 0.8, 0.3, 1), visibility 0.28s; }
+    &.is-chat-hidden {
+      > .explorer__chat {
+        transform: translateX(calc(100% + 2rem));
+        visibility: hidden;
+        pointer-events: none;
+      }
+      > .explorer__chat-tab {
+        top: 50%;
+        right: 0;
+        transform: translateY(-50%);
+        padding: 1rem 0.7rem;
+        border-radius: 14px 0 0 14px;
+        writing-mode: vertical-rl;
+      }
+      .graph__svg { width: 100%; }
+      .graph__overlay--end,
+      .graph__overlay--bottom { right: 1rem; }
+    }
+  }
+}
+
+// Téléphone : le chat est une feuille posée en bas de l'écran ; réduit, un bouton rond le rouvre
+@media (max-width: 991.98px) {
+  .explorer.explorer--dock {
+    grid-template-areas: "story" "map" "entity";
+    > .explorer__chat {
+      position: fixed;
+      right: 0;
+      bottom: 0;
+      left: 0;
+      z-index: 30;
+      height: 72vh;
+      max-height: calc(100dvh - 5rem);
+      border-radius: 18px 18px 0 0;
+      box-shadow: 0 -12px 40px rgba(46, 26, 36, 0.25);
+      transition: transform 0.28s ease, visibility 0.28s;
+    }
+    &.is-chat-hidden {
+      > .explorer__chat {
+        transform: translateY(100%);
+        visibility: hidden;
+        pointer-events: none;
+      }
+      > .explorer__chat-tab {
+        position: fixed;
+        right: 1rem;
+        bottom: 1rem;
+        z-index: 31;
+        padding: 0.7rem 1.1rem;
+        border-radius: 999px;
+        box-shadow: 0 8px 24px rgba(46, 26, 36, 0.3);
+      }
+    }
+  }
+  .explorer-chat__reduce i { transform: rotate(90deg); } // la feuille se referme vers le bas
+}
+@media (prefers-reduced-motion: reduce) {
+  .explorer.explorer--dock > .explorer__chat { transition: none; }
+}

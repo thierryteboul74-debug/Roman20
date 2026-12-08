@@ -1,17 +1,28 @@
 <%# Chat de l'Explorer : une conversation du chat du livre (même contexte RAG + graphe, mêmes réponses diffusées
     par ChatResponseJob), en version compacte dans le turbo-frame « explorer_chat ».
     Rendu dans la page Explorer (graphs/show), ou par ChatsController#show quand le cadre change de conversation
-    (« Mes questions », « Nouvelle conversation »). Questions de la fiche : pré-remplies ici (explorer_chat_controller.js).
-    Variables : book, chat, messages. %>
+    (« Mes questions », « Nouvelle conversation », onglet « Et si… ? »). Questions de la fiche : pré-remplies ici
+    (explorer_chat_controller.js). Deux onglets : « Discuter » (cette conversation) et « Et si… ? » (histoire alternative).
+    Variables : book, chat, messages ; facultatives : message (champ pré-rempli), questions (suggestions),
+    discussion_chat (conversation de l'onglet « Discuter »). %>
+<% message = local_assigns.fetch(:message) { Message.new } %>
+<% questions = local_assigns.fetch(:questions) { chat.current_suggestions } %>
+<% discussion_chat = local_assigns.fetch(:discussion_chat, chat) %>
 <%= turbo_frame_tag "explorer_chat", class: "explorer-chat", data: {
-      controller: "explorer-chat", action: "graph:opened@window->explorer-chat#promoteCharacter"
+      controller: "explorer-chat",
+      action: "graph:opened@window->explorer-chat#promoteCharacter explorer-chat:promote@window->explorer-chat#promoteCharacter"
     } do %>
   <%= turbo_stream_from chat %>
+  <%= render "chats/tabs", book: book, active: (chat.alternative? ? "whatif" : "discuss"), discussion_chat: discussion_chat %>
   <header class="explorer-chat__head">
     <%# Place du compagnon de lecture sur cet écran (companion_controller.js) %>
     <span class="explorer-chat__companion" data-companion-slot aria-hidden="true"></span>
     <div class="explorer-chat__titles">
-      <h2 class="explorer__title">En parler</h2>
+      <% if chat.alternative? %>
+        <span class="explorer-chat__badge">Version alternative · <%= chat.alteration_label %></span>
+      <% else %>
+        <h2 class="explorer__title">En parler</h2>
+      <% end %>
       <%# Titre donné par l'IA après la première réponse (ChatResponseJob met à jour #chat_title) %>
       <p id="chat_title" class="explorer-chat__subtitle"><%= chat.title unless chat.untitled? %></p>
     </div>
@@ -22,33 +33,47 @@
               title: "Continuer dans le Chat", aria: { label: "Continuer dans le Chat" } do %>
           <i class="fa-solid fa-up-right-from-square" aria-hidden="true"></i>
         <% end %>
-        <%= button_to book_chats_path(book), method: :post, class: "graph__icon",
-              form: { class: "m-0", data: { explorer_new_chat: true } },
-              title: "Nouvelle conversation", aria: { label: "Nouvelle conversation" } do %>
-          <i class="fa-regular fa-pen-to-square" aria-hidden="true"></i>
+        <% unless chat.alternative? %>
+          <%= button_to book_chats_path(book), method: :post, class: "graph__icon",
+                form: { class: "m-0", data: { explorer_new_chat: true } },
+                title: "Nouvelle conversation", aria: { label: "Nouvelle conversation" } do %>
+            <i class="fa-regular fa-pen-to-square" aria-hidden="true"></i>
+          <% end %>
         <% end %>
       <% end %>
       <%= render "graphs/maximize" %>
     </div>
   </header>
 
-  <%# Qui répond (Auteur, Narrateur, Personnage) et anti-spoiler, comme dans le Chat %>
-  <div class="explorer-chat__perspective">
-    <span class="persona-title">Sélection persona</span>
-    <%= render "chats/perspective", chat: chat %>
-  </div>
+  <%# Qui répond (Auteur, Narrateur, Personnage) et anti-spoiler, comme dans le Chat : conversations fidèles au livre
+        seulement ; l'histoire alternative a son propre moteur %>
+  <% unless chat.alternative? %>
+    <div class="explorer-chat__perspective">
+      <span class="persona-title">Sélection persona</span>
+      <%= render "chats/perspective", chat: chat %>
+    </div>
+  <% end %>
 
   <div class="explorer-chat__messages" data-controller="chat-scroll">
     <div id="messages" class="explorer-chat__thread">
       <% if messages.empty? %>
         <p id="welcome" class="explorer-chat__welcome">
-          Une question sur ce que vous explorez ? Posez-la ici, ou choisissez-en une sur la fiche d'un élément.
+          <% if chat.alternative? %>
+            Choisissez un point de départ dans les suggestions, ou écrivez votre idée.
+          <% else %>
+            Une question sur ce que vous explorez ? Posez-la ici, ou choisissez-en une sur la fiche d'un élément.
+          <% end %>
         </p>
       <% end %>
       <%= render partial: "messages/message", collection: messages %>
     </div>
   </div>
 
-  <%= render "messages/form", chat: chat, message: Message.new,
-             busy: messages.last&.role == "assistant" && messages.last.content.blank?, autofocus: false %>
+  <%# Suggestions : une rangée qu'on fait glisser, juste au-dessus du champ (chat_slider_controller.js). Le conteneur
+        #suggestions est remplacé par ChatResponseJob après chaque réponse. %>
+  <div class="explorer-chat__composer" data-controller="chat-suggestions chat-slider">
+    <%= render "chats/suggestions", chat: chat, questions: questions %>
+    <%= render "messages/form", chat: chat, message: message,
+               busy: messages.last&.role == "assistant" && messages.last.content.blank?, autofocus: false %>
+  </div>
 <% end %>

@@ -1,6 +1,6 @@
 <%# Explorer : GET /books/:book_id/graph (components/_graph.scss).
       - en tête, sur toute la largeur : le fil d'Ariane (Bibliothèque › livre, avec le choix d'un autre livre), le bouton
-        « Résumé de l'histoire », puis la frise du récit (une barre par chapitre) pour situer et filtrer l'exploration ;
+        « Résumé de l'histoire » et « Et si… ? », puis la frise du récit (une barre par chapitre) pour situer et filtrer l'exploration ;
       - dessous : la carte de l'univers (graph_controller.js), un chat pour en parler sans quitter la carte
         (chats/_panel, même contexte que le Chat) et la fiche de l'élément choisi ;
       - « Le récit » (résumé du livre ou d'un chapitre) s'ouvre en fenêtre depuis le bouton « Résumé de l'histoire »
@@ -68,11 +68,18 @@
           </div>
         </div>
       </nav>
-      <%# Résumé de l'histoire : ouvre la fenêtre de lecture (story_modal_controller.js) ; icône seule sur téléphone %>
-      <button type="button" class="explorer-top__story" data-action="story-modal#open" aria-haspopup="dialog"
-              title="Lire le résumé du livre ou d'un chapitre">
-        <i class="fa-solid fa-book-open" aria-hidden="true"></i><span>Résumé de l'histoire</span>
-      </button>
+      <div class="explorer-top__actions">
+        <%# Et si… ? : ouvre l'onglet du chat (graph_controller.js#whatIf) ; icône seule sur téléphone %>
+        <button type="button" class="explorer-top__whatif" data-action="graph#whatIf"
+                title="Imaginer une autre trajectoire">
+          <i class="fa-solid fa-wand-magic-sparkles" aria-hidden="true"></i><span>Et si… ?</span>
+        </button>
+        <%# Résumé de l'histoire : ouvre la fenêtre de lecture (story_modal_controller.js) ; icône seule sur téléphone %>
+        <button type="button" class="explorer-top__story" data-action="story-modal#open" aria-haspopup="dialog"
+                title="Lire le résumé du livre ou d'un chapitre">
+          <i class="fa-solid fa-book-open" aria-hidden="true"></i><span>Résumé de l'histoire</span>
+        </button>
+      </div>
     </div>
     <%= render "graphs/strip", chapters: @chapters %>
   </section>
@@ -92,6 +99,12 @@
   <section class="explorer__zone explorer__chat" aria-label="En parler">
     <%= render "chats/panel", book: @book, chat: @chat, messages: @chat.messages.order(:created_at) %>
   </section>
+
+  <%# Chat réduit : une languette sur le bord (bouton en bas sur téléphone) le rouvre ; touche C (explorer_layout_controller.js) %>
+  <button type="button" class="explorer__chat-tab" data-action="explorer-layout#showChat"
+          aria-label="Ouvrir le chat (touche C)" title="Ouvrir le chat (C)">
+    <i class="fa-regular fa-comments" aria-hidden="true"></i><span>Chat</span>
+  </button>
 
   <%# 3. Carte de l'univers : filtres à droite, à la demande ; masquable %>
   <section class="explorer__zone explorer__map graph__pane" id="explorer_map" aria-label="Carte de l'univers">
@@ -147,7 +160,7 @@
     </div>
   </section>
 
- <%# 4. Fiche de l'élément choisi sur la carte (flotte en bas à gauche sur ordinateur) : sa présentation, « Parler
+  <%# 4. Fiche de l'élément choisi sur la carte (flotte en bas à gauche sur ordinateur) : sa présentation, « Parler
          avec… » et les questions à poser. Visible seulement quand un élément est choisi (classe has-entity, graph_controller.js) %>
   <section class="explorer__zone explorer__entity graph__sheet" aria-label="Fiche de l'élément choisi">
     <%= turbo_frame_tag "entity_sheet", data: { graph_target: "sheet", action: "turbo:frame-missing->graph#leave" } %>

@@ -5,17 +5,27 @@ import { Controller } from "@hotwired/stimulus"
 //  - la carte peut être masquée entièrement (bouton de la frise, ou croix posée sur la carte) ; elle réapparaît
 //    d'un clic sur le bouton de la frise, ou d'elle-même quand le lecteur demande à voir quelque chose sur la carte ;
 //  - plein écran d'une zone : elle occupe tout l'écran à côté de la barre latérale ; Échap ou le même bouton revient.
+//  - le chat peut être réduit (bouton « » » du chat, ou touche C) : une languette sur le bord le rouvre. Sur
+//    téléphone, le chat est une feuille posée en bas de l'écran, réduite au départ.
 // Le choix de la carte est retenu dans le navigateur. L'état est porté par des classes (is-map-hidden,
-// has-max / is-max).
+// is-chat-hidden, has-max / is-max).
 const MAP_KEY = "roman.explorerMap" // "hidden" ou ""
 
 export default class extends Controller {
   connect() {
-    // La carte ne se masque plus (retour lecteur : carte fermée, difficile à rouvrir) : on oublie l'ancien choix
-    this.store(MAP_KEY, "")
-    this.setMapHidden(false)
-    this.onKey = (event) => { if (event.key === "Escape" && this.maximized && !document.querySelector("dialog[open]")) this.restore() }
+    this.setMapHidden(this.stored(MAP_KEY) === "hidden")
+    this.onKey = (event) => {
+      if (event.key === "Escape" && this.maximized && !document.querySelector("dialog[open]")) this.restore()
+      if (this.isChatKey(event)) this.toggleChat()
+    }
     document.addEventListener("keydown", this.onKey)
+    // Au chargement, le chat annonce son ouverture (explorer_chat_controller.js) : on n'en tient compte qu'ensuite,
+    // pour que la feuille du téléphone reste réduite au départ
+    this.ready = false
+    requestAnimationFrame(() => {
+      this.ready = true
+      if (window.matchMedia("(max-width: 991.98px)").matches) this.setChatHidden(true)
+    })
   }
 
   disconnect() {
@@ -60,9 +70,32 @@ export default class extends Controller {
     try { localStorage.setItem(key, value) } catch (_) { /* stockage indisponible */ }
   }
 
-  // Le chat reprend ou démarre une conversation : une autre zone en plein écran le masquerait
+  // Le chat reprend ou démarre une conversation : réduit, il se rouvre ; une autre zone en plein écran le masquerait
   expandChat() {
     if (this.maximized && !this.element.querySelector(".explorer__chat.is-max")) this.restore()
+    if (this.ready) this.showChat()
+  }
+
+  // Chat réduit : languette sur le bord (ordinateur) ou bouton en bas (téléphone) ; touche C pour réduire ou rouvrir
+  hideChat() { this.setChatHidden(true) }
+  showChat() { this.setChatHidden(false) }
+  toggleChat() { this.setChatHidden(!this.chatHidden) }
+
+  setChatHidden(hidden) {
+    if (hidden === this.chatHidden) return
+    this.element.classList.toggle("is-chat-hidden", hidden)
+    this.element.querySelector(".explorer__chat")?.toggleAttribute("inert", hidden)
+    this.relayout()
+  }
+
+  get chatHidden() {
+    return this.element.classList.contains("is-chat-hidden")
+  }
+
+  // Touche C, sans modificateur, hors d'un champ de saisie et d'une fenêtre ouverte
+  isChatKey(event) {
+    if (event.key.toLowerCase() !== "c" || event.metaKey || event.ctrlKey || event.altKey) return false
+    return !event.target.closest("input, textarea, select, [contenteditable]") && !document.querySelector("dialog[open]")
   }
 
   // Un élément est choisi sur la carte : sa fiche, sous la carte, doit être visible
