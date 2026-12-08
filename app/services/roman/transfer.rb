@@ -7,7 +7,8 @@
 #   - la version de corpus scellée du graphe actif : texte, chapitres, chunks macro/méso/micro et embeddings ;
 #   - les résumés EN SERVICE de ce corpus (chapitres et synopsis, épisodes macro) : les séries remplacées restent ;
 #   - le graphe actif : extractions, entités, alias, mentions, relations et preuves ;
-#   - le Narrative Backbone actif de ce graphe (format 2) : fiches personnages ;
+#   - le Narrative Backbone actif de ce graphe : fiches personnages (format 2), registre des événements avec
+#     participants et preuves (format 3) ;
 #   - les runs et les appels IA (llm_calls) de ces traitements : traçabilité ET cache (une requête
 #     identique ne sera jamais repayée dans la base d'arrivée).
 # Ne sont PAS exportés : les dépenses (ai_spend_entries, propres au budget de la base d'origine), les graphes,
@@ -19,8 +20,8 @@
 module Roman
   module Transfer
     FORMAT = "roman-book-export".freeze
-    FORMAT_VERSION = 2          # 2 : Narrative Backbone, résumés en service seulement
-    READABLE_VERSIONS = [1, 2].freeze
+    FORMAT_VERSION = 3          # 2 : Narrative Backbone, résumés en service seulement ; 3 : registre des événements
+    READABLE_VERSIONS = [1, 2, 3].freeze
     EXTENSION = ".roman.json.gz".freeze
 
     class Error < StandardError; end

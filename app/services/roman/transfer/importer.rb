@@ -27,8 +27,11 @@ module Roman
                  GraphVersion => "graph_versions", ChunkExtraction => "chunk_extractions", Entity => "entities",
                  EntityAlias => "entity_aliases", EntityMention => "entity_mentions", Relation => "relations",
                  RelationEvidence => "relation_evidences", NarrativeBackbone => "narrative_backbones",
-                 CharacterProfile => "character_profiles" }.freeze
-      OPTIONAL_TABLES = %w[narrative_backbones character_profiles].freeze # absentes des exports au format 1
+                 CharacterProfile => "character_profiles", NarrativeEvent => "narrative_events",
+                 NarrativeParticipant => "narrative_participants", NarrativeEvidence => "narrative_evidences" }.freeze
+      # Absentes des exports au format 1 (backbone narratif) ou 2 (registre des événements).
+      OPTIONAL_TABLES = %w[narrative_backbones character_profiles narrative_events narrative_participants
+                           narrative_evidences].freeze
 
       def self.call(book:, path: nil, data: nil, activate: :auto, log: ->(_msg) {})
         new(data || Transfer.read(path), book, activate, log).call
@@ -132,17 +135,18 @@ module Roman
         added = ActiveRecord::Base.transaction do
           summaries = missing_summaries(corpus)
           import_summaries!(summaries)
-          { summaries: summaries.size, character_profiles: import_backbone!(graph) }
+          { summaries: summaries.size, **import_backbone!(graph) }
         end
         if added.values.all?(&:zero?)
           raise UpToDate, "ce fichier est une ancienne version de « #{@book.title} », déjà présente et remplacée " \
                           "depuis : rien à importer" unless graph.activation_state == "active"
           raise UpToDate, "« #{@book.title} » est déjà à jour : ce PDF est déjà importé, avec les mêmes résumés " \
-                          "et les mêmes fiches personnages"
+                          "et le même backbone narratif"
         end
 
         @backbone&.reload&.promote!
-        @log.call("Mise à jour : #{added[:summaries]} résumés, #{added[:character_profiles]} fiches personnages")
+        @log.call("Mise à jour : #{added[:summaries]} résumés, #{added[:character_profiles]} fiches personnages, " \
+                  "#{added[:narrative_events]} événements")
         stats(graph.reload, mode: "mise à jour").merge(added: added)
       end
 
@@ -160,11 +164,14 @@ module Roman
       end
 
       # Résumés de l'export absents du corpus existant (même niveau, même chapitre ou chunk, même prompt).
+      # Les résumés déjà présents gardent leur identifiant local (cité par les sources des événements).
       def missing_summaries(corpus)
-        present = corpus.corpus_summaries.pluck(:level, :chapter_id, :chunk_id, :prompt_sha256).to_set
+        present = corpus.corpus_summaries.pluck(:level, :chapter_id, :chunk_id, :prompt_sha256, :id)
+                        .to_h { |level, chapter, chunk, sha, id| [[level, chapter, chunk, sha], id] }
         table("corpus_summaries").reject do |row|
-          present.include?([row["level"], map("chapters", row["chapter_id"]), map("chunks", row["chunk_id"]),
-                            row["prompt_sha256"]])
+          id = present[[row["level"], map("chapters", row["chapter_id"]), map("chunks", row["chunk_id"]),
+                        row["prompt_sha256"]]]
+          @ids["corpus_summaries"][row["id"]] = id if id
         end
       end
 
@@ -208,7 +215,7 @@ module Roman
           open_run(run)
           import_calls(run)
           summaries.each do |row|
-            insert(CorpusSummary, row.except("id").merge(
+            @ids["corpus_summaries"][row["id"]] = insert(CorpusSummary, row.except("id").merge(
               "corpus_version_id" => @corpus_id, "pipeline_run_id" => map("pipeline_runs", run_id),
               "chapter_id" => map("chapters", row["chapter_id"]), "chunk_id" => map("chunks", row["chunk_id"]),
               "llm_call_id" => map("llm_calls", row["llm_call_id"])
@@ -268,13 +275,15 @@ module Roman
         GraphVersion.find(graph_id)
       end
 
-      # ---------- Narrative Backbone (format 2) ----------
+      # ---------- Narrative Backbone (formats 2 et 3) ----------
       # Backbone finalisé de l'export, sauf si ce graphe a déjà un backbone finalisé de même empreinte.
       # Retourne le nombre de fiches personnages importées.
+      # Retourne { character_profiles:, narrative_events: } ajoutés (zéros : rien à ajouter).
       def import_backbone!(graph)
         source = table("narrative_backbones").first
-        return 0 unless source
-        return 0 if graph.narrative_backbones.exists?(prompt_sha256: source["prompt_sha256"], status: "finalized")
+        none = { character_profiles: 0, narrative_events: 0 }
+        return none unless source
+        return none if graph.narrative_backbones.exists?(prompt_sha256: source["prompt_sha256"], status: "finalized")
 
         run = runs.fetch(source["pipeline_run_id"])
         open_run(run)
@@ -291,12 +300,42 @@ module Roman
                                  "llm_call_id" => map("llm_calls", row["llm_call_id"]))
         end
         insert_all(CharacterProfile, profiles)
+        events = import_events!(id, graph)
         update(NarrativeBackbone, id, "status" => "consolidating")
         update(NarrativeBackbone, id, source.slice("status", "finalized_at", "updated_at"))
         close_run(run)
         @backbone = NarrativeBackbone.find(id)
-        @log.call("Backbone narratif : #{profiles.size} fiches personnages")
-        profiles.size
+        @log.call("Backbone narratif : #{profiles.size} fiches personnages, #{events} événements")
+        { character_profiles: profiles.size, narrative_events: events }
+      end
+
+      # Registre des événements (format 3) : événements, participants (entités du graphe), preuves (micro-chunks).
+      # Les résumés cités par les sources sont renumérotés ; un résumé non exporté n'y figure plus.
+      def import_events!(backbone_id, graph)
+        events = table("narrative_events")
+        events.each do |row|
+          sources = row["sources"].to_h
+          if sources.key?("summary_ids")
+            sources = sources.merge("summary_ids" => Array(sources["summary_ids"]).filter_map { |s| @ids["corpus_summaries"][s] })
+          end
+          @ids["narrative_events"][row["id"]] = insert(NarrativeEvent, row.except("id").merge(
+            "narrative_backbone_id" => backbone_id, "corpus_version_id" => @corpus_id,
+            "chapter_id" => map("chapters", row["chapter_id"]),
+            "episode_chunk_id" => map("chunks", row["episode_chunk_id"]), "sources" => sources
+          ))
+        end
+        insert_all(NarrativeParticipant, table("narrative_participants").map do |row|
+          row.except("id").merge("narrative_backbone_id" => backbone_id, "graph_version_id" => graph.id,
+                                 "narrative_event_id" => map("narrative_events", row["narrative_event_id"]),
+                                 "entity_id" => map("entities", row["entity_id"]))
+        end)
+        insert_all(NarrativeEvidence, table("narrative_evidences").map do |row|
+          row.except("id").merge("narrative_backbone_id" => backbone_id, "corpus_version_id" => @corpus_id,
+                                 "narrative_event_id" => map("narrative_events", row["narrative_event_id"]),
+                                 "chunk_id" => map("chunks", row["chunk_id"]),
+                                 "llm_call_id" => map("llm_calls", row["llm_call_id"]))
+        end)
+        events.size
       end
 
       # ---------- Runs et appels IA ----------
@@ -355,6 +394,7 @@ module Roman
           graph_version_id: graph.id, graph: "#{graph.status}/#{graph.activation_state}",
           entities: graph.entities.count, relations: graph.relations.count,
           character_profiles: backbone&.character_profiles&.count.to_i,
+          narrative_events: backbone&.narrative_events&.count.to_i,
           llm_calls: LlmCall.where(corpus_version_id: corpus.id).count,
           # true : relancer roman:process sur ce PDF réutilise ce graphe (aucune extraction refaite)
           graph_reusable_by_pipeline: graph.prompt_sha256 ==

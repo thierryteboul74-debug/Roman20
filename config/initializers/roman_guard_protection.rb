@@ -10,7 +10,8 @@
 module RomanGuards
   TABLES = %w[corpus_versions chapters chunks graph_versions chunk_extractions entities entity_aliases
               entity_mentions relations relation_evidences pipeline_runs llm_calls ai_budgets ai_spend_entries
-              corpus_summaries exploration_events answer_records narrative_backbones character_profiles].freeze
+              corpus_summaries exploration_events answer_records narrative_backbones character_profiles
+              narrative_events narrative_participants narrative_evidences].freeze
 
   module AdapterExtension
     def disable_referential_integrity(&)

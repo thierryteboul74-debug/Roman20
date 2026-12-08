@@ -88,6 +88,7 @@
         <% end %>
         <% if policy(:corpus_exploration).show? && @book.active_graph_version %>
           <%= link_to "Chapitres et résumés", book_chapters_path(@book), class: "btn btn-outline-primary" %>
+          <%= link_to "Registre des événements", book_backbone_path(@book), class: "btn btn-outline-primary" %>
         <% end %>
         <% if policy(@book).update? %>
           <%= link_to edit_book_path(@book), class: "btn btn-outline-secondary" do %>

@@ -1887,6 +1887,143 @@ ALTER SEQUENCE public.narrative_backbones_id_seq OWNED BY public.narrative_backb
 
 
 --
+-- Name: narrative_events; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.narrative_events (
+    id bigint NOT NULL,
+    narrative_backbone_id bigint NOT NULL,
+    corpus_version_id bigint NOT NULL,
+    stable_key character varying NOT NULL,
+    title character varying NOT NULL,
+    description text NOT NULL,
+    event_type character varying NOT NULL,
+    chapter_id bigint NOT NULL,
+    episode_chunk_id bigint,
+    episode_chunk_level character varying DEFAULT 'macro'::character varying NOT NULL,
+    narrative_order integer NOT NULL,
+    story_order integer NOT NULL,
+    story_time_label character varying,
+    importance smallint NOT NULL,
+    confidence smallint NOT NULL,
+    validation_status character varying DEFAULT 'proposed'::character varying NOT NULL,
+    sources jsonb DEFAULT '{}'::jsonb NOT NULL,
+    branching_score numeric(6,2),
+    branching_factors jsonb DEFAULT '{}'::jsonb NOT NULL,
+    created_at timestamp(6) without time zone NOT NULL,
+    updated_at timestamp(6) without time zone NOT NULL,
+    CONSTRAINT narrative_events_confidence_range CHECK (((confidence >= 0) AND (confidence <= 100))),
+    CONSTRAINT narrative_events_description_length CHECK (((char_length(btrim(description)) >= 3) AND (char_length(btrim(description)) <= 1500))),
+    CONSTRAINT narrative_events_episode_is_macro CHECK (((episode_chunk_level)::text = 'macro'::text)),
+    CONSTRAINT narrative_events_importance_range CHECK (((importance >= 1) AND (importance <= 5))),
+    CONSTRAINT narrative_events_orders_positive CHECK (((narrative_order >= 1) AND (story_order >= 1))),
+    CONSTRAINT narrative_events_stable_key_format CHECK ((((stable_key)::text ~ '^[a-z0-9]+(-[a-z0-9]+)*$'::text) AND (char_length((stable_key)::text) <= 80))),
+    CONSTRAINT narrative_events_status_values CHECK (((validation_status)::text = ANY ((ARRAY['proposed'::character varying, 'verified'::character varying, 'rejected'::character varying, 'human_validated'::character varying])::text[]))),
+    CONSTRAINT narrative_events_time_label_length CHECK (((story_time_label IS NULL) OR (char_length((story_time_label)::text) <= 120))),
+    CONSTRAINT narrative_events_title_length CHECK (((char_length(btrim((title)::text)) >= 3) AND (char_length(btrim((title)::text)) <= 200))),
+    CONSTRAINT narrative_events_type_values CHECK (((event_type)::text = ANY ((ARRAY['decision'::character varying, 'encounter'::character varying, 'revelation'::character varying, 'conflict'::character varying, 'journey'::character varying, 'obstacle'::character varying, 'action'::character varying, 'state'::character varying, 'resolution'::character varying])::text[])))
+);
+
+
+--
+-- Name: narrative_events_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.narrative_events_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: narrative_events_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.narrative_events_id_seq OWNED BY public.narrative_events.id;
+
+
+--
+-- Name: narrative_evidences; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.narrative_evidences (
+    id bigint NOT NULL,
+    narrative_backbone_id bigint NOT NULL,
+    corpus_version_id bigint NOT NULL,
+    narrative_event_id bigint NOT NULL,
+    chunk_id bigint NOT NULL,
+    chunk_level character varying DEFAULT 'micro'::character varying NOT NULL,
+    quote text NOT NULL,
+    start_char integer NOT NULL,
+    end_char integer NOT NULL,
+    verdict character varying NOT NULL,
+    llm_call_id bigint,
+    created_at timestamp(6) without time zone NOT NULL,
+    updated_at timestamp(6) without time zone NOT NULL,
+    CONSTRAINT narrative_evidences_chunk_is_micro CHECK (((chunk_level)::text = 'micro'::text)),
+    CONSTRAINT narrative_evidences_offsets CHECK (((start_char >= 0) AND (end_char > start_char) AND ((end_char - start_char) = char_length(quote)))),
+    CONSTRAINT narrative_evidences_verdict_values CHECK (((verdict)::text = ANY ((ARRAY['supported'::character varying, 'contradicted'::character varying])::text[])))
+);
+
+
+--
+-- Name: narrative_evidences_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.narrative_evidences_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: narrative_evidences_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.narrative_evidences_id_seq OWNED BY public.narrative_evidences.id;
+
+
+--
+-- Name: narrative_participants; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.narrative_participants (
+    id bigint NOT NULL,
+    narrative_backbone_id bigint NOT NULL,
+    narrative_event_id bigint NOT NULL,
+    graph_version_id bigint NOT NULL,
+    entity_id bigint NOT NULL,
+    role character varying NOT NULL,
+    created_at timestamp(6) without time zone NOT NULL,
+    updated_at timestamp(6) without time zone NOT NULL,
+    CONSTRAINT narrative_participants_role_values CHECK (((role)::text = ANY ((ARRAY['agent'::character varying, 'patient'::character varying, 'witness'::character varying, 'location'::character varying, 'object'::character varying])::text[])))
+);
+
+
+--
+-- Name: narrative_participants_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.narrative_participants_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: narrative_participants_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.narrative_participants_id_seq OWNED BY public.narrative_participants.id;
+
+
+--
 -- Name: notifications; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -2897,6 +3034,27 @@ ALTER TABLE ONLY public.narrative_backbones ALTER COLUMN id SET DEFAULT nextval(
 
 
 --
+-- Name: narrative_events id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.narrative_events ALTER COLUMN id SET DEFAULT nextval('public.narrative_events_id_seq'::regclass);
+
+
+--
+-- Name: narrative_evidences id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.narrative_evidences ALTER COLUMN id SET DEFAULT nextval('public.narrative_evidences_id_seq'::regclass);
+
+
+--
+-- Name: narrative_participants id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.narrative_participants ALTER COLUMN id SET DEFAULT nextval('public.narrative_participants_id_seq'::regclass);
+
+
+--
 -- Name: notifications id; Type: DEFAULT; Schema: public; Owner: -
 --
 
@@ -3291,6 +3449,30 @@ ALTER TABLE ONLY public.narrative_backbones
 
 
 --
+-- Name: narrative_events narrative_events_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.narrative_events
+    ADD CONSTRAINT narrative_events_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: narrative_evidences narrative_evidences_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.narrative_evidences
+    ADD CONSTRAINT narrative_evidences_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: narrative_participants narrative_participants_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.narrative_participants
+    ADD CONSTRAINT narrative_participants_pkey PRIMARY KEY (id);
+
+
+--
 -- Name: notifications notifications_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -3486,6 +3668,34 @@ CREATE INDEX idx_on_corpus_version_id_level_position_ffa426ff12 ON public.corpus
 --
 
 CREATE UNIQUE INDEX idx_on_narrative_backbone_id_entity_id_83ac9c2096 ON public.character_profiles USING btree (narrative_backbone_id, entity_id);
+
+
+--
+-- Name: idx_on_narrative_backbone_id_narrative_order_e97437f921; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX idx_on_narrative_backbone_id_narrative_order_e97437f921 ON public.narrative_events USING btree (narrative_backbone_id, narrative_order);
+
+
+--
+-- Name: idx_on_narrative_backbone_id_story_order_b30bdd479c; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX idx_on_narrative_backbone_id_story_order_b30bdd479c ON public.narrative_events USING btree (narrative_backbone_id, story_order);
+
+
+--
+-- Name: idx_on_narrative_event_id_chunk_id_start_char_038c59ffda; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX idx_on_narrative_event_id_chunk_id_start_char_038c59ffda ON public.narrative_evidences USING btree (narrative_event_id, chunk_id, start_char);
+
+
+--
+-- Name: idx_on_narrative_event_id_entity_id_role_9bc0c34b1a; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX idx_on_narrative_event_id_entity_id_role_9bc0c34b1a ON public.narrative_participants USING btree (narrative_event_id, entity_id, role);
 
 
 --
@@ -4084,6 +4294,13 @@ CREATE INDEX index_narrative_backbones_on_graph_version_id ON public.narrative_b
 
 
 --
+-- Name: index_narrative_backbones_on_id_and_corpus_version_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX index_narrative_backbones_on_id_and_corpus_version_id ON public.narrative_backbones USING btree (id, corpus_version_id);
+
+
+--
 -- Name: index_narrative_backbones_on_id_and_graph_version_id; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -4102,6 +4319,69 @@ CREATE UNIQUE INDEX index_narrative_backbones_on_pipeline_run_id ON public.narra
 --
 
 CREATE UNIQUE INDEX index_narrative_backbones_one_active_per_book ON public.narrative_backbones USING btree (book_id) WHERE ((activation_state)::text = 'active'::text);
+
+
+--
+-- Name: index_narrative_events_on_chapter_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_narrative_events_on_chapter_id ON public.narrative_events USING btree (chapter_id);
+
+
+--
+-- Name: index_narrative_events_on_episode_chunk_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_narrative_events_on_episode_chunk_id ON public.narrative_events USING btree (episode_chunk_id);
+
+
+--
+-- Name: index_narrative_events_on_id_and_narrative_backbone_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX index_narrative_events_on_id_and_narrative_backbone_id ON public.narrative_events USING btree (id, narrative_backbone_id);
+
+
+--
+-- Name: index_narrative_events_on_narrative_backbone_id_and_stable_key; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX index_narrative_events_on_narrative_backbone_id_and_stable_key ON public.narrative_events USING btree (narrative_backbone_id, stable_key);
+
+
+--
+-- Name: index_narrative_evidences_on_chunk_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_narrative_evidences_on_chunk_id ON public.narrative_evidences USING btree (chunk_id);
+
+
+--
+-- Name: index_narrative_evidences_on_llm_call_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_narrative_evidences_on_llm_call_id ON public.narrative_evidences USING btree (llm_call_id);
+
+
+--
+-- Name: index_narrative_evidences_on_narrative_backbone_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_narrative_evidences_on_narrative_backbone_id ON public.narrative_evidences USING btree (narrative_backbone_id);
+
+
+--
+-- Name: index_narrative_participants_on_graph_version_id_and_entity_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_narrative_participants_on_graph_version_id_and_entity_id ON public.narrative_participants USING btree (graph_version_id, entity_id);
+
+
+--
+-- Name: index_narrative_participants_on_narrative_backbone_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_narrative_participants_on_narrative_backbone_id ON public.narrative_participants USING btree (narrative_backbone_id);
 
 
 --
@@ -4771,6 +5051,60 @@ ALTER TABLE public.narrative_backbones ENABLE ALWAYS TRIGGER narrative_backbones
 
 
 --
+-- Name: narrative_events narrative_events_guard; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER narrative_events_guard BEFORE INSERT OR DELETE OR UPDATE ON public.narrative_events FOR EACH ROW EXECUTE FUNCTION public.roman_guard_narrative_child();
+
+ALTER TABLE public.narrative_events ENABLE ALWAYS TRIGGER narrative_events_guard;
+
+
+--
+-- Name: narrative_events narrative_events_no_truncate; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER narrative_events_no_truncate BEFORE TRUNCATE ON public.narrative_events FOR EACH STATEMENT EXECUTE FUNCTION public.roman_forbid_truncate();
+
+ALTER TABLE public.narrative_events ENABLE ALWAYS TRIGGER narrative_events_no_truncate;
+
+
+--
+-- Name: narrative_evidences narrative_evidences_guard; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER narrative_evidences_guard BEFORE INSERT OR DELETE OR UPDATE ON public.narrative_evidences FOR EACH ROW EXECUTE FUNCTION public.roman_guard_narrative_child();
+
+ALTER TABLE public.narrative_evidences ENABLE ALWAYS TRIGGER narrative_evidences_guard;
+
+
+--
+-- Name: narrative_evidences narrative_evidences_no_truncate; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER narrative_evidences_no_truncate BEFORE TRUNCATE ON public.narrative_evidences FOR EACH STATEMENT EXECUTE FUNCTION public.roman_forbid_truncate();
+
+ALTER TABLE public.narrative_evidences ENABLE ALWAYS TRIGGER narrative_evidences_no_truncate;
+
+
+--
+-- Name: narrative_participants narrative_participants_guard; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER narrative_participants_guard BEFORE INSERT OR DELETE OR UPDATE ON public.narrative_participants FOR EACH ROW EXECUTE FUNCTION public.roman_guard_narrative_child();
+
+ALTER TABLE public.narrative_participants ENABLE ALWAYS TRIGGER narrative_participants_guard;
+
+
+--
+-- Name: narrative_participants narrative_participants_no_truncate; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER narrative_participants_no_truncate BEFORE TRUNCATE ON public.narrative_participants FOR EACH STATEMENT EXECUTE FUNCTION public.roman_forbid_truncate();
+
+ALTER TABLE public.narrative_participants ENABLE ALWAYS TRIGGER narrative_participants_no_truncate;
+
+
+--
 -- Name: pipeline_runs pipeline_runs_guard; Type: TRIGGER; Schema: public; Owner: -
 --
 
@@ -5094,6 +5428,86 @@ ALTER TABLE ONLY public.narrative_backbones
 
 ALTER TABLE ONLY public.narrative_backbones
     ADD CONSTRAINT fk_narrative_backbones_pipeline_run FOREIGN KEY (corpus_version_id, pipeline_run_id, run_kind) REFERENCES public.pipeline_runs(corpus_version_id, id, kind);
+
+
+--
+-- Name: narrative_events fk_narrative_events_backbone; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.narrative_events
+    ADD CONSTRAINT fk_narrative_events_backbone FOREIGN KEY (narrative_backbone_id, corpus_version_id) REFERENCES public.narrative_backbones(id, corpus_version_id);
+
+
+--
+-- Name: narrative_events fk_narrative_events_chapter; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.narrative_events
+    ADD CONSTRAINT fk_narrative_events_chapter FOREIGN KEY (corpus_version_id, chapter_id) REFERENCES public.chapters(corpus_version_id, id);
+
+
+--
+-- Name: narrative_events fk_narrative_events_episode; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.narrative_events
+    ADD CONSTRAINT fk_narrative_events_episode FOREIGN KEY (corpus_version_id, episode_chunk_id, episode_chunk_level) REFERENCES public.chunks(corpus_version_id, id, level);
+
+
+--
+-- Name: narrative_evidences fk_narrative_evidences_backbone; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.narrative_evidences
+    ADD CONSTRAINT fk_narrative_evidences_backbone FOREIGN KEY (narrative_backbone_id, corpus_version_id) REFERENCES public.narrative_backbones(id, corpus_version_id);
+
+
+--
+-- Name: narrative_evidences fk_narrative_evidences_chunk; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.narrative_evidences
+    ADD CONSTRAINT fk_narrative_evidences_chunk FOREIGN KEY (corpus_version_id, chunk_id, chunk_level) REFERENCES public.chunks(corpus_version_id, id, level);
+
+
+--
+-- Name: narrative_evidences fk_narrative_evidences_event; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.narrative_evidences
+    ADD CONSTRAINT fk_narrative_evidences_event FOREIGN KEY (narrative_event_id, narrative_backbone_id) REFERENCES public.narrative_events(id, narrative_backbone_id);
+
+
+--
+-- Name: narrative_evidences fk_narrative_evidences_llm_call; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.narrative_evidences
+    ADD CONSTRAINT fk_narrative_evidences_llm_call FOREIGN KEY (llm_call_id) REFERENCES public.llm_calls(id);
+
+
+--
+-- Name: narrative_participants fk_narrative_participants_backbone; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.narrative_participants
+    ADD CONSTRAINT fk_narrative_participants_backbone FOREIGN KEY (narrative_backbone_id, graph_version_id) REFERENCES public.narrative_backbones(id, graph_version_id);
+
+
+--
+-- Name: narrative_participants fk_narrative_participants_entity; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.narrative_participants
+    ADD CONSTRAINT fk_narrative_participants_entity FOREIGN KEY (graph_version_id, entity_id) REFERENCES public.entities(graph_version_id, id);
+
+
+--
+-- Name: narrative_participants fk_narrative_participants_event; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.narrative_participants
+    ADD CONSTRAINT fk_narrative_participants_event FOREIGN KEY (narrative_event_id, narrative_backbone_id) REFERENCES public.narrative_events(id, narrative_backbone_id);
 
 
 --
@@ -5463,6 +5877,7 @@ ALTER TABLE ONLY public.relations
 SET search_path TO "$user", public;
 
 INSERT INTO "schema_migrations" (version) VALUES
+('20261208140000'),
 ('20261208100100'),
 ('20261208100000'),
 ('20261207124938'),

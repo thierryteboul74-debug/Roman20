@@ -66,6 +66,8 @@ Rails.application.routes.draw do
     resources :passages, only: [:show]   # texte intégral d'un passage (tiroir des sources)
     resources :summaries, only: [:show]  # résumé détaillé (tiroir des sources)
     resources :facts, only: [:show]      # fait du graphe et ses citations (tiroir des sources)
+    # Narrative Backbone : inspection interne du registre des événements (administrateurs, jamais montrée aux lecteurs)
+    resource :backbone, only: [:show]
 
     # Roman 2.0 : graphe des personnages et des lieux (données JSON : api/v1/works/:id/graph)
     resource :graph, only: [:show]

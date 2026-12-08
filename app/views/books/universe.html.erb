@@ -285,6 +285,10 @@
                 book_chapters_path(@book),
                 class: "btn btn-outline-primary" %>
 
+          <%= link_to "Registre des événements",
+                book_backbone_path(@book),
+                class: "btn btn-outline-primary" %>
+
         <% end %>
 
         <% if can_edit_book %>
