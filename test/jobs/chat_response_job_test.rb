@@ -46,7 +46,7 @@ class ChatResponseJobTest < ActiveSupport::TestCase
     assert_equal "computed", AnswerRecordUse.find_by!(message_id: answer.id).kind
   end
 
-  test "la question rejoint le journal d'exploration : « Mon exploration » et fiches du graphe" do
+  test "la question enrichit le parcours du lecteur et les fiches du graphe" do
     chat = new_chat
     answer = ask(chat, "Qui est Passepartout ?")
     event = ExplorationEvent.find_by!(chat: chat, kind: "question_asked")

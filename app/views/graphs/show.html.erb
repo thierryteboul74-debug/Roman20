@@ -10,7 +10,6 @@
     En haut à gauche de la carte : seulement son titre et le bouton « Filtres ». « Mon parcours » est le premier bouton
     de la colonne de droite (avec zoom et recentrage) ; son message s'affiche en bas de la carte.
     La carte ne se masque plus. Plein écran d'une zone : explorer_layout_controller.js.
-    « Mon exploration » et « Mes questions » sont dans la barre latérale (explorations/_sidebar) ;
     les filtres s'ouvrent à la demande, depuis le bouton « Filtres » sous le titre de la carte. %>
 <% content_for :title, "#{@book.title} : explorer" %>
 <% content_for :head do %>
@@ -117,11 +116,6 @@
     </svg>
     <div class="graph__overlay graph__overlay--start">
       <div class="graph__heading">
-        <%# Téléphone : « Mon exploration » et « Mes questions » s'ouvrent en tiroir %>
-        <button type="button" class="graph__icon graph__open-sidebar" data-controller="history-drawer"
-                data-action="history-drawer#toggle" aria-label="Mon exploration" aria-controls="nav_exploration">
-          <i class="fa-solid fa-route" aria-hidden="true"></i>
-        </button>
         <h1 class="explorer__title">Carte de l'univers</h1>
         <%# État du chargement : lu par les lecteurs d'écran seulement (graph_controller.js) %>
         <span class="graph__status visually-hidden" data-graph-target="status" role="status">Chargement…</span>
@@ -167,4 +161,5 @@
     <%= turbo_frame_tag "entity_sheet", data: { graph_target: "sheet", action: "turbo:frame-missing->graph#leave" } %>
   </section>
 </div>
+<%= render "explorations/tracking", book: @book %>
 <%= render "shared/source_drawer" %>

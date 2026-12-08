@@ -458,135 +458,6 @@ $sidebar-width: var(--sidebar-width, 240px);
   }
 }
 
-// ---------- Historique des conversations
-
-.nav-history {
-  margin: 0.35rem 0 0.5rem 1.6rem;
-  padding-left: 0.6rem;
-  border-left: 1px solid $line;
-
-  &__head {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-  }
-
-  &__title {
-    font-size: 0.72rem;
-    font-weight: 700;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-    color: $muted;
-  }
-
-  &__close {
-    display: none;
-  }
-
-  &__period {
-    margin: 0.6rem 0 0.2rem;
-    color: $muted;
-    font-size: 0.7rem;
-    font-weight: 600;
-  }
-
-  &__list {
-    display: flex;
-    flex-direction: column;
-    gap: 0.1rem;
-    margin: 0;
-    padding: 0;
-    list-style: none;
-  }
-
-  &__item {
-    display: flex;
-    align-items: center;
-    gap: 0.25rem;
-    padding: 0.35rem 0.25rem 0.35rem 0.5rem;
-    border-radius: 8px;
-
-    &:hover,
-    &.is-active {
-      background: $sand;
-    }
-
-    &:hover .nav-history__delete,
-    &.is-active .nav-history__delete {
-      opacity: 1;
-    }
-  }
-
-  &__link {
-    flex: 1;
-    min-width: 0;
-    color: $ink;
-    text-decoration: none;
-
-    &:hover {
-      color: $ink;
-    }
-
-    @include focus-ring;
-  }
-
-  &__item-title,
-  &__preview {
-    display: block;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-
-  &__item-title {
-    font-size: 0.82rem;
-    font-weight: 600;
-  }
-
-  &__item.is-active &__item-title {
-    color: $prune;
-  }
-
-  &__preview {
-    color: $muted;
-    font-size: 0.74rem;
-  }
-
-  &__delete {
-    flex: none;
-    width: 26px;
-    height: 26px;
-    border: 0;
-    border-radius: 6px;
-    background: none;
-    color: $muted;
-    font-size: 0.75rem;
-    opacity: 0;
-    transition: opacity 0.15s, color 0.15s;
-
-    @include focus-ring;
-
-    &:focus-visible {
-      opacity: 1;
-    }
-
-    &:hover {
-      background: $surface;
-      color: $danger-ink;
-    }
-  }
-
-  form {
-    margin: 0;
-  }
-
-  &__empty {
-    margin: 0.4rem 0 0;
-    color: $muted;
-    font-size: 0.78rem;
-  }
-}
-
 // ---------- Ordinateur : colonne repliée en mini-barre d'icônes
 
 @media (min-width: 768px) {
@@ -613,7 +484,6 @@ $sidebar-width: var(--sidebar-width, 240px);
     .app-navbar--side .app-navbar__tab > span,
     .app-navbar__greeting,
     .app-navbar__resize,
-    .nav-history,
     #nav_analyses {
       display: none;
     }
@@ -686,52 +556,6 @@ $sidebar-width: var(--sidebar-width, 240px);
     .toast-region {
       left: 76px;
     }
-  }
-}
-
-// ---------- Téléphone : l'historique s'ouvre en tiroir
-
-@include on-mobile {
-  .nav-history {
-    position: fixed;
-    top: 0;
-    bottom: 0;
-    left: 0;
-    z-index: 3200;
-    width: 85%;
-    max-width: 320px;
-    margin: 0;
-    padding: 1.25rem 1rem;
-    border: 0;
-    background: $surface;
-    box-shadow: 0 0 40px rgba($ink, 0.18);
-    overflow-y: auto;
-    transform: translateX(-105%);
-    transition: transform 0.2s ease;
-
-    &__close {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      width: 36px;
-      height: 36px;
-      border: 1px solid $line;
-      border-radius: 10px;
-      background: $surface;
-      color: $muted;
-    }
-
-    &__title {
-      font-size: 0.85rem;
-    }
-
-    &__delete {
-      opacity: 0.55;
-    }
-  }
-
-  html.history-open .nav-history {
-    transform: none;
   }
 }
 

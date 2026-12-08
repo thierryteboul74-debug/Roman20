@@ -186,7 +186,6 @@ $explorer-gap: 1.5rem;
     list-style: none;
     &::-webkit-details-marker { display: none; }
   }
-  &__open-sidebar { display: none; }
   &__heading {
     display: flex;
     align-items: center;
@@ -215,7 +214,6 @@ $explorer-gap: 1.5rem;
     }
   }
   @include on-mobile {
-    &__open-sidebar { display: inline-flex; }
     &__status { display: none; }
     &__heading { flex-wrap: wrap; padding-right: 0; }
   }
@@ -440,59 +438,7 @@ $explorer-gap: 1.5rem;
     stroke-width: 12px;
   }
 }
-// « Mon exploration » : sous-menu de la barre latérale (explorations/show). Progression en %, interrupteur du
-// parcours, « Mes questions » repliées.
-.exploration {
-  font-size: 0.8125rem;
-  &__progress {
-    margin: 0.5rem 0 0.6rem;
-    color: $muted;
-    strong { color: $prune; font-size: 1rem; }
-  }
-  &__questions {
-    margin-top: 0.9rem;
-    > summary {
-      display: flex;
-      align-items: center;
-      gap: 0.4rem;
-      cursor: pointer;
-      list-style: none;
-      &::-webkit-details-marker { display: none; }
-      &::after { // chevron
-        content: "";
-        width: 6px;
-        height: 6px;
-        margin: 0 0.3rem 0.2rem auto;
-        border-right: 1.5px solid $muted;
-        border-bottom: 1.5px solid $muted;
-        transform: rotate(45deg);
-        transition: transform 0.15s;
-      }
-      @include focus-ring;
-    }
-    &[open] > summary::after { margin-bottom: -0.15rem; transform: rotate(225deg); }
-    .nav-history__list { margin-top: 0.4rem; }
-  }
-  &__count {
-    min-width: 1.4rem;
-    padding: 0 0.4rem;
-    border-radius: 999px;
-    background: $sand;
-    color: $prune;
-    font-size: 0.7rem;
-    font-weight: 700;
-    text-align: center;
-  }
-  .nav-history__button {
-    display: block;
-    width: 100%;
-    padding: 0;
-    border: 0;
-    background: none;
-    text-align: left;
-  }
-  form:has(.nav-history__button) { flex: 1; min-width: 0; }
-}
+
 // Interrupteur (barre latérale) : piste et curseur aux couleurs de la charte
 .nav-switch {
   display: flex;
@@ -571,7 +517,7 @@ $explorer-gap: 1.5rem;
     list-style: none;
     &::-webkit-details-marker { display: none; }
     h3 { margin: 0; }
-    // Chevron, comme « Mes questions »
+    // Chevron d'ouverture et de fermeture
     &::after {
       content: "";
       width: 7px;
@@ -930,7 +876,7 @@ $explorer-gap: 1.5rem;
     font-size: 0.8125rem;
   }
 }
-// Question proposée sur une fiche ou dans « Mon exploration » : ouvre le chat du livre
+// Question proposée sur une fiche : ouvre le chat du livre
 .graph-question {
   @include surface-card;
   @include focus-ring;
@@ -1248,20 +1194,4 @@ body:has(.explorer.has-max):not(:has(.explorer__chat.is-max)) .companion { displ
   font-size: 0.8125rem;
   white-space: nowrap;
   input:focus-visible + .nav-switch__track { outline: 3px solid rgba($prune, 0.35); outline-offset: 2px; }
-}
-// « Effacer mon parcours » (barre latérale) : discret, avertissement avant l'effacement
-.exploration__reset {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.45rem;
-  margin: 0.15rem 0 0.6rem;
-  padding: 0.2rem 0;
-  border: 0;
-  background: none;
-  color: $muted;
-  font-size: 0.8125rem;
-  cursor: pointer;
-  i { color: #B3261E; font-size: 1rem; }
-  &:hover { color: $danger-ink; }
-  @include focus-ring;
 }
