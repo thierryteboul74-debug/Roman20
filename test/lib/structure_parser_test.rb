@@ -408,7 +408,35 @@ class StructureParserTest < ActiveSupport::TestCase
     assert_equal "text", segment_pages(pages)[:source]
   end
 
+  test "Les Deux Tours (VF) : « CHAPITRE TROIS » en toutes lettres, intitulé sur la ligne suivante, sous LIVRE III / IV" do
+    sections = parse_pages([
+      "LIVRE III\n\nCHAPITRE PREMIER\n\nLE DÉPART DE BOROMIR\n\n#{PROSE}",
+      "CHAPITRE DEUX\n\nLES CAVALIERS DE ROHAN\n\n#{PROSE}",
+      "CHAPITRE TROIS\n\nL’OUROUK-HAI\n\n#{PROSE}",
+      "CHAPITRE QUATRE\n\nSYLVEBARBE\n\n#{PROSE}",
+      "LIVRE IV\n\nCHAPITRE PREMIER\n\nL’APPRIVOISEMENT DE SMÉAGOL\n\n#{PROSE}",
+      "CHAPITRE DEUX\n\nLA TRAVERSÉE DES MARAIS\n\n#{PROSE}",
+      "CHAPITRE ONZE\n\nLE PALANTIR\n\n#{PROSE}"
+    ])
+
+    assert_equal ["LIVRE III", "CHAPITRE PREMIER — LE DÉPART DE BOROMIR", "CHAPITRE DEUX — LES CAVALIERS DE ROHAN",
+                  "CHAPITRE TROIS — L’OUROUK-HAI", "CHAPITRE QUATRE — SYLVEBARBE", "LIVRE IV",
+                  "CHAPITRE PREMIER — L’APPRIVOISEMENT DE SMÉAGOL", "CHAPITRE DEUX — LA TRAVERSÉE DES MARAIS",
+                  "CHAPITRE ONZE — LE PALANTIR"],
+                 sections.map { |s| s[:title] }
+    assert_equal [0, 0, 0, 0], sections[1..4].map { |s| s[:parent_index] }
+    assert_equal [5, 5, 5], sections[6..8].map { |s| s[:parent_index] }
+  end
+
+  test "un numéro romain n'est jamais vide : « CHAPITRE DERNIER » n'est pas lu « CHAPITRE » + « DERNIER »" do
+    pattern = RomanPipeline::StructureParser::CHAPTER_WORD
+    assert_equal %w[DEUX XIV 12 One], ["CHAPITRE DEUX", "Chapter XIV: The Return", "CHAPTER 12", "Chapter One"]
+      .map { |line| line.match(pattern)[:number] }
+    assert_nil "CHAPITRE DERNIER".match(pattern)
+    assert_nil "CHAPITRE IIII".match(pattern)
+  end
+
   test "la version du découpage change (les corpus découpés avant restent identifiables)" do
-    assert_equal "section-boundaries/6", RomanPipeline::StructureParser::VERSION
+    assert_equal "section-boundaries/7", RomanPipeline::StructureParser::VERSION
   end
 end
