@@ -2,8 +2,7 @@ import { Controller } from "@hotwired/stimulus"
 
 // Barre latérale (connecté) :
 // - ordinateur : réduction et redimensionnement mémorisés ;
-// - téléphone : menu burger et tiroir latéral ;
-// - historique des conversations : tiroir indépendant.
+// - téléphone : menu burger et tiroir latéral.
 
 const KEY = "roman.navCollapsed"
 const WIDTH_KEY = "roman.navWidth"
@@ -15,7 +14,6 @@ export default class extends Controller {
   static targets = ["resize"]
 
   connect() {
-    document.documentElement.classList.remove("history-open")
     document.documentElement.classList.remove("nav-mobile-open")
 
     this.burger = document.getElementById("nav-mobile-burger")
@@ -59,7 +57,6 @@ export default class extends Controller {
   openMobile() {
     if (!this.mobileMedia.matches) return
 
-    document.documentElement.classList.remove("history-open")
     document.documentElement.classList.add("nav-mobile-open")
 
     this.burger?.setAttribute("aria-expanded", "true")
@@ -82,11 +79,6 @@ export default class extends Controller {
   onKeydown(event) {
     if (event.key !== "Escape") return
 
-    if (document.documentElement.classList.contains("history-open")) {
-      this.closeHistory()
-      return
-    }
-
     if (document.documentElement.classList.contains("nav-mobile-open")) {
       this.closeMobile()
     }
@@ -94,12 +86,10 @@ export default class extends Controller {
 
   onScreenChange() {
     this.closeMobile(false)
-    this.closeHistory()
   }
 
   beforeCache() {
     this.closeMobile(false)
-    this.closeHistory()
   }
 
   // ---------- Réduction de la colonne sur ordinateur
@@ -200,12 +190,6 @@ export default class extends Controller {
     } catch (_) {
       /* stockage indisponible */
     }
-  }
-
-  // ---------- Historique des conversations
-
-  closeHistory() {
-    document.documentElement.classList.remove("history-open")
   }
 
   // ---------- Accessibilité du bouton desktop

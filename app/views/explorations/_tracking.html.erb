@@ -1,0 +1,23 @@
+<%# Roman 2.0 : suivi invisible des activités du lecteur sur la carte.
+    Alimente l'historique du roman et la fonctionnalité « Mon parcours ». %>
+
+<div hidden
+     data-controller="exploration"
+     data-exploration-url-value="<%= api_v1_work_exploration_path(book) %>"
+     data-action="graph:opened@window->exploration#opened
+                  graph:expanded@window->exploration#expanded
+                  graph:linked@window->exploration#linked
+                  graph:quoted@window->exploration#quote
+                  graph:trail@window->exploration#toggle
+                  book-strip:change@window->exploration#chapters
+                  graph:ready@window->exploration#share
+                  book-strip:ready@window->exploration#share
+                  pageshow@window->exploration#restored
+                  explorer-chat:answered@window->exploration#refresh">
+
+  <%= turbo_frame_tag "exploration",
+        src: book_exploration_path(book),
+        target: "_top",
+        data: { exploration_target: "frame" } %>
+
+</div>

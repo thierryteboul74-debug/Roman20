@@ -131,18 +131,9 @@ module RomanGuideHelper
       title: "Explorer l'univers",
       intro: "La carte du livre : chaque point est un personnage, un lieu ou un objet, chaque trait un lien entre eux.",
       items: [
-        { what: "Découvrir un personnage ou un lieu", how: "Clique sur son nom dans la carte : sa fiche s'ouvre à côté, avec ce que le livre dit de lui." },
+        { what: "Découvrir un personnage ou un lieu", how: "Clique sur son nom dans la carte pour ouvrir sa fiche. Utilise « Filtres » pour choisir les éléments affichés." },
         { what: "Voyager dans le récit", how: "« Voyage au fil du récit » : choisis un chapitre pour voir la carte à cette étape de l'histoire." },
-        { what: "Choisir ce que tu vois", how: "L'icône « Filtres » sur la carte : n'affiche que les personnages, les lieux ou les liens qui t'intéressent." }
-      ]
-    },
-    "explorations#show" => {
-      title: "Mon parcours",
-      intro: "Le résumé de ton exploration : ce que tu as ouvert et ce que tu as demandé.",
-      items: [
-        { what: "Revoir tes découvertes", how: "Les fiches que tu as ouvertes s'affichent ici, dans l'ordre." },
-        { what: "Retrouver une question", how: "La rubrique « Mes questions » rassemble toutes tes questions sur ce livre." },
-        { what: "Continuer", how: "Retourne sur la carte de l'univers pour ouvrir d'autres fiches." }
+        { what: "Retrouver tes découvertes", how: "Active « Mon parcours » sur la carte pour visualiser les éléments déjà explorés. Retrouve tes activités dans « Historique », dans le menu." }
       ]
     },
     "entities#show" => {
