@@ -368,15 +368,24 @@ export default class extends Controller {
   }
 
   // « Et si… ? » (fiche, en-tête) : le chat s'ouvre sur son onglet « Et si… ? », l'élément choisi en point de départ
+  // (le champ s'ouvre pré-rempli : « Et si Phileas Fogg »)
   whatIf() {
     window.dispatchEvent(new Event("explorer-chat:open"))
-    const tab = document.querySelector('.explorer__chat [data-explorer-tab="whatif"]')
-    if (!tab) return
-    const url = new URL(tab.href, window.location.origin)
+    const chat = document.querySelector(".explorer__chat")
+    if (!chat) return
     const node = this.nodes.get(Number(this.selected))
-    node ? url.searchParams.set("about", node.name) : url.searchParams.delete("about")
-    tab.href = url.pathname + url.search
-    tab.click()
+    const text = node ? `Et si ${node.name} ` : ""
+    const form = chat.querySelector("form.explorer-chat__tab-form") // onglet « Et si… ? » pas encore ouvert
+    if (form) {
+      form.querySelector('input[name="question"]')?.remove()
+      if (text) form.insertAdjacentHTML("beforeend", '<input type="hidden" name="question">')
+      if (text) form.querySelector('input[name="question"]').value = text
+      form.requestSubmit()
+    } else {
+      const field = chat.querySelector("#message_form textarea:not([disabled])")
+      if (field && text) field.value = text
+      field?.focus()
+    }
   }
 
   showMap({ detail: { map } }) {

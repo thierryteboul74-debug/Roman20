@@ -1,6 +1,6 @@
 import { Controller } from "@hotwired/stimulus"
 
-// Suggestions du chat de l'Explorer (chats/_panel) : toujours dépliées, en une rangée qu'on fait glisser.
+// Suggestions du chat de l'Explorer (chats/_panel) : toujours dépliées, en pastilles au-dessus du champ.
 // Le volet « ampoule » du Chat (chats/_suggestions) se referme tout seul ; ici on le garde ouvert, y compris quand
 // ChatResponseJob remplace #suggestions après une réponse (le conteneur de ce contrôleur, lui, n'est pas remplacé).
 export default class extends Controller {

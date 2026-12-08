@@ -48,6 +48,23 @@
       </div>
     </div>
 
+    <%# Qui répond et ce qu'il sait : visible dans le chat de l'Explorer seulement (components/_explorer_chat_panel.scss) %>
+    <p class="chat-perspective__summary">
+      <span class="<%= class_names("chat-perspective__summary-icon", "is-character": perspective.character?) %>">
+        <i class="<%= perspective.character? ? 'fa-solid fa-user' : (perspective.author? ? 'fa-solid fa-feather-pointed' : 'fa-solid fa-book-open') %>" aria-hidden="true"></i>
+      </span>
+      <span>
+        <% if perspective.character? %>
+          Vous parlez à <strong><%= perspective.entity.name %></strong> · il répond avec ce qu'il sait
+        <% elsif perspective.author? %>
+          Vous parlez à <strong>l'auteur</strong> · il parle de toute son œuvre, avec du recul
+        <% else %>
+          Vous parlez au <strong>Narrateur</strong> ·
+          <%= data[:guard] ? "il connaît l'histoire jusqu'au chapitre #{data[:bookmark_title]}" : "il voit toute l'histoire" %>
+        <% end %>
+      </span>
+    </p>
+
     <%# Anti-spoiler : les réponses s'arrêtent au chapitre du marque-page (Narrateur et Personnage) %>
     <div class="dropdown spoiler-guard">
       <button type="button" data-bs-toggle="dropdown" data-bs-auto-close="outside" aria-expanded="false"

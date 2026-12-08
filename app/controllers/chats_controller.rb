@@ -35,12 +35,7 @@ class ChatsController < ApplicationController
   end
 
   # GET /books/:book_id/chats/new : choisir le type d'histoire alternative (« Et si… »)
-  # Dans le chat de l'Explorer (turbo-frame « explorer_chat ») : l'onglet « Et si… ? » ; about = point de départ choisi sur la carte.
   def new
-    return unless turbo_frame_request_id == "explorer_chat"
-
-    render partial: "chats/what_if_start", locals: { book: @book, discussion_chat: discussion_chat_for(@book, nil),
-                                                    about: params[:about].to_s.strip.first(80).presence }
   end
 
   # POST /books/:book_id/chats
