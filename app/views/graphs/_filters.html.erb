@@ -1,15 +1,15 @@
-<%# Chaque bouton coloré active son type ; le chevron ouvre son réglage de quantité. %>
+<%# Chaque type s'active par sa case à cocher (seule cible du clic : la pastille colorée n'est qu'une étiquette) ;
+      le chevron ouvre son réglage de quantité. %>
 <div class="graph-filters" role="group" aria-label="Filtres de la carte"
      data-action="click@document->graph#closeFilterSliders">
   <% GraphsHelper::ENTITY_TYPES.each do |type, label| %>
     <div class="graph-filters__item">
       <div class="graph-filters__type graph-filters__type--<%= type %>" data-enabled="false">
-        <button type="button" class="graph-filters__toggle" aria-pressed="false"
-                aria-label="Afficher ou masquer : <%= label.downcase %>" data-label="<%= label %>" data-type="<%= type %>"
-                data-graph-target="typeToggle" data-action="click->graph#filterType">
-          <span><%= label %></span>
-          <span class="graph-filters__active-count" data-active-count>0</span>
-        </button>
+        <input type="checkbox" class="graph-filters__check" id="graph_filter_<%= type %>"
+               aria-label="Afficher les <%= label.downcase %>" data-label="<%= label %>" data-type="<%= type %>"
+               data-graph-target="typeToggle" data-action="change->graph#filterType">
+        <span class="graph-filters__name"><%= label %></span>
+        <span class="graph-filters__active-count" data-active-count>0</span>
       </div>
       <details class="graph-filters__slider graph-filters__slider--<%= type %>">
         <summary class="graph-filters__slider-toggle" aria-label="Régler le nombre de <%= label.downcase %>"

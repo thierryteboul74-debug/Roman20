@@ -130,6 +130,17 @@
               <%= render "graphs/filters" %>
             </div>
           </details>
+          <%# Recherche parmi les entités dessinées : la choisir ouvre sa fiche et centre la carte sur elle %>
+          <div class="graph-search" role="search">
+            <i class="fa-solid fa-magnifying-glass graph-search__icon" aria-hidden="true"></i>
+            <input type="search" class="graph-search__input" placeholder="Chercher sur la carte…"
+                   aria-label="Chercher une entité sur la carte" autocomplete="off" spellcheck="false"
+                   role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="graph_search_results"
+                   data-graph-target="search"
+                   data-action="input->graph#search focus->graph#search keydown->graph#searchKey blur->graph#closeSearchSoon">
+            <ul class="graph-search__results" id="graph_search_results" role="listbox" aria-label="Entités trouvées"
+                data-graph-target="searchResults" hidden></ul>
+          </div>
         </div>
       </div>
     </div>

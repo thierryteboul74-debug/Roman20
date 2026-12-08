@@ -3,8 +3,10 @@
 #
 # Contrôles après génération (aucune confiance aveugle dans le modèle) :
 #  - longueur de la fiche ; fiche vide = éléments insuffisants (personnage ignoré) ;
-#  - tout nom propre de la fiche doit figurer dans les éléments fournis : sinon UNE relance avec la liste des noms
-#    en cause, puis rejet (le portrait sans IA reste affiché dans l'Explorer).
+#  - tout nom propre de la fiche doit figurer dans les éléments fournis, ou être celui d'un lieu, d'une organisation
+#    ou d'un objet du Knowledge Graph de ce livre (« Terre du Milieu ») : sinon UNE relance avec la liste des noms
+#    en cause, puis rejet (le portrait sans IA reste affiché dans l'Explorer). Un personnage absent des éléments
+#    reste refusé : c'est là que naîtrait une relation inventée.
 # Idempotent : les fiches déjà créées ne sont pas refaites ; après une interruption, les réponses déjà payées sont
 # rejouées depuis le cache de la passerelle (coût nul).
 module Roman
@@ -14,6 +16,9 @@ module Roman
       MAX_LENGTH = 700
       # Mot précédé d'un début de phrase ou de citation : sa majuscule ne dit rien (« Impulsif, il… », « « Quelquefois »)
       SENTENCE_START = /(?:\A|[.!?…:;«"“(]\s*)\z/
+      # Version du contrôle des noms : elle change le résultat, donc l'empreinte du backbone (Prompt.profile_sha256).
+      # names/2 : les noms de lieux, d'organisations et d'objets du graphe du livre sont admis.
+      NAME_CHECK_VERSION = "names/2".freeze
 
       def self.call(backbone, gateway: Roman::Ai::Gateway.new, log: ->(_msg) {})
         new(backbone, gateway, log).call
@@ -102,9 +107,9 @@ module Roman
       end
 
       # Noms propres de la fiche absents des éléments fournis. Un mot à majuscule hors début de phrase ou de
-      # citation est un nom ; il doit figurer (normalisé, mot entier) dans le prompt.
+      # citation est un nom ; il doit figurer (normalisé, mot entier) dans le prompt ou dans un nom du monde du livre.
       def unknown_names(summary, prompt)
-        allowed = " #{TextNormalizer.normalize(prompt)} "
+        allowed = " #{TextNormalizer.normalize(prompt)} #{world_names} "
         text = summary.to_s
         names = []
         text.scan(/\p{Lu}\p{L}+/) do |word|
@@ -112,6 +117,15 @@ module Roman
           names << word unless before.match?(SENTENCE_START)
         end
         names.uniq.reject { |word| allowed.include?(" #{TextNormalizer.normalize(word)} ") }
+      end
+
+      # Noms (et alias) des lieux, organisations et objets du graphe : le cadre du récit, établi par le corpus.
+      def world_names
+        @world_names ||= begin
+          world = @graph.entities.where.not(entity_type: "character")
+          names = world.pluck(:name) + EntityAlias.where(entity_id: world.select(:id)).pluck(:display_alias)
+          names.compact.map { |name| TextNormalizer.normalize(name) }.uniq.join(" ")
+        end
       end
     end
   end

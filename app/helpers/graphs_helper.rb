@@ -78,14 +78,4 @@ module GraphsHelper
       .select { |name| name.split.size <= 4 && seen.add?(Roman::TextNormalizer.normalize(name)) }
       .first(limit)
   end
-
-  # Présence au fil du roman, préambule et parties exclus.
-  def entity_presence(chapters)
-    story = chapters.reject { |chapter| chapter[:preamble] || chapter[:part] }
-    present = story.select { |chapter| chapter[:mentions].positive? }
-    return if present.empty?
-
-    "1re apparition : ch. #{present.first[:title]} · dernière : ch. #{present.last[:title]} · " \
-      "dans #{present.size} chapitres sur #{story.size}"
-  end
 end

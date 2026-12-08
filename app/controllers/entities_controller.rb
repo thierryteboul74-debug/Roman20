@@ -15,6 +15,7 @@ class EntitiesController < ApplicationController
       reading_limit = Roman::Rag::Perspective.reading_limit_for(current_user, @book) if params[:bookmark] == "1"
       profile = CharacterProfile.active_for(@graph, @entity[:id])
       @profile = profile if profile&.readable_until?(reading_limit)
+      @profile_beyond_bookmark = profile.present? && @profile.nil? # masquée par le marque-page : on le dit
     end
   end
 end
