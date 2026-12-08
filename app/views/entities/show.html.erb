@@ -19,6 +19,14 @@
         <button type="button" class="btn-close" aria-label="Fermer la fiche" data-action="graph#close"></button>
       </header>
 
+      <%# Qui est ce personnage : sa fiche, rédigée par le pipeline narratif à partir du seul livre (CharacterProfile) %>
+      <% if @profile %>
+        <section class="entity-sheet__section entity-sheet__nature">
+          <% if @profile.role_label.present? %><p class="entity-sheet__role"><%= @profile.role_label %></p><% end %>
+          <p class="entity-sheet__lead"><%= @profile.summary %></p>
+        </section>
+      <% end %>
+
       <%# 1. Présence au fil du roman : un clic sur un chapitre affiche son résumé (comme la frise) %>
       <% if (presence = entity_presence(@entity[:chapters])) %>
         <% presence_chapters = @entity[:chapters].reject { |chapter| chapter[:preamble] } %>

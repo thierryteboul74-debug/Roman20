@@ -1,4 +1,5 @@
-# Phrase d'ouverture de la fiche d'une entité (Explorer), tirée des résumés du livre : aucun appel IA.
+# Portrait d'une entité SANS IA, tiré des résumés du livre (la fiche de l'Explorer affiche, elle, la fiche
+# personnage du Narrative Backbone : CharacterProfile). EntityPortrait.sentences sert aussi à CharacterContext.
 #   1. personnage du synopsis : son rôle (« Protagoniste ») et son évolution ;
 #   2. sinon, la première phrase d'un résumé de chapitre qui le nomme (de préférence en sujet) ;
 #   3. sinon, la description extraite du graphe, si elle parle bien de l'entité.
@@ -7,15 +8,13 @@
 module Roman
   class EntityPortrait
     MIN_SENTENCE = 30
-    MIN_ALIAS = 4        # lettres
-    MAX_ALIAS_WORDS = 4  # au-delà : bout de phrase pris pour un alias à l'extraction
-    MIN_ALIAS_MENTIONS = 2
     CHAPTER_OPENING = /\A(?:(?:dans|au cours de|tout au long de) (?:ce|le) chapitre(?: [ivxlcdm]+)?|au chapitre [ivxlcdm]+)\s*,\s*/i
 
     def initialize(graph, entity, reading_limit: nil)
       @graph = graph
       @entity = entity # fiche de GraphExplorer#entity : name, type, description, aliases
       @reading_limit = reading_limit
+      @matcher = EntityMatcher.new(entity[:name], entity[:aliases])
     end
 
     def call
@@ -32,21 +31,6 @@ module Roman
 
     def summaries = Roman::Rag::Retriever.chapter_summaries(@graph.corpus_version)
 
-    def normalize(text) = Roman::TextNormalizer.normalize(text)
-
-    def padded(text) = " #{normalize(text)} "
-
-    # Le nom, et les alias assez distinctifs et fréquents (« la Banque » oui, « il » ou un bout de phrase non)
-    def needles
-      @needles ||= begin
-        aliases = @entity[:aliases].select do |a|
-          !a[:ambiguous] && a[:mentions].to_i >= MIN_ALIAS_MENTIONS && a[:alias].split.size <= MAX_ALIAS_WORDS
-        end
-        aliases = aliases.map { |a| normalize(a[:alias]) }.select { |name| name.length >= MIN_ALIAS }
-        ([normalize(@entity[:name])] + aliases).compact_blank.uniq.sort_by { |name| -name.length }
-      end
-    end
-
     def synopsis_character
       return unless @entity[:type] == "character"
 
@@ -54,8 +38,8 @@ module Roman
       Array(characters).find do |character|
         next unless character.is_a?(Hash) && character["name"].present?
 
-        name = padded(character["name"]) # « Inspecteur Fix » pour l'entité « Fix »
-        needles.any? { |needle| name.include?(" #{needle} ") }
+        name = @matcher.padded(character["name"]) # « Inspecteur Fix » pour l'entité « Fix »
+        @matcher.needles.any? { |needle| name.include?(" #{needle} ") }
       end
     end
 
@@ -65,8 +49,8 @@ module Roman
       chapters = summaries.chapters.joins(:chapter).order("chapters.position")
       chapters = chapters.where(chapters: { position: ..@reading_limit }) if @reading_limit
       chapters.pluck(:content, "chapters.title").each do |content, title|
-        sentences(content).each do |sentence|
-          rank = rank(sentence)
+        self.class.sentences(content).each do |sentence|
+          rank = @matcher.rank(sentence)
           best = { rank: rank, text: sentence, chapter: title } if rank && (best.nil? || rank < best[:rank])
           return best if best&.dig(:rank)&.zero?
         end
@@ -74,25 +58,20 @@ module Roman
       best
     end
 
-    def sentences(content)
-      content.split(/(?<=[.!?…])\s+/).map { |s| s.sub(CHAPTER_OPENING, "").squish }
+    # Fin de phrase : ponctuation forte suivie d'un blanc, sauf après une abréviation de civilité (« Mrs. Aouda »).
+    SENTENCE_END = /(?<=[.!?…])(?<!\bMr\.)(?<!\bMrs\.)(?<!\bMM\.)(?<!\bM\.)(?<!\bMme\.)(?<!\bMlle\.)(?<!\bDr\.)(?<!\bSt\.)\s+/
+
+    # Phrases d'un résumé, sans l'amorce « Dans ce chapitre, » (partagé avec Roman::Narrative::CharacterContext)
+    def self.sentences(content)
+      content.to_s.split(SENTENCE_END).map { |s| s.sub(CHAPTER_OPENING, "").squish }
              .map { |s| s[0].to_s.upcase + s[1..].to_s }.select { |s| s.length >= MIN_SENTENCE }
-    end
-
-    def rank(sentence)
-      text = padded(sentence)
-      found = needles.select { |needle| text.include?(" #{needle} ") }
-      return if found.empty?
-      return 0 if found.any? { |needle| text.start_with?(" #{needle} ") }
-
-      found.include?(normalize(@entity[:name])) ? 1 : 2
     end
 
     # Description du graphe : une phrase d'un passage, gardée seulement si elle nomme l'entité
     def described
       description = @entity[:description].to_s.squish
       return if description.length < MIN_SENTENCE || description.match?(/\bpassage\b/i)
-      return unless needles.any? { |needle| padded(description).include?(" #{needle} ") }
+      return unless @matcher.mentioned_in?(description)
 
       { text: description }
     end

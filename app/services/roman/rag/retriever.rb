@@ -63,14 +63,37 @@ module Roman
         gateway.embed_for_conversation([analysis.original, analysis.enriched], chat: chat)
       end
 
-      # Résumés de chapitres et synopsis de la version de corpus (prompt courant), s'ils existent.
+      # Résumés de chapitres et synopsis de la version de corpus (prompt courant, sinon dernière série complète).
       def self.chapter_summaries(corpus)
-        corpus.corpus_summaries.for_prompt(Roman::Summaries::Prompt.sha256)
+        sha = served_prompt_sha(corpus, Roman::Summaries::Prompt.sha256, level: "chapter",
+                                                                        expected: corpus.chapters.count, with_book: true)
+        corpus.corpus_summaries.for_prompt(sha)
       end
 
-      # Résumés des chunks macro (épisodes) de la version de corpus (prompt courant).
+      # Résumés des chunks macro (épisodes) de la version de corpus (prompt courant, sinon dernière série complète).
       def self.macro_summaries(corpus)
-        corpus.corpus_summaries.for_prompt(Roman::Summaries::Prompt.macro_sha256).macros
+        sha = served_prompt_sha(corpus, Roman::Summaries::Prompt.macro_sha256, level: "macro",
+                                                                              expected: corpus.chunks.macro.count)
+        corpus.corpus_summaries.for_prompt(sha).macros
+      end
+
+      # Empreinte des résumés à servir. Un prompt corrigé ne doit pas priver de résumés les livres qui n'ont pas
+      # encore été résumés à nouveau (insertion seule : les anciennes séries restent en base). Ordre de préférence :
+      #  1. le prompt courant, si sa série est complète ;
+      #  2. sinon la série complète la plus récente (re-résumé pas encore fait, ou en cours) ;
+      #  3. sinon le prompt courant s'il a des lignes, ou à défaut la série la plus récente (corpus incomplet).
+      # with_book : la série « chapitres » n'est complète qu'avec son synopsis.
+      def self.served_prompt_sha(corpus, current, level:, expected:, with_book: false)
+        stats = corpus.corpus_summaries.where(level: level).group(:prompt_sha256)
+                      .pluck(:prompt_sha256, Arel.sql("COUNT(*)"), Arel.sql("MAX(id)"))
+        return current if stats.empty?
+
+        books = with_book ? corpus.corpus_summaries.book.distinct.pluck(:prompt_sha256) : nil
+        complete = stats.select { |sha, count, _| count >= expected && (books.nil? || books.include?(sha)) }
+        return current if complete.any? { |sha, _, _| sha == current }
+
+        latest = ->(rows) { rows.max_by { |_, _, max_id| max_id }&.first }
+        latest.call(complete) || (stats.any? { |sha, _, _| sha == current } ? current : latest.call(stats))
       end
 
       private

@@ -16,7 +16,8 @@
      data-action="book-strip:change->graph#changeChapters
                   exploration:map@window->graph#showMap exploration:map@window->book-strip#showCoverage
                   exploration:reveal@window->graph#revealMap explorer-chat:answered@window->graph#refreshSheetSoon
-                  book-strip:bookmark->graph#showStory graph:ready->book-strip#announce
+                  book-strip:bookmark->graph#showStory book-strip:bookmark->graph#refreshSheetSoon
+                  graph:ready->book-strip#announce
                   exploration:map@window->explorer-layout#expandMap exploration:reveal@window->explorer-layout#expandMap
                   graph:opened->explorer-layout#showSheet explorer-chat:open@window->explorer-layout#expandChat"
      data-book-strip-bookmark-url-value="<%= book_bookmark_path(@book) %>"

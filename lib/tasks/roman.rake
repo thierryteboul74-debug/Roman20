@@ -36,6 +36,7 @@ namespace :roman do
 
   desc "Pipeline complet sans intervention : PDF -> corpus -> embeddings -> graphe -> activation (BOOK_ID, PDF ; LIMIT, ACTIVATE=1 facultatifs)"
   task process: :environment do
+    RomanTasks.run_jobs_inline!
     book = Book.find(ENV.fetch("BOOK_ID"))
     limit = ENV["LIMIT"]&.to_i
     result = Roman::Pipeline.process!(book: book, pdf_path: ENV.fetch("PDF"), extraction_limit: limit,
@@ -48,6 +49,7 @@ namespace :roman do
   desc "PAYANT : retraite un livre avec le pipeline ACTUEL (nouvelle version de corpus, graphe activé). " \
        "BOOK_ID=3 PDF=chemin [LIMIT=n]. Le PDF n'étant pas conservé, il faut fournir le même fichier source."
   task reprocess: :environment do
+    RomanTasks.run_jobs_inline!
     book = Book.find(ENV.fetch("BOOK_ID"))
     corpus = book.corpus_versions.where.not(status: "failed").order(:version).last
     abort "Aucune version de corpus pour ce livre." unless corpus
@@ -62,6 +64,33 @@ namespace :roman do
          "(#{result.graph_version.activation_state}) · extractions restantes : #{result.remaining_extractions}"
     budget = AiBudget.current
     puts "Budget : dépensé #{budget.spent_usd} $, réservé #{budget.reserved_usd} $ / plafond #{budget.cap_usd} $"
+  end
+
+  desc "PAYANT (≈ 0,02 $ pour le roman pilote) : Narrative Backbone du graphe actif (fiches personnages). " \
+       "BOOK_ID ; ACTIVATE=1 pour remplacer le backbone actif. Idempotent : rien n'est refait ni repayé"
+  task narrative: :environment do
+    book = Book.find(ENV.fetch("BOOK_ID"))
+    RomanTasks.narrative_build!(book, activate: ENV["ACTIVATE"] == "1" ? :always : :auto)
+  end
+
+  desc "PAYANT : Narrative Backbone de TOUS les livres qui ont un graphe actif (≈ 0,40 $ pour 14 livres)"
+  task narrative_all: :environment do
+    Book.joins(:graph_versions).merge(GraphVersion.active).order(:id).each do |book|
+      RomanTasks.narrative_build!(book, activate: :auto)
+    rescue StandardError => e
+      puts "  ÉCHEC « #{book.title} » : #{e.class} #{e.message}"
+    end
+  end
+
+  desc "PAYANT (≈ 0,10 $ pour le roman pilote) : résumés de chapitres, d'épisodes et synopsis avec les prompts " \
+       "ACTUELS (BOOK_ID). Les anciens résumés restent en base et servis tant que la nouvelle série est incomplète"
+  task resummarize: :environment do
+    book = Book.find(ENV.fetch("BOOK_ID"))
+    corpus = book.active_graph_version&.corpus_version || abort("Aucun graphe actif pour ce livre.")
+    log = ->(message) { puts "[#{Time.current.strftime('%H:%M:%S')}] #{message}" }
+    stats = Roman::Summaries::Summarizer.call(corpus, log: log)
+    macros = Roman::Summaries::MacroSummarizer.call(corpus, log: log)
+    log.call("Résumés : #{stats[:chapters]} chapitres, #{macros} épisodes, synopsis #{stats[:book]}")
   end
 
   desc "Supprime les PDF encore stockés (anciennes versions de corpus et fichiers temporaires de plus d'un jour). " \
@@ -220,5 +249,23 @@ namespace :roman do
              end
       Roman::Transfer::Importer.call(path: file, book: book, activate: activate, log: log)
     end
+  end
+end
+
+# Tâches en console : un job programmé par le pipeline (Roman::BuildBackboneJob) s'exécute dans le processus de la
+# tâche, au lieu d'être perdu à sa sortie (adaptateur :async du développement). Sans effet avec solid_queue.
+module RomanTasks
+  module_function
+
+  def run_jobs_inline!
+    ActiveJob::Base.queue_adapter = :inline if ActiveJob::Base.queue_adapter.is_a?(ActiveJob::QueueAdapters::AsyncAdapter)
+  end
+
+  def narrative_build!(book, activate:)
+    graph = book.active_graph_version || abort("« #{book.title} » n'a pas de graphe actif.")
+    log = ->(message) { puts "[#{Time.current.strftime('%H:%M:%S')}] #{message}" }
+    log.call("« #{book.title} » (livre ##{book.id}, graphe #{graph.id})")
+    backbone = Roman::Narrative::Builder.call(graph, activate: activate, log: log)
+    log.call("Fiches : #{backbone.character_profiles.count} ; budget dépensé #{AiBudget.current.spent_usd} $")
   end
 end
