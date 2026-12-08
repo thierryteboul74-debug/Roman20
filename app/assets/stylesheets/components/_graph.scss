@@ -1065,8 +1065,12 @@ $parchment-light: #FBF4E2;
 $parchment: #F1E2BF;
 $parchment-edge: #D6BA88;
 .explorer__map {
+  // Voile couleur papier posé sur l'image : il l'estompe (0 = image pleine, 1 = papier uni)
+  $map-background-veil: 0.5;
   background-color: #F3EEE3; // teinte du papier, le temps que l'image arrive
-  background-image: image-url("explorer-map-background.jpg");
+  background-image:
+    linear-gradient(rgba(#F7F3EA, $map-background-veil), rgba(#F7F3EA, $map-background-veil)),
+    image-url("explorer-map-background.jpg");
   background-repeat: no-repeat;
   background-position: center;
   background-size: cover;
