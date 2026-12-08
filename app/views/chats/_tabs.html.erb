@@ -24,7 +24,7 @@
   <div class="explorer-chat__actions">
     <%# Nouvelle conversation (ou nouvelle histoire du même type) %>
     <%= button_to book_chats_path(book), method: :post,
-          params: (chat.alternative? ? { mode: "alternative", alteration_type: chat.alteration_type } : {}),
+          params: (chat.alternative? ? { mode: "alternative", alteration_type: chat.alteration_type } : { origin: Chat::EXPLORER_ORIGIN }),
           class: "graph__icon", form: { class: "m-0", data: { explorer_new_chat: true } },
           title: (chat.alternative? ? "Nouvelle histoire" : "Nouvelle conversation"),
           aria: { label: (chat.alternative? ? "Nouvelle histoire" : "Nouvelle conversation") } do %>

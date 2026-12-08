@@ -273,6 +273,34 @@ $sidebar-width: var(--sidebar-width, 240px);
     margin-top: auto;
     padding: 0 0.75rem;
   }
+
+  // Besoin d'aide ? : en bas de la colonne, séparé de « Mon compte » par un filet
+  .app-navbar__help {
+    margin-top: auto;
+    padding-bottom: 1rem;
+    border-bottom: 1px solid $line;
+
+    + .app-navbar__account { margin-top: 0; }
+  }
+
+  .app-navbar__help-button {
+    width: 100%;
+    border: 0;
+    background: transparent;
+    color: $prune;
+    font: inherit;
+    font-weight: 500;
+    text-align: left;
+    cursor: pointer;
+
+    @include focus-ring;
+
+    &:hover,
+    &[aria-expanded="true"] {
+      background: rgba($sand, 0.6);
+      color: $prune-dark;
+    }
+  }
 }
 
 // ---------- Mon univers : livre actif et ses trois portes

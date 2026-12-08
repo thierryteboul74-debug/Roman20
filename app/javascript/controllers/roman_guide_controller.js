@@ -1,20 +1,20 @@
 import { Controller } from "@hotwired/stimulus"
 
-// Roman, le guide (shared/_roman_guide). Le compagnon de lecture (shared/_companion) devient cliquable,
-// sans toucher à son code : ce contrôleur lui donne un rôle de bouton et écoute ses clics.
-//  - Clic (ou Entrée / Espace) sur Roman, à tout moment et sur toutes les pages : la bulle d'aide s'ouvre.
+// Roman, le guide (shared/_roman_guide). L'aide s'ouvre depuis le bouton « Besoin d'aide ? » de la barre
+// latérale (shared/_navbar, attribut data-roman-guide-trigger).
+//  - Clic sur « Besoin d'aide ? », à tout moment et sur toutes les pages : la bulle d'aide s'ouvre à côté.
 //  - Premier passage : le tuto d'accueil s'ouvre une fois ; « Passer » est toujours visible.
-//  - Sollicitation : sur une page dont l'aide n'a jamais été ouverte, l'antenne de Roman frétille et un petit
-//    point (classe is-calling), jusqu'à ce que le lecteur clique sur lui.
-//  - Animations, sur toutes les pages : dessin à chaque arrivée sur une page, clignement, antenne allumée quand il
-//    réfléchit, hochement quand une réponse arrive, antenne qui frétille au survol, regard qui suit le curseur.
+//  - Sollicitation : sur une page dont l'aide n'a jamais été ouverte, un petit point s'affiche sur le bouton
+//    (classe is-calling), jusqu'à ce que le lecteur l'ouvre.
+//  - Animations du compagnon de lecture (shared/_companion), là où il est affiché : dessin à chaque arrivée sur
+//    une page, hochement quand une réponse arrive, regard qui suit le curseur.
 //  - Mémoire (tuto vu, pages déjà expliquées) : le navigateur (localStorage), sans migration.
 //
-// Le compagnon est conservé d'une page à l'autre (data-turbo-permanent) : les clics sont écoutés sur le
-// document (délégation) et une seule instance de ce contrôleur répond, la plus récente.
+// Les clics sont écoutés sur le document (délégation) et une seule instance de ce contrôleur répond, la plus récente.
 const TUTO_SEEN = "roman.tutoSeen"
 const HELP_SEEN = "roman.helpSeen"
 const MARGIN = 12
+const MOBILE = "(max-width: 767.98px)"
 const LOOK = 9 // déplacement maximal des yeux, en unités du dessin de Roman
 
 // ---------- Animations permanentes : installées UNE seule fois pour toute la visite.
@@ -108,21 +108,19 @@ export default class extends Controller {
     return document.getElementById("companion")
   }
 
+  // Le bouton « Besoin d'aide ? » de la barre latérale
+  get trigger() {
+    return document.querySelector("[data-roman-guide-trigger]")
+  }
+
   get active() {
     return window.romanGuide === this && this.element.isConnected
   }
 
+  // Le compagnon reste décoratif : la classe is-guide active seulement ses animations (regard, survol)
   prepareCompanion() {
-    const companion = this.companion
-    if (!companion) return
-    companion.classList.add("is-guide")
-    companion.removeAttribute("aria-hidden")
-    companion.setAttribute("role", "button")
-    companion.setAttribute("tabindex", "0")
-    companion.setAttribute("aria-label", "Roman : aide de cette page")
-    companion.setAttribute("title", "Besoin d'aide ?")
-    companion.setAttribute("aria-expanded", "false")
-    companion.classList.remove("is-calling")
+    this.companion?.classList.add("is-guide")
+    this.trigger?.classList.remove("is-calling")
   }
 
   // À chaque arrivée sur une page : le trait de Roman se dessine, comme une plume (companion.scss)
@@ -138,7 +136,7 @@ export default class extends Controller {
 
   handleClick(event) {
     if (!this.active) return
-    if (event.target.closest?.("#companion")) {
+    if (event.target.closest?.("[data-roman-guide-trigger]")) {
       this.toggle()
     } else if (!this.bubbleTarget.hidden && !this.bubbleTarget.contains(event.target)) {
       this.close()
@@ -147,12 +145,7 @@ export default class extends Controller {
 
   handleKeydown(event) {
     if (!this.active) return
-    if (event.key === "Escape") {
-      this.close()
-    } else if ((event.key === "Enter" || event.key === " ") && document.activeElement === this.companion) {
-      event.preventDefault()
-      this.toggle()
-    }
+    if (event.key === "Escape") this.close()
   }
 
   // ---------- Bulle d'aide
@@ -162,28 +155,29 @@ export default class extends Controller {
 
   open() {
     this.markHelpSeen()
-    this.companion?.classList.remove("is-calling")
+    this.trigger?.classList.remove("is-calling")
     this.bubbleTarget.hidden = false
     this.place()
-    this.companion?.setAttribute("aria-expanded", "true")
+    this.trigger?.setAttribute("aria-expanded", "true")
     this.bubbleTarget.focus({ preventScroll: true })
   }
 
   close() {
     if (this.bubbleTarget.hidden) return
     this.bubbleTarget.hidden = true
-    this.companion?.setAttribute("aria-expanded", "false")
+    this.trigger?.setAttribute("aria-expanded", "false")
   }
 
-  // Sous Roman (ou au-dessus s'il n'y a pas la place), sans jamais sortir de l'écran
+  // À droite du bouton « Besoin d'aide ? », alignée sur son bas ; sur téléphone (tiroir refermé), en bas de
+  // l'écran, centrée. Jamais hors de l'écran.
   place() {
     const bubble = this.bubbleTarget
-    const box = this.companion?.getBoundingClientRect()
     const width = bubble.offsetWidth
     const height = bubble.offsetHeight
-    let left = box ? box.right - width : window.innerWidth - width - MARGIN
-    let top = box ? box.bottom + 10 : 80
-    if (top + height > window.innerHeight - MARGIN) top = (box ? box.top : 80) - height - 10
+    const box = this.trigger?.getBoundingClientRect()
+    const beside = box?.width && !window.matchMedia(MOBILE).matches
+    let left = beside ? box.right + 12 : (window.innerWidth - width) / 2
+    let top = beside ? box.bottom - height : window.innerHeight - height - MARGIN
     left = Math.min(Math.max(MARGIN, left), window.innerWidth - width - MARGIN)
     top = Math.min(Math.max(MARGIN, top), window.innerHeight - height - MARGIN)
     bubble.style.left = `${left}px`
@@ -236,13 +230,13 @@ export default class extends Controller {
     try { return localStorage.getItem(TUTO_SEEN) === "1" } catch (e) { return true }
   }
 
-  // ---------- Sollicitation : Roman saute une fois et garde un point sur une page encore jamais expliquée
+  // ---------- Sollicitation : un point sur « Besoin d'aide ? » pour une page encore jamais expliquée
   callIfNew() {
-    const companion = this.companion
-    if (!companion || !this.pageValue || this.helpSeenPages().includes(this.pageValue)) return
-    companion.classList.remove("is-calling")
-    void companion.offsetWidth // relance l'animation de l'antenne
-    companion.classList.add("is-calling")
+    const trigger = this.trigger
+    if (!trigger || !this.pageValue || this.helpSeenPages().includes(this.pageValue)) return
+    trigger.classList.remove("is-calling")
+    void trigger.offsetWidth // relance l'animation du point
+    trigger.classList.add("is-calling")
   }
 
   markHelpSeen() {

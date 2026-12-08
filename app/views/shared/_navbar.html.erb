@@ -281,6 +281,19 @@
       <%= render "shared/analyses_in_progress_frame", analyses: analyses %>
     <% end %>
 
+    <%# Besoin d'aide ? : ouvre la bulle d'aide de Roman pour la page en cours (shared/_roman_guide) %>
+    <div class="app-navbar__help">
+      <button type="button"
+              class="app-navbar__tab app-navbar__help-button"
+              title="Besoin d'aide ?"
+              aria-haspopup="dialog"
+              aria-expanded="false"
+              data-roman-guide-trigger
+              data-action="click->nav#closeMobile">
+        <%= render "shared/roman_icon" %><span>Besoin d'aide ?</span>
+      </button>
+    </div>
+
     <div class="dropup app-navbar__account">
       <%# strategy « fixed » : le menu se place par rapport à l'écran %>
       <button type="button"

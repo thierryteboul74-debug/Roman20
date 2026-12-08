@@ -1,15 +1,8 @@
 // Roman, le guide (shared/_roman_guide, roman_guide_controller.js) : bulle d'aide de chaque page et tuto d'accueil.
 // Palette et mixins de la charte (config/_colors.scss, _mixins.scss).
 
-// Le compagnon devient cliquable (classe posée par roman_guide_controller.js)
-.companion.is-guide {
-  pointer-events: auto;
-  cursor: pointer;
-  @include focus-ring;
-  &:hover .companion__svg { transform: scale(1.06); }
-  // Survol : l'antenne frétille légèrement, en continu tant que la souris est sur Roman
-  &:hover .companion__antenna { animation: roman-antenna-soft 0.5s ease-in-out infinite; }
-}
+// Le compagnon reste décoratif (classe is-guide posée par roman_guide_controller.js : animations seulement)
+.companion.is-guide:hover .companion__antenna { animation: roman-antenna-soft 0.5s ease-in-out infinite; }
 @keyframes roman-antenna-soft {
   0%, 100% { transform: rotate(0); }
   25% { transform: rotate(-7deg); }
@@ -30,58 +23,43 @@
   translate: var(--roman-look-x, 0) var(--roman-look-y, 0);
   transition: translate 0.15s ease-out, transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
 }
-.companion.is-guide .companion__svg { transition: transform 0.15s ease; }
 
-// Au survol (ou au clavier) : une étiquette « Besoin d'aide ? » apparaît sous Roman
-.companion.is-guide::before {
-  content: "Besoin d'aide ?";
-  position: absolute;
-  top: calc(100% + 6px);
-  right: 0;
-  padding: 0.3rem 0.65rem;
-  border-radius: 999px;
-  background: $prune;
-  color: $surface;
-  font-family: $body-font;
-  font-size: 0.75rem;
-  font-weight: 600;
-  white-space: nowrap;
-  opacity: 0;
-  transform: translateY(-4px);
-  transition: opacity 0.15s ease, transform 0.15s ease;
-  pointer-events: none;
+// Sollicitation (classe is-calling sur « Besoin d'aide ? », shared/_navbar) : un petit point cuivre,
+// tant que l'aide de la page n'a pas été ouverte
+.app-navbar__help-button .roman-icon {
+  flex: none;
+  width: 1.35rem;
+  height: 1.35rem;
+  overflow: visible;
 }
-.companion.is-guide:hover::before,
-.companion.is-guide:focus-visible::before {
-  opacity: 1;
-  transform: none;
-}
-
-// Sollicitation (classe is-calling) : l'antenne frétille, puis un petit point reste tant que l'aide n'a pas été ouverte
-.companion.is-guide.is-calling {
+.app-navbar__help-button.is-calling {
+  position: relative;
   &::after {
     content: "";
     position: absolute;
-    top: 0;
-    right: 0;
-    width: 13px;
-    height: 13px;
+    top: 0.45rem;
+    left: 1.9rem;
+    width: 9px;
+    height: 9px;
     border: 2px solid $surface;
     border-radius: 50%;
     background: #A0562B; // cuivre de l'Explorer
+    animation: roman-call 0.6s ease-out 0.4s 2;
   }
-  .companion__antenna { animation: roman-antenna 0.5s ease-in-out 0.5s 4; }
 }
-@keyframes roman-antenna {
-  0%, 100% { transform: rotate(0); }
-  25% { transform: rotate(-14deg); }
-  75% { transform: rotate(14deg); }
+// Colonne repliée : l'icône est centrée, le point la suit
+@media (min-width: 768px) {
+  html.nav-collapsed .app-navbar__help-button.is-calling::after { left: calc(50% + 0.35rem); }
+}
+@keyframes roman-call {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.5); }
 }
 
 // ---------- Bulle d'aide, à côté de Roman
 .roman-guide__bubble {
   position: fixed;
-  z-index: 1040; // au-dessus du compagnon (900) et des menus, sous les fenêtres (1050)
+  z-index: 1040; // au-dessus de la barre latérale et des menus, sous les fenêtres (1050)
   width: 22rem;
   max-width: calc(100vw - 24px);
   display: flex;
@@ -203,10 +181,8 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .companion.is-guide .companion__svg { transition: none; }
   .companion.is-guide:hover .companion__antenna,
   .companion.is-nodding .companion__head { animation: none; }
   .companion.is-guide .companion__eyes { translate: none; }
-  .companion.is-guide.is-calling .companion__antenna { animation: none; } // le point reste, sans le mouvement
-  .companion.is-guide:hover .companion__svg { transform: none; }
+  .app-navbar__help-button.is-calling::after { animation: none; } // le point reste, sans le mouvement
 }

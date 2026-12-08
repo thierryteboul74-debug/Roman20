@@ -220,6 +220,34 @@ class UniverseTest < ActionDispatch::IntegrationTest
     assert_response :success
   end
 
+  test "Explorer : la conversation commencée dans son chat se reprend depuis l'historique, avec ses messages" do
+    get book_graph_path(@book)
+    chat = @user.chats.discussions.find_by!(book: @book)
+    assert chat.explorer?
+
+    chat.messages.create!(role: "user", content: "Qui accompagne Fogg ?")
+    chat.messages.create!(role: "assistant", content: "Passepartout, son valet.")
+    ExplorationEvent.create!(user: @user, book: @book, graph_version: @graph, kind: "entity_opened",
+                             entity: @data[:passepartout])
+
+    get universe_book_path(@book)
+    cards = css_select(".activity-card--explorer")
+    assert_equal 1, cards.size, "la séance et sa conversation ne font qu'une activité"
+    assert_select cards[0], ".activity-card__link[href=?]", book_graph_path(@book, chat: chat.id)
+    assert_select cards[0], ".activity-card__meta", text: /2 messages · 1 entité consultée/
+
+    get book_graph_path(@book, chat: chat.id)
+    assert_select ".explorer__chat", text: /Qui accompagne Fogg \?/
+    assert_select ".explorer__chat", text: /Passepartout, son valet\./
+
+    # « Nouvelle conversation » depuis le chat de l'Explorer : elle reste une conversation de l'Explorer
+    post book_chats_path(@book), params: { origin: Chat::EXPLORER_ORIGIN }
+    assert @user.chats.discussions.where.missing(:messages).sole.explorer?
+    # Depuis le Chat : la page blanche réutilisée redevient une conversation du Chat
+    post book_chats_path(@book)
+    assert_not @user.chats.discussions.where.missing(:messages).sole.explorer?
+  end
+
   test "Explorer : la frise reçoit le marque-page enregistré du lecteur" do
     UsersBook.find_by!(user: @user, book: @book).update!(reading_limit_chapter: 1)
     get book_graph_path(@book)
