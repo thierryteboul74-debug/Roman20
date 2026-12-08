@@ -7,9 +7,10 @@
         (story_modal_controller.js ; contenu : stories/show).
     Disposition « carte plein cadre » (components/_explorer_dock.scss, ordinateur) : la carte occupe tout l'écran sous la
     frise, le chat est un panneau posé à droite et la fiche de l'élément choisi flotte en bas à gauche.
+    Sous le titre de la carte : « Mon parcours » (discret) et le bouton « Filtres ».
     La carte ne se masque plus. Plein écran d'une zone : explorer_layout_controller.js.
     « Mon exploration » et « Mes questions » sont dans la barre latérale (explorations/_sidebar) ;
-    les filtres s'ouvrent à la demande, depuis un bouton posé sur la carte. %>
+    les filtres s'ouvrent à la demande, depuis le bouton « Filtres » sous le titre de la carte. %>
 <% content_for :title, "#{@book.title} : explorer" %>
 <% content_for :head do %>
 <% end %>
@@ -106,26 +107,28 @@
           <i class="fa-solid fa-route" aria-hidden="true"></i>
         </button>
         <h1 class="explorer__title">Carte de l'univers</h1>
-        <%# Mon parcours : marqué sur la carte, ses entités ajoutées (choix retenu ; exploration_controller.js l'applique) %>
-        <label class="nav-switch graph__trail-switch" title="Montrer sur la carte les entités et liens déjà explorés">
+        <%# Mon parcours : discret, marqué sur la carte avec ses entités ajoutées (graph_controller.js#toggleTrail) %>
+        <label class="graph__trail" title="Montrer sur la carte les entités et liens déjà explorés">
           <input type="checkbox" role="switch" data-graph-target="trailSwitch" data-action="graph#toggleTrail">
-          <span class="nav-switch__track" aria-hidden="true"><span class="nav-switch__thumb"></span></span>
+          <i class="fa-solid fa-shoe-prints" aria-hidden="true"></i>
           <span>Mon parcours</span>
         </label>
         <span class="graph__status" data-graph-target="status" role="status">Chargement…</span>
+        <%# Filtres, sous le titre : types d'entités, nombre de chacun, nombre de liens %>
+        <div class="graph__filters">
+          <details class="graph-filter-drawer graph-filter-drawer--under-title">
+            <summary class="graph-filter-drawer__toggle">
+              <i class="fa-solid fa-sliders" aria-hidden="true"></i>
+              <span>Filtres</span>
+            </summary>
+            <div class="graph-filter-drawer__panel">
+              <%= render "graphs/filters" %>
+            </div>
+          </details>
+        </div>
       </div>
     </div>
     <div class="graph__overlay graph__overlay--end graph__tools">
-      <%# Filtres : types d'entités, nombre de chacun, nombre de liens %>
-      <details class="graph-filter-drawer">
-        <summary class="graph-filter-drawer__toggle">
-          <i class="fa-solid fa-sliders" aria-hidden="true"></i>
-          <span>Filtres</span>
-        </summary>
-        <div class="graph-filter-drawer__panel">
-          <%= render "graphs/filters" %>
-        </div>
-      </details>
       <%= render "graphs/maximize" %>
     </div>
     <div class="graph__overlay graph__overlay--bottom graph__tools" role="group" aria-label="Vue">
@@ -144,8 +147,8 @@
     </div>
   </section>
 
-  <%# 4. Fiche de l'élément choisi sur la carte, sous la carte : présence au fil du roman et questions à poser.
-         Visible seulement quand un élément est choisi (classe has-entity, graph_controller.js) %>
+ <%# 4. Fiche de l'élément choisi sur la carte (flotte en bas à gauche sur ordinateur) : sa présentation, « Parler
+         avec… » et les questions à poser. Visible seulement quand un élément est choisi (classe has-entity, graph_controller.js) %>
   <section class="explorer__zone explorer__entity graph__sheet" aria-label="Fiche de l'élément choisi">
     <%= turbo_frame_tag "entity_sheet", data: { graph_target: "sheet", action: "turbo:frame-missing->graph#leave" } %>
   </section>

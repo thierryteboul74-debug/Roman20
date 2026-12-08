@@ -1,5 +1,5 @@
-<%# Fiche d'une entité : dans le turbo-frame sous la carte de l'Explorer, ou en page entière si on ouvre le lien
-    directement. Son nom, puis seulement où elle apparaît dans le roman et quoi lui demander.
+<%# Fiche d'une entité : posée sur la carte de l'Explorer (en bas à gauche), ou en page entière si on ouvre le lien
+    directement. Son nom, sa présentation, « Parler avec… » pour un personnage, puis quoi lui demander.
     data-neighbours : voisins ajoutés à la carte par un double-clic sur l'entité (graph_controller.js#expand). %>
 <% scope = @details[:scope] %>
 <% best = @details[:edges].first %>
@@ -19,30 +19,24 @@
         <button type="button" class="btn-close" aria-label="Fermer la fiche" data-action="graph#close"></button>
       </header>
 
-      <%# 1. Présence au fil du roman : un clic sur un chapitre affiche son résumé (comme la frise) %>
-      <% if (presence = entity_presence(@entity[:chapters])) %>
-        <% presence_chapters = @entity[:chapters].reject { |chapter| chapter[:preamble] } %>
-        <% most = [presence_chapters.reject { |chapter| chapter[:part] }.pluck(:mentions).max.to_i, 1].max %>
-        <section class="entity-sheet__section">
-          <h3>Présence au fil du roman</h3>
-          <div class="presence" aria-hidden="true">
-            <% presence_chapters.each do |chapter| %>
-              <% if chapter[:part] %>
-                <span class="presence__separator" data-action="click->book-strip#pick"
-                      data-position="<%= chapter[:position] %>" title="Partie : <%= chapter[:title] %>"></span>
-              <% else %>
-                <span class="<%= class_names("presence__bar", "is-chosen": scope && chapter[:position].between?(scope[:from], scope[:to])) %>"
-                    data-action="click->book-strip#pick" data-position="<%= chapter[:position] %>"
-                    title="Chapitre <%= chapter[:title].delete_prefix('Chapitre ') %> : <%= pluralize(chapter[:mentions], "mention") %>"
-                    style="height: <%= chapter[:mentions].zero? ? 2 : 4 + (26 * chapter[:mentions] / most) %>px"></span>
-              <% end %>
-            <% end %>
-          </div>
-          <p class="text-muted"><%= presence %></p>
+      <%# Qui est ce personnage : sa fiche, rédigée par le pipeline narratif à partir du seul livre (CharacterProfile) %>
+      <% if @profile %>
+        <section class="entity-sheet__section entity-sheet__nature">
+          <% if @profile.role_label.present? %><p class="entity-sheet__role"><%= @profile.role_label %></p><% end %>
+          <p class="entity-sheet__lead"><%= @profile.summary %></p>
         </section>
       <% end %>
 
-      <%# 2. Questions à poser : posées aussitôt dans le chat de l'Explorer (explorer_chat_controller.js) %>
+      <%# Parler avec ce personnage : le chat s'ouvre et prend la main (graph_controller.js#talk) %>
+      <% if @entity[:type] == "character" %>
+        <div class="entity-sheet__cta">
+          <button type="button" class="btn btn-primary btn-sm" data-action="graph#talk">
+            <i class="fa-regular fa-comment-dots" aria-hidden="true"></i> Parler avec <%= @entity[:name] %>
+          </button>
+        </div>
+      <% end %>
+
+      <%# Questions à poser : posées aussitôt dans le chat de l'Explorer (explorer_chat_controller.js) %>
       <section class="entity-sheet__section">
         <h3>Questions à poser</h3>
         <%# Questions déjà résolues d'abord : leur réponse est conservée, donc gratuite %>

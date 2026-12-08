@@ -324,6 +324,12 @@ export default class extends Controller {
   toggleTrail({ target }) {
     try { localStorage.setItem(TRAIL_KEY, target.checked ? "1" : "0") } catch (_) { /* stockage indisponible */ }
     this.dispatch("trail", { detail: { shown: target.checked } })
+   }
+   
+  // « Parler avec… » (fiche d'un personnage) : le chat s'ouvre et son champ prend le focus
+  talk() {
+    window.dispatchEvent(new Event("explorer-chat:open"))
+    document.querySelector(".explorer__chat textarea:not([disabled])")?.focus()
   }
 
   showMap({ detail: { map } }) {
