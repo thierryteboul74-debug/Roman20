@@ -55,12 +55,11 @@
       </span>
       <span>
         <% if perspective.character? %>
-          Vous parlez à <strong><%= perspective.entity.name %></strong> · il répond avec ce qu'il sait
+          Vous parlez à <strong><%= perspective.entity.name %></strong>
         <% elsif perspective.author? %>
-          Vous parlez à <strong>l'auteur</strong> · il parle de toute son œuvre, avec du recul
+          Vous parlez à <strong>l'auteur</strong>
         <% else %>
-          Vous parlez au <strong>Narrateur</strong> ·
-          <%= data[:guard] ? "il connaît l'histoire jusqu'au chapitre #{data[:bookmark_title]}" : "il voit toute l'histoire" %>
+          Vous parlez au <strong>Narrateur</strong>
         <% end %>
       </span>
     </p>

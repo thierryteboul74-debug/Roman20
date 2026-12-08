@@ -72,7 +72,6 @@ Rails.application.routes.draw do
     # Roman 2.0 : graphe des personnages et des lieux (données JSON : api/v1/works/:id/graph)
     resource :graph, only: [:show]
     resource :exploration, only: [:show, :destroy] do # carte du lecteur (sous-menu « Explorer » de la barre latérale)
-      resources :questions, only: [:destroy], controller: "exploration_questions" # retirer une question de « Mes questions »
     end
     resources :entities, only: [:show]   # fiche d'une entité (turbo-frame à côté du graphe)
     resource :story, only: [:show]       # « Le récit » : synopsis ou résumés des chapitres choisis (zone d'information)

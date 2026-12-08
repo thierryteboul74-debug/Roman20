@@ -24,8 +24,6 @@ class ChatsController < ApplicationController
     prepare_discovery_questions unless @chat.alternative?
     @questions = @chat.current_suggestions
     # Colonne de gauche : les conversations du même livre et du même type (avec au moins un message)
-    @sidebar_chats = current_user.chats.where(book: @book, mode: @chat.mode)
-                                 .where.associated(:messages).distinct.order(updated_at: :desc)
     # Chat de l'Explorer (turbo-frame « explorer_chat ») : la conversation en version compacte, à côté de la carte
     return unless turbo_frame_request_id == "explorer_chat"
 
@@ -51,8 +49,14 @@ class ChatsController < ApplicationController
       return redirect_to new_book_chat_path(@book), alert: "Choisis ce que tu veux imaginer."
     end
 
-    # On réutilise la page blanche existante (même mode, même type, sans message) au lieu d'en créer une nouvelle
-    @chat = current_user.chats.where(book: @book, mode: mode, alteration_type: alteration_type)
+    # « Parler avec… » un personnage (entity_id) : chaque personnage a sa propre conversation
+    character = character_for(@book, params[:entity_id]) if mode == "discussion"
+
+    # On réutilise la page blanche existante (même mode, même type, sans message, sans personnage choisi)
+    # au lieu d'en créer une nouvelle
+    @chat = (character && chat_with_character(@book, character)) ||
+            current_user.chats.where(book: @book, mode: mode, alteration_type: alteration_type)
+                        .where("COALESCE(setup -> 'persona' ->> 'kind', '') <> 'character'")
                         .where.missing(:messages).first ||
             Chat.new(book: @book, user: current_user, title: Chat::DEFAULT_TITLE,
                      mode: mode, alteration_type: alteration_type)
@@ -152,6 +156,23 @@ end
 
   private
 
+  # Le personnage (du graphe actif du livre) désigné par « Parler avec… », ou nil
+  def character_for(book, entity_id)
+    return if entity_id.blank?
+
+    book.active_graph_version&.entities&.find_by(id: entity_id, entity_type: "character")
+  end
+
+  # La conversation la plus récente avec ce personnage ; sinon une nouvelle, où il est déjà choisi pour répondre
+  def chat_with_character(book, character)
+    chats = current_user.chats.where(book: book, mode: "discussion")
+    chats.where("setup -> 'persona' ->> 'entity_id' = ?", character.id.to_s)
+         .or(chats.where("setup -> 'persona' ->> 'entity_key' = ?", character.normalized_name))
+         .order(updated_at: :desc).first ||
+      Chat.new(book: book, user: current_user, title: Chat::DEFAULT_TITLE, mode: "discussion",
+               setup: { "persona" => Roman::Rag::Perspective.setup_value("character", character) })
+  end
+
   # La conversation classique du livre (onglet « Discuter ») : celle d'où l'on vient, sinon la plus récente, sinon une nouvelle
   def discussion_chat_for(book, chat)
     return chat if chat && !chat.alternative?
@@ -177,19 +198,41 @@ end
 
   # show : vers la dernière conversation du livre (ou la liste), avec un message.
   # destroy : déjà supprimée = résultat atteint ; la ligne disparaît (ou on quitte la conversation ouverte).
-  def find_chat_or_recover
+    def find_chat_or_recover
     @chat = current_user.chats.find_by(id: params[:id])
     return if @chat
 
     gone = "Cette conversation a été supprimée."
+
+    # Suppression depuis l'historique du roman
+    if action_name == "destroy" && params[:from_history] == "1"
+      book = Book.visible_to(current_user).find_by(id: params[:book_id])
+
+      destination = if book
+        universe_book_path(book, anchor: "universe-resume-title")
+      else
+        books_path
+      end
+
+      return redirect_to destination, notice: gone, status: :see_other
+    end
+
+    # Récupération depuis une conversation
     if action_name == "destroy" && params[:current_chat_id].to_i != params[:id].to_i
       respond_to do |format|
-        format.turbo_stream { render turbo_stream: turbo_stream.remove("item_chat_#{params[:id].to_i}") }
-        format.html { redirect_back fallback_location: books_path, notice: gone, status: :see_other }
+        format.turbo_stream do
+          render turbo_stream: turbo_stream.remove("item_chat_#{params[:id].to_i}")
+        end
+
+        format.html do
+          redirect_back fallback_location: books_path,
+                        notice: gone,
+                        status: :see_other
+        end
       end
-    else
+     else
       redirect_to recovery_path, notice: gone, status: :see_other
-    end
+     end
   end
 
   # Après une conversation introuvable : la plus récente du même livre, sinon l'univers du livre

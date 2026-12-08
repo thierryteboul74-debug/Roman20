@@ -101,7 +101,8 @@ class ChatResponseJob < ApplicationJob
     answerer = Roman::Rag::Answerer.new(@chat)
     answerer.call(question.content, question_message: question, answer_message: @assistant,
                                     on_chunk: ->(text) { stream(text) })
-    # Journal d'exploration : la question apparaît dans « Mon exploration » et sur les fiches du graphe
+    # Journal d'exploration : la question enrichit le parcours du lecteur
+    # et les fiches des entités du graphe.
     Roman::Rag::QuestionJournal.record(question.content, @assistant, answerer)
     @assistant.reload.content
   end

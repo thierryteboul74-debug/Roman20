@@ -4,7 +4,8 @@
 // continuent de s'empiler comme avant (components/_graph.scss).
 // « Le récit » n'a plus sa zone : il s'ouvre en fenêtre (components/_story_modal.scss).
 // Ces règles passent après _graph.scss : elles remplacent sa grille à trois colonnes sans la modifier.
-$dock-width: 420px;
+
+$dock-width: 458px;
 $dock-gap: 0.75rem;
 @media (min-width: 992px) {
   .explorer.explorer--dock:not(.has-max) {

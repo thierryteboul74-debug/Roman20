@@ -8,6 +8,8 @@
 #  trail      fil d'Ariane : les dernières fiches ouvertes, dans l'ordre
 #  chapters   couverture par chapitre : part des entités du chapitre déjà visitées, chapitres regardés
 #  questions  questions posées (réponse conservée : la rouvrir ne coûte rien)
+#  talked     personnages à qui le lecteur a déjà parlé : ceux d'une conversation (mode « discussion »)
+#             où ils répondent et où il a posé au moins une question (bulle de chat sur la carte)
 module Roman
   class ExplorationMap
     TRAIL_LENGTH = 30
@@ -27,11 +29,26 @@ module Roman
         graph_id: @graph.id, events: events.size,
         visited: visited.map { |id, v| node(id).merge(count: v[:count], opened: v[:opened], questions: v[:questions]) },
         traversed: traversed_json, frontier: frontier.map { |id| node(id) },
-        trail: trail, chapters: chapters, questions: questions, stats: stats
+        trail: trail, chapters: chapters, questions: questions, stats: stats,
+        talked: talked
       }
     end
 
     private
+
+    # Identifiants des personnages à qui le lecteur a déjà parlé
+    def talked
+      personas = Chat.where(user: @user, book: @book, mode: "discussion")
+                     .where(id: Message.where(role: "user").select(:chat_id))
+                     .pluck(:setup).map { |setup| setup.to_h["persona"].to_h }
+                     .select { |persona| persona["kind"] == "character" }
+      return [] if personas.empty?
+
+      characters = @graph.entities.where(entity_type: "character")
+      characters.where(id: personas.filter_map { |p| p["entity_id"] })
+                .or(characters.where(normalized_name: personas.filter_map { |p| p["entity_key"].presence }))
+                .pluck(:id).uniq
+    end
 
     # Nom, type et mentions : l'interface peut ajouter au graphe affiché les entités de la carte.
     def node(id)
