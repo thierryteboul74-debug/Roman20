@@ -5,14 +5,16 @@
         2. un chat pour en parler sans quitter la carte (chats/_panel), avec le même contexte que le Chat ;
         3. la carte de l'univers (graph_controller.js), qui peut être masquée entièrement, dans la moitié haute
            de sa colonne ; dessous, la fiche de l'élément choisi sur la carte.
-    Frise escamotable et carte masquable : explorer_layout_controller.js.
+    Disposition « carte plein cadre » (components/_explorer_dock.scss, ordinateur) : la carte occupe tout l'écran sous la
+    frise, le chat est un panneau posé à droite et la fiche de l'élément choisi flotte en bas à gauche.
+    La carte ne se masque plus. Plein écran d'une zone : explorer_layout_controller.js.
     « Mon exploration » et « Mes questions » sont dans la barre latérale (explorations/_sidebar) ;
     les filtres s'ouvrent à la demande, depuis un bouton posé sur la carte. %>
 <% content_for :title, "#{@book.title} : explorer" %>
 <% content_for :head do %>
 <% end %>
 
-<div class="explorer graph" data-controller="graph book-strip explorer-layout"
+<div class="explorer explorer--dock graph" data-controller="graph book-strip explorer-layout"
      data-action="book-strip:change->graph#changeChapters
                   exploration:map@window->graph#showMap exploration:map@window->book-strip#showCoverage
                   exploration:reveal@window->graph#revealMap explorer-chat:answered@window->graph#refreshSheetSoon
@@ -28,7 +30,7 @@
 
   <%# En tête : progression du récit, sur toute la largeur, escamotable vers le haut %>
   <section class="explorer__zone explorer__story" aria-label="Progression du récit">
-    <%= render "graphs/strip", chapters: @chapters, maximize: true %>
+     <%= render "graphs/strip", chapters: @chapters %>
   </section>
 
   <%# 1. Zone d'information : « Le récit » (synopsis ou résumé des chapitres de la frise, marque-page respecté :
@@ -81,9 +83,6 @@
         </div>
       </details>
       <%= render "graphs/maximize" %>
-      <button type="button" class="graph__icon" data-action="explorer-layout#toggleMap"
-              aria-controls="explorer_map" aria-label="Masquer la carte" title="Masquer la carte (le bouton de la frise la rouvre)">
-        <i class="fa-solid fa-xmark" aria-hidden="true"></i>
       </button>
     </div>
     <div class="graph__overlay graph__overlay--bottom graph__tools" role="group" aria-label="Vue">

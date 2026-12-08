@@ -11,7 +11,9 @@ const MAP_KEY = "roman.explorerMap" // "hidden" ou ""
 
 export default class extends Controller {
   connect() {
-    this.setMapHidden(this.stored(MAP_KEY) === "hidden")
+    // La carte ne se masque plus (retour lecteur : carte fermée, difficile à rouvrir) : on oublie l'ancien choix
+    this.store(MAP_KEY, "")
+    this.setMapHidden(false)
     this.onKey = (event) => { if (event.key === "Escape" && this.maximized && !document.querySelector("dialog[open]")) this.restore() }
     document.addEventListener("keydown", this.onKey)
   }

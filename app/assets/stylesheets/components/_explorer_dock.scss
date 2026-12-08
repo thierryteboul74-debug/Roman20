@@ -1,0 +1,55 @@
+// Explorer, version « carte plein cadre » (app/views/graphs/show.html.erb, classe explorer--dock).
+// Ordinateur seulement : la frise reste en tête, la carte prend toute la place dessous, le chat est un panneau
+// posé à droite et la fiche de l'élément choisi flotte en bas à gauche. Sur tablette et téléphone, les zones
+// continuent de s'empiler comme avant (components/_graph.scss).
+// Ces règles passent après _graph.scss : elles remplacent sa grille à trois colonnes sans la modifier.
+$dock-width: 420px;
+$dock-gap: 0.75rem;
+@media (min-width: 992px) {
+  .explorer.explorer--dock:not(.has-max) {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+    grid-template-areas:
+      "story"
+      "map";
+    gap: $dock-gap;
+    padding: $dock-gap;
+    // « Le récit » revient à l'étape 3, en fenêtre de lecture
+    > .explorer__sheet { display: none; }
+    // La carte, sur toute la zone
+    > .explorer__map { grid-area: map; }
+    // Le chat : panneau à droite, au-dessus de la carte
+    > .explorer__chat {
+      grid-area: map;
+      justify-self: end;
+      align-self: stretch;
+      width: $dock-width;
+      margin: $dock-gap;
+      z-index: 4;
+      box-shadow: 0 18px 50px rgba(46, 26, 36, 0.3);
+    }
+    // La fiche de l'élément choisi : flottante en bas à gauche (visible seulement quand un élément est choisi)
+    > .explorer__entity {
+      grid-area: map;
+      justify-self: start;
+      align-self: end;
+      width: 380px;
+      max-width: calc(100% - #{$dock-width} - 3rem);
+      max-height: 60%;
+      margin: $dock-gap;
+      z-index: 4;
+      box-shadow: 0 14px 40px rgba(46, 26, 36, 0.25);
+    }
+    // La carte se dessine à gauche du chat ; ses boutons restent visibles
+    .graph__svg { width: calc(100% - #{$dock-width} - #{$dock-gap} * 2); }
+    .graph__overlay--end,
+    .graph__overlay--bottom { right: calc(#{$dock-width} + #{$dock-gap} * 3); }
+    // Titre et « Mon parcours » sur une ligne : la carte est large, plus besoin de les empiler
+    .explorer__map .graph__heading {
+      flex-direction: row;
+      flex-wrap: wrap;
+      align-items: center;
+      padding-right: 0;
+    }
+  }
+}
