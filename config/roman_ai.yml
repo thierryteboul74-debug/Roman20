@@ -21,6 +21,7 @@ default: &default
     model: gpt-4o-mini
     prompt_version: summary-v2         # v2 : règles de fidélité (intention ≠ acte, véritable auteur d'une action)
     chapter_max_output_tokens: 1400
+    part_max_output_tokens: 3000       # une partie agrège les résumés de tous ses chapitres (1400 tronquait le JSON)
     macro_prompt_version: summary-macro-v2  # résumés des chunks macro (option 2) ; v2 : règles de fidélité
     macro_max_output_tokens: 800
     book_max_output_tokens: 3000
