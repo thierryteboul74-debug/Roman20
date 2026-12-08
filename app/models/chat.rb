@@ -7,6 +7,9 @@ class Chat < ApplicationRecord
 
   MODES = %w[discussion alternative].freeze
 
+  # setup["origin"] : conversation commencée dans le chat de l'Explorer (GraphsController#explorer_chat)
+  EXPLORER_ORIGIN = "explorer".freeze
+
   # Les types d'altération de la catégorie « Et si… ».
   # rules : les consignes données à l'IA pour ce type ; example : un exemple de point de départ.
   ALTERATION_TYPES = {
@@ -60,6 +63,10 @@ class Chat < ApplicationRecord
 
   def alternative?
     mode == "alternative"
+  end
+
+  def explorer?
+    setup["origin"] == EXPLORER_ORIGIN
   end
 
   def alteration

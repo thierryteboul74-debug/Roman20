@@ -57,11 +57,16 @@ class GraphsController < ApplicationController
   # Chat de l'Explorer : reprend la conversation demandée,
   # réutilise une conversation vide ou en crée une nouvelle.
   # Une conversation vide n'apparaît pas dans l'historique.
+  # ?chat=… (reprise depuis l'historique) : cette conversation ; sinon une page blanche, marquée comme née dans
+  # l'Explorer (Chat#explorer?) pour que l'historique la rouvre ici, avec ses messages.
   def explorer_chat
     discussions = current_user.chats.discussions.where(book: @book)
+    return discussions.find_by(id: params[:chat]) if params[:chat].present? && discussions.exists?(id: params[:chat])
 
-    (params[:chat].present? && discussions.find_by(id: params[:chat])) ||
-      discussions.where(alteration_type: nil).where.missing(:messages).first ||
-      discussions.create!(title: Chat::DEFAULT_TITLE, mode: "discussion")
+    chat = discussions.where(alteration_type: nil).where.missing(:messages).first ||
+           discussions.new(title: Chat::DEFAULT_TITLE, mode: "discussion")
+    chat.setup = chat.setup.merge("origin" => Chat::EXPLORER_ORIGIN)
+    chat.save!
+    chat
   end
 end

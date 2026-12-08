@@ -58,6 +58,9 @@ class ChatsController < ApplicationController
     # Case « Me proposer des suggestions » : décochée = "0" (mode libre). Par défaut, les suggestions sont activées.
     # Roman 2.0 : les suggestions sont toujours activées.
     @chat.suggestions_enabled = true
+    # Né dans l'Explorer (bouton « Nouvelle conversation » de son chat) ou dans le Chat : l'historique la rouvrira là
+    explorer = mode == "discussion" && params[:origin] == Chat::EXPLORER_ORIGIN
+    @chat.setup = explorer ? @chat.setup.merge("origin" => Chat::EXPLORER_ORIGIN) : @chat.setup.except("origin")
     prepare_starters if @chat.alternative? && @chat.setup["starters"].blank?
 
     if @chat.save

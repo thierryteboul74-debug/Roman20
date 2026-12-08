@@ -26,8 +26,12 @@ module UniverseHelper
 
   # Où reprendre l'activité : la conversation elle-même, ou le graphe pour une exploration
   def activity_path(book, item, can_explore:)
-    return book_chat_path(book, item.chat) if item.chat
-    return book_graph_path(book) if item.kind == :explorer && can_explore
+    if item.kind == :explorer
+      return book_graph_path(book, chat: item.chat&.id) if can_explore
+      return book_chat_path(book, item.chat) if item.chat # Explorer fermé : la conversation reste lisible
+      return
+    end
+    book_chat_path(book, item.chat) if item.chat
   end
 
   # Rubrique de l'univers ouverte (entrée active de la navigation) : :home, :chat, :explorer, :what_if ou nil

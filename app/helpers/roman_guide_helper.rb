@@ -243,7 +243,7 @@ module RomanGuideHelper
       items: [
         { what: "Patienter", how: "La page passe seule au suivi dès que tout est prêt." },
         { what: "Revenir plus tard", how: "Tu peux quitter la page : le travail continue." },
-        { what: "Comprendre une page", how: "Clique sur moi à tout moment." }
+        { what: "Comprendre une page", how: "« Besoin d'aide ? », dans le menu, à tout moment." }
       ]
     },
     "corpus_versions#show" => {
@@ -274,7 +274,7 @@ module RomanGuideHelper
     items: [
       { what: "Retrouver tes livres", how: "La Bibliothèque, dans le menu : clique sur une couverture pour ouvrir un livre." },
       { what: "Vivre un livre", how: "Sur sa page : poser une question, explorer l'univers ou imaginer une autre trajectoire." },
-      { what: "Comprendre une page", how: "Clique sur moi, où que tu sois : je t'explique ce que tu peux y faire." }
+      { what: "Comprendre une page", how: "« Besoin d'aide ? », dans le menu, où que tu sois : je t'explique ce que tu peux y faire." }
     ]
   }.freeze
 
