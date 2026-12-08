@@ -18,6 +18,9 @@ module Roman
       end
       # Fiche du livre : description tirée du synopsis, puis passage à l'état « prêt » si la fiche est complète.
       Roman::Catalog::BookSheet.after_pipeline!(book) if result.status == :ready
+    rescue Roman::Pipeline::NoText
+      # Échec attendu (PDF scanné), déjà enregistré sur la version de corpus : la page d'analyse l'explique.
+      Rails.logger.info("[Roman::Pipeline] livre ##{book_id} : PDF sans texte exploitable")
     ensure
       # PDF non conservé : seul le résultat des traitements reste en base.
       blob&.purge_later

@@ -202,6 +202,22 @@ before_action :load_pending_deletion_request, only: %i[show universe]
                 status: :see_other
   end
 
+  # DELETE /books/:id/discard_import : supprime un livre dont l'import n'a pas abouti (PDF scanné, analyse
+  # interrompue). Rien n'a rejoint le Catalogue : pas de titre à retaper.
+  def discard_import
+    book = Book.find(params[:id])
+    authorize book, :discard_import?
+    unless %i[paused failed].include?(Roman::ReaderAnalysis.new(book).status)
+      return redirect_to analysis_book_path(book), status: :see_other,
+                         alert: "L'analyse de ce livre est encore en cours : il ne peut pas être supprimé maintenant."
+    end
+
+    BookDeletion.call(book, admin: current_user)
+    redirect_to books_path, status: :see_other, notice: "L'import de « #{book.title} » a été abandonné et le livre supprimé."
+  rescue Roman::BookPurge::Refused => e
+    redirect_to analysis_book_path(book), alert: e.message, status: :see_other
+  end
+
   private
 
   # Retrouve le livre grâce à l'id présent dans l'URL.

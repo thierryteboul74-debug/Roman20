@@ -9,6 +9,12 @@ module Roman
   class Pipeline
     Result = Struct.new(:corpus_version, :graph_version, :status, :remaining_extractions, keyword_init: true)
 
+    # PDF sans texte exploitable (scan, images seules) : aucun passage n'a pu être découpé.
+    # La version de corpus est marquée « failed » avec NO_TEXT_MESSAGE, que le lecteur voit sur la page d'analyse.
+    class NoText < StandardError; end
+    NO_TEXT_MESSAGE = "Ce PDF ne contient pas de texte exploitable : c'est probablement un scan (des images de pages). " \
+                      "Roman 2.0 a besoin d'un PDF dont le texte peut être sélectionné."
+
     # activate: :auto (le graphe n'est activé que si le livre n'en a aucun d'actif)
     #           :always (le nouveau graphe remplace le graphe actif, qui est archivé)
     # reprocess: true -> nouvelle version de corpus si l'existante vient d'un pipeline antérieur (nettoyage…).
@@ -65,6 +71,12 @@ module Roman
     def complete_ingestion!(corpus)
       @log.call("Corpus v#{corpus.version} (#{corpus.status}) : #{corpus.chunks.micro.count} micro-chunks")
       return corpus if corpus.status == "sealed"
+
+      # Sans micro-chunk, la base refuserait le scellement : on s'arrête avant, proprement, sans appel IA.
+      if corpus.chunks.micro.none?
+        corpus.fail!(NO_TEXT_MESSAGE)
+        raise NoText, NO_TEXT_MESSAGE
+      end
 
       count = Ingestion::Embedder.call(corpus) { |done, total| @log.call("Embeddings : lot #{done}/#{total}") }
       @log.call("Embeddings calculés : #{count}")

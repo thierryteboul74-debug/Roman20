@@ -11,6 +11,8 @@ module Roman
                                        log: ->(message) { Rails.logger.info("[Roman::Pipeline] #{message}") })
       # Fiche du livre : description tirée du synopsis, puis passage à l'état « prêt » si la fiche est complète.
       Roman::Catalog::BookSheet.after_pipeline!(corpus.book) if result.status == :ready
+    rescue Roman::Pipeline::NoText
+      Rails.logger.info("[Roman::Pipeline] corpus ##{corpus_id} : PDF sans texte exploitable")
     end
   end
 end

@@ -62,6 +62,13 @@
       <% else %>
         <%= link_to "Réimporter le PDF", new_book_path, class: "pdf-analyze-button", data: { turbo_frame: "_top" } %>
       <% end %>
+      <% if policy(analysis.book).discard_import? %>
+        <%= button_to discard_import_book_path(analysis.book), method: :delete, class: "btn btn-quiet-danger mt-3",
+                      form: { data: { turbo_frame: "_top",
+                                      turbo_confirm: "Supprimer « #{analysis.book.title} » ? L'import est abandonné, le livre disparaît de ta bibliothèque." } } do %>
+          <i class="fa-regular fa-trash-can" aria-hidden="true"></i> Abandonner cet import
+        <% end %>
+      <% end %>
     </div>
   <% end %>
 
