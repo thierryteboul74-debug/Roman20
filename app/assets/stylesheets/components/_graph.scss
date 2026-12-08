@@ -30,14 +30,21 @@ $explorer-gap: 1.5rem;
   }
   &__story { grid-area: story; }
   &__map { grid-area: map; }
-  &__sheet { grid-area: sheet; }
+  &__sheet {
+    grid-area: sheet;
+    background: $sand;
+  }
   // Fiche de l'élément choisi, sous la carte ; sans élément choisi, la place reste libre
-  &__entity { grid-area: entity; }
+  &__entity {
+    grid-area: entity;
+    background: $sand;
+  }
   &:not(.has-entity) > &__entity { display: none; }
   &__chat {
     grid-area: chat;
     display: flex;
     overflow: hidden;
+    background: $sand;
     border: 2px solid #A0562B; // cuivre des chapitres choisis sur la frise
   }
   // Carte masquée : toute la place revient à la zone d'information et au chat
@@ -1197,14 +1204,17 @@ $parchment-edge: #D6BA88;
   flex: none;
   background: rgba($surface, 0.9);
 }
-.explorer__sheet .story-card__sticky { padding-right: 2.25rem; }
+.explorer__sheet .story-card__sticky {
+  padding-right: 2.25rem;
+  background-color: $sand;
+}
 // Fiche de l'élément choisi (sous la carte) : son nom reste visible pendant le défilement
 .explorer__entity.graph__sheet { padding: 1rem 1.25rem 0; }
 .explorer__entity .entity-sheet__head {
   position: sticky;
   top: 0;
   z-index: 5;
-  background: $surface;
+  background: $sand;
 }
 .book-strip__head .explorer__max { margin-left: -0.5rem; }
 @media (max-width: 991.98px) {
