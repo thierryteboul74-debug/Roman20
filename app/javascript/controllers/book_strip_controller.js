@@ -3,11 +3,12 @@ import { Controller } from "@hotwired/stimulus"
 // Roman 2.0 : choix des chapitres sur la frise du livre. Émet « book-strip:change » avec { from, to }, ou null
 // pour le livre entier.
 //  - clic : ce chapitre seul (re-clic : livre entier) ; Maj + clic : plage depuis le chapitre déjà choisi ;
-//  - marque-page : un clic choisit « du début jusqu'à ce chapitre », ce que le lecteur a déjà lu.
+//  - marque-page : un clic choisit « du début jusqu'à ce chapitre », ce que le lecteur a déjà lu ;
+//  - téléphone : une liste et deux flèches (précédent, suivant) remplacent les barres, avec les mêmes effets.
 // Le marque-page est un paramètre lecteur/livre partagé avec le chat (anti-spoiler) : la frise s'ouvre sur le
 // marque-page enregistré (saved) et un nouveau choix est enregistré (PATCH bookmarkUrl).
 export default class extends Controller {
-  static targets = ["bar", "bars", "clear", "bookmark", "help"]
+  static targets = ["bar", "bars", "clear", "bookmark", "help", "select", "prev", "next"]
   static values = { bookmarkUrl: String, saved: String }
 
   connect() {
@@ -42,16 +43,38 @@ export default class extends Controller {
 
   // Barre de la frise, ou barre de présence d'une fiche d'entité
   // Marque-page : enregistré AVANT d'annoncer le changement (le résumé affiché s'arrête au marque-page enregistré)
-  async pick(event) {
-    const position = Number(event.currentTarget.dataset.position)
-    const isPart = event.currentTarget.dataset.part === "true"
+  pick(event) {
+    return this.apply(Number(event.currentTarget.dataset.position), event.currentTarget.dataset.part === "true", event.shiftKey)
+  }
+  // Téléphone : liste des chapitres (« Parcourir les chapitres » = valeur vide, tout le livre)
+  choose({ currentTarget }) {
+    if (currentTarget.value === "") return this.clear()
+    return this.apply(Number(currentTarget.value), false, false)
+  }
+  // Téléphone : flèches. Précédent depuis le premier chapitre : tout le livre ; suivant depuis le dernier : rien
+  step({ currentTarget }) {
+    const positions = this.chapterPositions
+    const scope = this.chapters
+    const index = scope && scope.from === scope.to ? positions.indexOf(scope.to) : -1
+    const next = index + Number(currentTarget.dataset.delta)
+    if (!scope && Number(currentTarget.dataset.delta) < 0) return
+    if (next < 0) return this.clear()
+    if (next >= positions.length) return
+    return this.apply(positions[next], false, false)
+  }
+  // Positions des vrais chapitres, dans l'ordre (sans les séparateurs de partie)
+  get chapterPositions() {
+    return this.barTargets.filter((bar) => bar.dataset.part !== "true").map((bar) => Number(bar.dataset.position))
+  }
+  // Choix d'un chapitre, quelle que soit la commande (barre, liste ou flèche)
+  async apply(position, isPart, shiftKey) {
     const scope = this.chapters
     if (this.bookmarkActive) {
       if (isPart) return
       const to = Math.max(position, this.start)
       await this.save(to)
       this.change({ from: this.start, to })
-    } else if (event.shiftKey && scope) {
+    } else if (shiftKey && scope) {
       this.change({ from: Math.min(scope.from, position), to: Math.max(scope.to, position) })
     } else if (scope && scope.from === position && scope.to === position) {
       this.change(null)
@@ -144,6 +167,16 @@ export default class extends Controller {
     return Number(first.dataset.position)
   }
 
+   // Liste et flèches du téléphone : même état que les barres
+  renderPicker(scope) {
+    if (!this.hasSelectTarget) return
+    const single = scope && scope.from === scope.to
+    this.selectTarget.value = single ? String(scope.to) : ""
+    const positions = this.chapterPositions
+    this.prevTarget.disabled = !scope
+    this.nextTarget.disabled = single && positions.indexOf(scope.to) === positions.length - 1
+  }
+
   render() {
     const scope = this.chapters
     const bookmark = this.bookmarkActive
@@ -160,6 +193,7 @@ export default class extends Controller {
         ?.scrollIntoView({ block: "nearest", inline: "nearest" })
     }
     this.clearTarget.hidden = !scope
+    this.renderPicker(scope)
     // Consigne seulement pendant le choix du marque-page ; le reste est dans l'aide de la carte (icône ⓘ)
     this.helpTarget.textContent = bookmark ? "Cliquez sur le dernier chapitre que vous avez lu." : ""
   }
