@@ -2,6 +2,7 @@
 // Ordinateur seulement : la frise reste en tête, la carte prend toute la place dessous, le chat est un panneau
 // posé à droite et la fiche de l'élément choisi flotte en bas à gauche. Sur tablette et téléphone, les zones
 // continuent de s'empiler comme avant (components/_graph.scss).
+// « Le récit » n'a plus sa zone : il s'ouvre en fenêtre (components/_story_modal.scss).
 // Ces règles passent après _graph.scss : elles remplacent sa grille à trois colonnes sans la modifier.
 $dock-width: 420px;
 $dock-gap: 0.75rem;
@@ -14,8 +15,6 @@ $dock-gap: 0.75rem;
       "map";
     gap: $dock-gap;
     padding: $dock-gap;
-    // « Le récit » revient à l'étape 3, en fenêtre de lecture
-    > .explorer__sheet { display: none; }
     // La carte, sur toute la zone
     > .explorer__map { grid-area: map; }
     // Le chat : panneau à droite, au-dessus de la carte
@@ -51,5 +50,11 @@ $dock-gap: 0.75rem;
       align-items: center;
       padding-right: 0;
     }
+  }
+}
+// Tablette et téléphone : la zone « sheet » n'existe plus dans la pile, on la retire de la grille
+@media (max-width: 991.98px) {
+  .explorer.explorer--dock {
+    grid-template-areas: "story" "chat" "map" "entity";
   }
 }

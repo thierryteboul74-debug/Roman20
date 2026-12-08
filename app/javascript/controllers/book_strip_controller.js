@@ -4,7 +4,8 @@ import { Controller } from "@hotwired/stimulus"
 // pour le livre entier.
 //  - clic : ce chapitre seul (re-clic : livre entier) ; Maj + clic : plage depuis le chapitre déjà choisi ;
 //  - marque-page : un clic choisit « du début jusqu'à ce chapitre », ce que le lecteur a déjà lu ;
-//  - téléphone : une liste et deux flèches (précédent, suivant) remplacent les barres, avec les mêmes effets.
+//  - téléphone : une liste et deux flèches (précédent, suivant) remplacent les barres, avec les mêmes effets ;
+//  - « Résumé de l'histoire » : « Voir sur la carte » choisit un chapitre (ou le livre entier) depuis la fenêtre.
 // Le marque-page est un paramètre lecteur/livre partagé avec le chat (anti-spoiler) : la frise s'ouvre sur le
 // marque-page enregistré (saved) et un nouveau choix est enregistré (PATCH bookmarkUrl).
 export default class extends Controller {
@@ -46,11 +47,13 @@ export default class extends Controller {
   pick(event) {
     return this.apply(Number(event.currentTarget.dataset.position), event.currentTarget.dataset.part === "true", event.shiftKey)
   }
+
   // Téléphone : liste des chapitres (« Parcourir les chapitres » = valeur vide, tout le livre)
   choose({ currentTarget }) {
     if (currentTarget.value === "") return this.clear()
     return this.apply(Number(currentTarget.value), false, false)
   }
+
   // Téléphone : flèches. Précédent depuis le premier chapitre : tout le livre ; suivant depuis le dernier : rien
   step({ currentTarget }) {
     const positions = this.chapterPositions
@@ -62,10 +65,18 @@ export default class extends Controller {
     if (next >= positions.length) return
     return this.apply(positions[next], false, false)
   }
+
+  // « Voir sur la carte » dans la fenêtre « Résumé de l'histoire » (story-modal:map) : position vide = tout le livre
+  showChapter({ detail: { position } }) {
+    if (position === "") return this.clear()
+    return this.apply(Number(position), false, false)
+  }
+
   // Positions des vrais chapitres, dans l'ordre (sans les séparateurs de partie)
   get chapterPositions() {
     return this.barTargets.filter((bar) => bar.dataset.part !== "true").map((bar) => Number(bar.dataset.position))
   }
+
   // Choix d'un chapitre, quelle que soit la commande (barre, liste ou flèche)
   async apply(position, isPart, shiftKey) {
     const scope = this.chapters
@@ -167,7 +178,7 @@ export default class extends Controller {
     return Number(first.dataset.position)
   }
 
-   // Liste et flèches du téléphone : même état que les barres
+  // Liste et flèches du téléphone : même état que les barres
   renderPicker(scope) {
     if (!this.hasSelectTarget) return
     const single = scope && scope.from === scope.to

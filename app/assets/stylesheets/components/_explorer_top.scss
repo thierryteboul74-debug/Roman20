@@ -1,0 +1,164 @@
+// En-tête de l'Explorer (app/views/graphs/show.html.erb) : fil d'Ariane « Bibliothèque › livre » avec le choix d'un autre
+// livre, et le bouton « Résumé de l'histoire » qui ouvre la fenêtre de lecture (components/_story_modal.scss).
+// Téléphone : le fil d'Ariane ne garde que le livre (le menu burger de la barre latérale est ailleurs) et le bouton
+// devient une icône.
+.explorer-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 0.6rem;
+}
+.crumb {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+}
+.crumb__lib {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.35rem 0.8rem;
+  border: 1px solid $line;
+  border-radius: 999px;
+  background: $surface;
+  color: $prune;
+  font-size: 0.88rem;
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+  &:hover,
+  &:focus-visible {
+    border-color: $prune;
+    background: $sand;
+    color: $prune;
+  }
+}
+.crumb__sep {
+  flex: none;
+  color: $muted;
+  font-size: 0.7rem;
+}
+.crumb__menu {
+  position: relative;
+  min-width: 0;
+}
+.crumb__book {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  max-width: 100%;
+  padding: 0.3rem 0.5rem;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  color: $ink;
+  font-size: 1rem;
+  font-weight: 800;
+  &:hover,
+  &[aria-expanded="true"] { background: $sand; }
+  @include focus-ring;
+}
+.crumb__title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.crumb__chevron {
+  flex: none;
+  color: $muted;
+  font-size: 0.7rem;
+}
+.crumb__cover {
+  flex: none;
+  width: 22px;
+  height: 30px;
+  border-radius: 3px;
+  box-shadow: 0 1px 3px rgba(46, 26, 36, 0.25);
+  object-fit: cover;
+  &--empty {
+    display: inline-grid;
+    place-items: center;
+    background: $sand;
+    color: $prune;
+    font-size: 0.7rem;
+  }
+}
+// Menu des autres livres (menu déroulant Bootstrap)
+.crumb__dropdown {
+  width: 330px;
+  max-width: calc(100vw - 2rem);
+  padding: 0.5rem;
+  border: 1px solid $line;
+  border-radius: 14px;
+  box-shadow: 0 14px 40px rgba(46, 26, 36, 0.2);
+}
+.crumb__heading {
+  margin: 0.4rem 0.5rem 0.25rem;
+  color: $muted;
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+}
+.crumb__row {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  padding: 0.45rem 0.5rem;
+  border-radius: 10px;
+  color: $ink;
+  text-decoration: none;
+  strong,
+  small { display: block; }
+  small {
+    color: $muted;
+    font-size: 0.75rem;
+  }
+  .crumb__cover {
+    width: 26px;
+    height: 36px;
+  }
+  &:hover,
+  &:focus-visible {
+    background: $sand;
+    color: $ink;
+  }
+  &--all {
+    margin-top: 0.4rem;
+    padding-top: 0.6rem;
+    border-top: 1px solid $line;
+    border-radius: 0 0 10px 10px;
+    color: $prune;
+    font-weight: 700;
+  }
+}
+.explorer-top__story {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 0.55rem;
+  padding: 0.55rem 1.1rem;
+  border: 0;
+  border-radius: 999px;
+  background: $prune;
+  color: #fff;
+  font-size: 0.92rem;
+  font-weight: 800;
+  box-shadow: 0 6px 18px rgba($prune, 0.3);
+  &:hover { background: $prune-dark; }
+  @include focus-ring;
+}
+@include on-mobile {
+  .crumb { flex: 1; }
+  .crumb__lib,
+  .crumb__sep { display: none; }
+  .explorer-top__story {
+    justify-content: center;
+    width: 40px;
+    height: 40px;
+    padding: 0;
+    span { display: none; }
+  }
+}

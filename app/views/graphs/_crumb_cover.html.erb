@@ -1,0 +1,6 @@
+<%# Petite couverture du fil d'Ariane (graphs/show) : l'image du livre, sinon une icône. Variable : book %>
+<% if book.image.present? %>
+  <%= image_tag book.image, alt: "", class: "crumb__cover" %>
+<% else %>
+  <span class="crumb__cover crumb__cover--empty" aria-hidden="true"><i class="fa-solid fa-book"></i></span>
+<% end %>

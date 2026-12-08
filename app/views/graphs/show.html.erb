@@ -1,10 +1,10 @@
 <%# Explorer : GET /books/:book_id/graph (components/_graph.scss).
-      - en tête, sur toute la largeur : la frise du récit, une barre par chapitre, pour situer et filtrer l'exploration ;
-      - dessous, trois colonnes :
-        1. la zone d'information : « Le récit », résumé du livre ou des chapitres choisis ;
-        2. un chat pour en parler sans quitter la carte (chats/_panel), avec le même contexte que le Chat ;
-        3. la carte de l'univers (graph_controller.js), qui peut être masquée entièrement, dans la moitié haute
-           de sa colonne ; dessous, la fiche de l'élément choisi sur la carte.
+      - en tête, sur toute la largeur : le fil d'Ariane (Bibliothèque › livre, avec le choix d'un autre livre), le bouton
+        « Résumé de l'histoire », puis la frise du récit (une barre par chapitre) pour situer et filtrer l'exploration ;
+      - dessous : la carte de l'univers (graph_controller.js), un chat pour en parler sans quitter la carte
+        (chats/_panel, même contexte que le Chat) et la fiche de l'élément choisi ;
+      - « Le récit » (résumé du livre ou d'un chapitre) s'ouvre en fenêtre depuis le bouton « Résumé de l'histoire »
+        (story_modal_controller.js ; contenu : stories/show).
     Disposition « carte plein cadre » (components/_explorer_dock.scss, ordinateur) : la carte occupe tout l'écran sous la
     frise, le chat est un panneau posé à droite et la fiche de l'élément choisi flotte en bas à gauche.
     La carte ne se masque plus. Plein écran d'une zone : explorer_layout_controller.js.
@@ -14,11 +14,12 @@
 <% content_for :head do %>
 <% end %>
 
-<div class="explorer explorer--dock graph" data-controller="graph book-strip explorer-layout"
+<div class="explorer explorer--dock graph" data-controller="graph book-strip explorer-layout story-modal"
      data-action="book-strip:change->graph#changeChapters
                   exploration:map@window->graph#showMap exploration:map@window->book-strip#showCoverage
                   exploration:reveal@window->graph#revealMap explorer-chat:answered@window->graph#refreshSheetSoon
-                  book-strip:bookmark->graph#showStory graph:ready->book-strip#announce
+                  book-strip:bookmark->graph#showStory book-strip:bookmark->graph#refreshSheetSoon
+                  graph:ready->book-strip#announce story-modal:map->book-strip#showChapter
                   exploration:map@window->explorer-layout#expandMap exploration:reveal@window->explorer-layout#expandMap
                   graph:opened->explorer-layout#showSheet explorer-chat:open@window->explorer-layout#expandChat"
      data-book-strip-bookmark-url-value="<%= book_bookmark_path(@book) %>"
@@ -26,22 +27,65 @@
      data-graph-fact-url-value="<%= book_fact_path(@book, "RELATION_ID") %>"
      data-graph-data-url-value="<%= api_v1_work_graph_path(@book) %>"
      data-graph-entity-url-value="<%= book_entity_path(@book, "ENTITY_ID") %>"
-     data-graph-story-url-value="<%= book_story_path(@book) %>">
+     data-graph-story-url-value="<%= book_story_path(@book) %>"
+     data-story-modal-url-value="<%= book_story_path(@book) %>">
 
-  <%# En tête : progression du récit, sur toute la largeur, escamotable vers le haut %>
+  <%# En tête, sur toute la largeur : fil d'Ariane et « Résumé de l'histoire », puis la progression du récit %>
   <section class="explorer__zone explorer__story" aria-label="Progression du récit">
-     <%= render "graphs/strip", chapters: @chapters %>
+    <div class="explorer-top">
+      <%# Fil d'Ariane : retour à la bibliothèque ; le livre ouvre la liste des deux autres livres récemment consultés %>
+      <nav class="crumb" aria-label="Fil d'Ariane">
+        <%= link_to books_path, class: "crumb__lib" do %>
+          <i class="fa-solid fa-book" aria-hidden="true"></i><span>Bibliothèque</span>
+        <% end %>
+        <i class="fa-solid fa-chevron-right crumb__sep" aria-hidden="true"></i>
+        <div class="dropdown crumb__menu">
+          <button type="button" class="crumb__book" id="book_menu_button" data-bs-toggle="dropdown" aria-expanded="false"
+                  title="Changer de livre">
+            <%= render "graphs/crumb_cover", book: @book %>
+            <span class="crumb__title"><%= @book.title %></span>
+            <i class="fa-solid fa-chevron-down crumb__chevron" aria-hidden="true"></i>
+          </button>
+          <div class="dropdown-menu crumb__dropdown" aria-labelledby="book_menu_button">
+            <% if @recent_books.any? %>
+              <p class="crumb__heading">Changer de livre</p>
+              <% @recent_books.each do |other| %>
+                <%# Un livre exploré s'ouvre sur sa carte ; sinon sur son accueil (Mon univers) %>
+                <% target = CorpusExplorationPolicy.new(current_user, other).explore? ? book_graph_path(other) : universe_book_path(other) %>
+                <%= link_to target, class: "crumb__row" do %>
+                  <%= render "graphs/crumb_cover", book: other %>
+                  <span>
+                    <strong><%= other.title %></strong>
+                    <% unless other.author.unknown? %><small><%= other.author.full_name %></small><% end %>
+                  </span>
+                <% end %>
+              <% end %>
+            <% end %>
+            <%= link_to books_path, class: "crumb__row crumb__row--all" do %>
+              <i class="fa-solid fa-table-cells-large" aria-hidden="true"></i><span>Toute la bibliothèque et le catalogue</span>
+            <% end %>
+          </div>
+        </div>
+      </nav>
+      <%# Résumé de l'histoire : ouvre la fenêtre de lecture (story_modal_controller.js) ; icône seule sur téléphone %>
+      <button type="button" class="explorer-top__story" data-action="story-modal#open" aria-haspopup="dialog"
+              title="Lire le résumé du livre ou d'un chapitre">
+        <i class="fa-solid fa-book-open" aria-hidden="true"></i><span>Résumé de l'histoire</span>
+      </button>
+    </div>
+    <%= render "graphs/strip", chapters: @chapters %>
   </section>
 
-  <%# 1. Zone d'information : « Le récit » (synopsis ou résumé des chapitres de la frise, marque-page respecté :
-         stories/show) %>
-  <aside class="explorer__zone explorer__sheet graph__sheet" aria-label="Résumé du récit">
-    <div class="explorer__sheet-toolbar">
-      <%= render "graphs/maximize", extra_class: "explorer__max--corner" %>
+  <%# 1. « Le récit » : fenêtre de lecture, ouverte par « Résumé de l'histoire ». Le contenu (stories/show) suit la
+         frise ; le marque-page est respecté (StoriesController). %>
+  <dialog class="story-modal" aria-label="Résumé de l'histoire" data-story-modal-target="dialog"
+          data-action="click->story-modal#backdrop close->story-modal#closed">
+    <div class="story-modal__card">
+      <%= turbo_frame_tag "story_sheet", src: book_story_path(@book, bookmark: (1 if @reading_limit)),
+                          data: { graph_target: "storySheet", story_modal_target: "frame",
+                                  action: "turbo:frame-missing->graph#leave" } %>
     </div>
-    <%= turbo_frame_tag "story_sheet", src: book_story_path(@book, bookmark: (1 if @reading_limit)),
-                        data: { graph_target: "storySheet", action: "turbo:frame-missing->graph#leave" } %>
-  </aside>
+  </dialog>
 
   <%# 2. En parler : le chat du livre (RAG + graphe), sans quitter la carte %>
   <section class="explorer__zone explorer__chat" aria-label="En parler">
@@ -83,7 +127,6 @@
         </div>
       </details>
       <%= render "graphs/maximize" %>
-      </button>
     </div>
     <div class="graph__overlay graph__overlay--bottom graph__tools" role="group" aria-label="Vue">
       <button type="button" class="graph__icon" data-action="graph#zoomIn" aria-label="Zoom avant" title="Zoom avant">
