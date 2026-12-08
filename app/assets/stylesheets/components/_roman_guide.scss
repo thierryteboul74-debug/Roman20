@@ -7,6 +7,28 @@
   cursor: pointer;
   @include focus-ring;
   &:hover .companion__svg { transform: scale(1.06); }
+  // Survol : l'antenne frétille légèrement, en continu tant que la souris est sur Roman
+  &:hover .companion__antenna { animation: roman-antenna-soft 0.5s ease-in-out infinite; }
+}
+@keyframes roman-antenna-soft {
+  0%, 100% { transform: rotate(0); }
+  25% { transform: rotate(-7deg); }
+  75% { transform: rotate(7deg); }
+}
+
+// Une réponse vient d'arriver : petit hochement de tête (classe is-nodding, roman_guide_controller.js)
+.companion.is-nodding .companion__head { animation: roman-nod 0.6s ease-in-out 1; }
+@keyframes roman-nod {
+  0%, 100% { transform: translateY(0) rotate(0); }
+  35% { transform: translateY(5px) rotate(3deg); }
+  70% { transform: translateY(-2px) rotate(-1deg); }
+}
+
+// Il te regarde : les yeux suivent le curseur (variables posées par roman_guide_controller.js).
+// La propriété translate s'ajoute aux transform des humeurs sans les remplacer.
+.companion.is-guide .companion__eyes {
+  translate: var(--roman-look-x, 0) var(--roman-look-y, 0);
+  transition: translate 0.15s ease-out, transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 .companion.is-guide .companion__svg { transition: transform 0.15s ease; }
 
@@ -35,7 +57,7 @@
   transform: none;
 }
 
-// Sollicitation (classe is-calling) : un saut, deux fois, puis un petit point tant que l'aide n'a pas été ouverte
+// Sollicitation (classe is-calling) : l'antenne frétille, puis un petit point reste tant que l'aide n'a pas été ouverte
 .companion.is-guide.is-calling {
   &::after {
     content: "";
@@ -48,13 +70,12 @@
     border-radius: 50%;
     background: #A0562B; // cuivre de l'Explorer
   }
-  .companion__svg { animation: roman-call 0.9s ease 0.5s 2; }
+  .companion__antenna { animation: roman-antenna 0.5s ease-in-out 0.5s 4; }
 }
-@keyframes roman-call {
-  0%, 100% { transform: translateY(0); }
-  30% { transform: translateY(-12px); }
-  55% { transform: translateY(0); }
-  75% { transform: translateY(-5px); }
+@keyframes roman-antenna {
+  0%, 100% { transform: rotate(0); }
+  25% { transform: rotate(-14deg); }
+  75% { transform: rotate(14deg); }
 }
 
 // ---------- Bulle d'aide, à côté de Roman
@@ -148,6 +169,7 @@
     text-align: left;
     line-height: 1.55;
   }
+  &__note { margin: 0; color: $muted; font-size: 0.85rem; font-style: italic; }
   &__ways {
     display: flex;
     flex-direction: column;
@@ -182,6 +204,9 @@
 
 @media (prefers-reduced-motion: reduce) {
   .companion.is-guide .companion__svg { transition: none; }
-  .companion.is-guide.is-calling .companion__svg { animation: none; } // le point reste, sans le saut
+  .companion.is-guide:hover .companion__antenna,
+  .companion.is-nodding .companion__head { animation: none; }
+  .companion.is-guide .companion__eyes { translate: none; }
+  .companion.is-guide.is-calling .companion__antenna { animation: none; } // le point reste, sans le mouvement
   .companion.is-guide:hover .companion__svg { transform: none; }
 }

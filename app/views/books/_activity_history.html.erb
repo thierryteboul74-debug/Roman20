@@ -1,0 +1,106 @@
+<%# Roman 2.0 : historique des activités du lecteur pour un roman %>
+
+<section class="universe-resume" aria-labelledby="universe-resume-title">
+
+  <h2 id="universe-resume-title" class="section-title">
+    <%= activities.any? ? "Reprendre là où vous en étiez" : "Votre exploration commence ici" %>
+  </h2>
+
+  <% if activities.any? %>
+
+    <ol class="activity-list">
+
+      <% activities.each do |item| %>
+
+        <% kind = activity_kind(item) %>
+        <% path = activity_path(book, item, can_explore: can_explore) %>
+
+        <% label = {
+          chat: "Discussion",
+          explorer: "Explorer",
+          what_if: "Et si...?"
+        }.fetch(item.kind, kind[:label]) %>
+
+        <li class="activity-card activity-card--<%= item.kind.to_s.dasherize %>">
+
+          <div class="activity-card__content">
+
+            <%= link_to_if path,
+                  tag.span(item.title, class: "activity-card__title"),
+                  path,
+                  class: "activity-card__link" %>
+
+            <p class="activity-card__meta">
+
+              <span class="activity-card__kind">
+                <i class="<%= item.kind == :explorer ? 'fa-solid fa-earth-americas' : kind[:icon] %>"
+                   aria-hidden="true"></i>
+
+                <%= label %>
+              </span>
+
+              <% if item.label.present? %>
+                <span><%= item.label %></span>
+              <% end %>
+
+              <span><%= relative_day(item.at) %></span>
+              <span><%= item.details %></span>
+
+            </p>
+
+            <% if item.preview.present? %>
+              <p class="activity-card__preview">
+                <%= item.preview %>
+              </p>
+            <% end %>
+
+          </div>
+
+          <%# Suppression des conversations et histoires alternatives %>
+
+          <% if item.chat.present? %>
+
+            <%= button_to chat_path(item.chat),
+                  method: :delete,
+                  class: "activity-card__delete",
+                  params: {
+                    book_id: book.id,
+                    from_history: "1"
+                  },
+                  title: "Supprimer la conversation",
+                  aria: {
+                    label: "Supprimer « #{item.title} »"
+                  },
+                  form: {
+                    class: "activity-card__delete-form",
+                    data: {
+                      turbo_confirm: "Supprimer cette conversation ?",
+                      confirm_detail: "« #{item.title} » et ses messages disparaîtront de votre historique.",
+                      confirm_button: "Supprimer",
+                      confirm_tone: "danger"
+                    }
+                  } do %>
+
+              <i class="fa-regular fa-trash-can" aria-hidden="true"></i>
+
+            <% end %>
+
+          <% end %>
+
+        </li>
+
+      <% end %>
+
+    </ol>
+
+  <% else %>
+
+    <p class="universe-resume__empty">
+      Vos conversations, vos explorations et vos histoires alternatives
+      apparaîtront ici : vous pourrez les reprendre exactement là où
+      vous les avez laissées.
+    </p>
+
+  <% end %>
+
+</section>
