@@ -134,14 +134,29 @@ Import terminé : {… :graph=>"finalized/active", :entities=>523, :relations=>5
 ```
 
 **Contenu importé :**
-- texte, chapitres, chunks et embeddings, résumés, graphe actif ;
+- texte, chapitres, chunks et embeddings, résumés en service, graphe actif ;
+- les fiches personnages (Narrative Backbone actif), pour les exports produits depuis le 8 décembre 2026
+  (format 2) ; les anciens fichiers (format 1) restent importables ;
 - la trace des appels IA d'origine. Ces appels servent de cache : un traitement identique ne sera jamais
   repayé.
 
 **Ce qui n'est pas importé :**
 - les dépenses (chaque base a son propre budget) ;
 - les conversations ;
+- les versions remplacées (anciens graphes, anciennes séries de résumés) ;
 - le PDF source.
+
+**Livre déjà présent dans la base d'arrivée.** L'import ne supprime ni ne modifie rien :
+- même traitement : il ajoute seulement ce qui manque (résumés, fiches personnages), ou répond « déjà à jour » ;
+- traitement plus récent (livre retraité depuis) : il importe la nouvelle version et la met en service ;
+  l'ancienne reste en base, archivée, et les conversations des lecteurs sont conservées ;
+- traitement plus ancien : il refuse.
+
+**Page Transferts (administrateur, `/transfers`).** La même chose sans terminal, en local comme sur Heroku :
+- « Exporter » télécharge le fichier d'un livre traité ;
+- « Importer » dépose un fichier, importé en arrière-plan (suivi en direct sur la page) ;
+- le volume de la base est comparé au plafond Heroku (1 Go ; variable `ROMAN_DATABASE_CAP_MB` pour un autre
+  plan), avec pour chaque livre ce qui est en service et ce qui a été remplacé.
 
 **Alice au pays des merveilles** n'est **pas** dans le dépôt : celui-ci est public, et cette traduction
 peut être protégée par le droit d'auteur. Thierry vous transmet le fichier en privé. Ensuite :

@@ -62,12 +62,11 @@ module Roman
       end
 
       def activate!(backbone)
-        return if backbone.activation_state == "active"
-        return if @graph.reload.activation_state != "active" && @activate != :always
-
-        current = NarrativeBackbone.active.find_by(book_id: @graph.book_id)
-        replace = current.nil? || current.graph_version_id != @graph.id || current.version < backbone.version
-        backbone.activate! if @activate == :always || replace
+        if @activate == :always
+          backbone.activate! unless backbone.activation_state == "active"
+        else
+          backbone.promote!
+        end
       end
     end
   end

@@ -1,0 +1,51 @@
+<%# Imports déposés sur la page Transferts (le plus récent d'abord). Tant qu'un import est en attente ou en cours,
+    la liste est rechargée toutes les 3 s (frame-refresh) ; à la fin, la page entière est rechargée une fois
+    (data-progress-finished) pour mettre à jour les livres et le volume de la base.
+    refresh : true quand la liste est servie par le rechargement (transfers#imports). %>
+<% pending = uploads.any?(&:pending?) %>
+<%= tag.turbo_frame id: "transfer_imports", target: "_top",
+                    data: ({ controller: "frame-refresh", frame_refresh_url_value: imports_transfers_path,
+                             frame_refresh_interval_value: 3000 } if pending) do %>
+  <% if uploads.any? %>
+    <ul class="pipeline-list">
+      <% uploads.each do |upload| %>
+        <% status, label = case
+             when upload.stalled? then [:partial, "Interrompu"]
+             when upload.state == "queued" then [:pending, "En attente"]
+             when upload.state == "running" then [:running, "Import en cours"]
+             when upload.state == "imported" then [:done, "Importé"]
+             when upload.state == "up_to_date" then [:done, "Déjà à jour"]
+             else [:failed, "Échec"]
+           end %>
+        <li class="pipeline-row">
+          <span class="pipeline-row__cover" aria-hidden="true"><i class="fa-solid fa-file-zipper"></i></span>
+          <div class="pipeline-row__body">
+            <h3 class="pipeline-row__title" title="<%= upload.filename %>"><%= upload.filename %></h3>
+            <p class="pipeline-row__meta">
+              <%= roman_bytes(upload.byte_size) %> · déposé le <%= l(upload.created_at, format: "%d/%m/%Y à %H:%M") %>
+            </p>
+            <% if upload.message.present? %>
+              <p class="pipeline-row__meta" title="<%= upload.message %>"><%= upload.message %></p>
+            <% end %>
+          </div>
+          <div class="pipeline-row__state"><%= pipeline_status(status, label) %></div>
+          <div class="pipeline-row__actions">
+            <% if (book = upload.book) %>
+              <%= link_to "Ouvrir le livre", book_path(book), class: "btn btn-sm btn-outline-primary" %>
+            <% end %>
+            <% if upload.retryable? %>
+              <%= button_to "Réessayer", retry_transfer_path(upload), class: "btn btn-sm btn-outline-primary" %>
+            <% end %>
+            <% if upload.removable? %>
+              <%= button_to "Retirer", transfer_path(upload), method: :delete, class: "btn btn-sm btn-outline-secondary",
+                            title: "Retirer de la liste (le livre importé reste)" %>
+            <% end %>
+          </div>
+        </li>
+      <% end %>
+    </ul>
+  <% end %>
+  <% if refresh && !pending %>
+    <div data-progress-finished></div>
+  <% end %>
+<% end %>

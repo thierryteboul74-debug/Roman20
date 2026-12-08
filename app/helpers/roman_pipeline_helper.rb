@@ -61,6 +61,14 @@ module RomanPipelineHelper
              class: "rds-status rds-status--#{status}")
   end
 
+  # Volume lisible (page Transferts) : « 590 Mo », « 1,02 Go » (l'application n'a pas de locale française).
+  BYTE_UNITS = { "Byte" => "o", "Bytes" => "o", "KB" => "Ko", "MB" => "Mo", "GB" => "Go", "TB" => "To" }.freeze
+
+  def roman_bytes(bytes)
+    number_to_human_size(bytes, precision: 3, separator: ",", delimiter: " ")
+      .sub(/[A-Za-z]+\z/) { |unit| BYTE_UNITS.fetch(unit, unit) }
+  end
+
   def pipeline_steps(steps)
     tag.span(class: "pipeline-steps", role: "img",
              aria: { label: steps.map { |step| "#{step.label} : #{STATUS_LABELS.fetch(step.status.to_sym, step.status)}" }.join(", ") }) do
