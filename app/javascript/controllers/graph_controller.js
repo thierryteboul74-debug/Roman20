@@ -37,7 +37,7 @@ function svg(name, attributes = {}, parent = null) {
 
 export default class extends Controller {
   static targets = ["svg", "world", "edges", "nodes", "status", "sheet", "storySheet", "entity", "story", "focus", "trail",
-                    "count", "range", "typeToggle", "linkCount", "expander", "trailSwitch"]
+                    "count", "range", "typeToggle", "linkCount", "expander", "trailSwitch", "toast"]
   static values = {
     dataUrl: String, entityUrl: String, factUrl: String, storyUrl: String,
     counts: { type: Object, default: { character: 10, location: 5 } }, // entités affichées par type
@@ -324,14 +324,29 @@ export default class extends Controller {
 
   // ---------- Carte du lecteur ----------
 
-  // Interrupteur « Mon parcours » posé sur la carte : même choix que celui retenu par exploration_controller.js
-  trailSwitchTargetConnected(input) {
-    try { input.checked = localStorage.getItem(TRAIL_KEY) === "1" } catch (_) { input.checked = false }
+  // Bouton « Mon parcours » posé sur la carte : même choix que celui retenu par exploration_controller.js ;
+  // enfoncé (aria-pressed) quand le parcours est montré
+  trailSwitchTargetConnected(button) {
+    let shown = false
+    try { shown = localStorage.getItem(TRAIL_KEY) === "1" } catch (_) { /* stockage indisponible */ }
+    button.setAttribute("aria-pressed", shown)
   }
 
-  toggleTrail({ target }) {
-    try { localStorage.setItem(TRAIL_KEY, target.checked ? "1" : "0") } catch (_) { /* stockage indisponible */ }
-    this.dispatch("trail", { detail: { shown: target.checked } })
+  toggleTrail({ currentTarget }) {
+    const shown = currentTarget.getAttribute("aria-pressed") !== "true"
+    currentTarget.setAttribute("aria-pressed", shown)
+    try { localStorage.setItem(TRAIL_KEY, shown ? "1" : "0") } catch (_) { /* stockage indisponible */ }
+    this.dispatch("trail", { detail: { shown } })
+    this.announce(shown ? "Mon parcours : les éléments déjà consultés sont entourés" : "Mon parcours masqué")
+  }
+
+  // Message discret au bas de la carte : il apparaît en glissant, reste 2,2 secondes, puis s'efface
+  announce(text) {
+    if (!this.hasToastTarget) return
+    this.toastTarget.textContent = text
+    this.toastTarget.classList.add("is-shown")
+    clearTimeout(this.toastTimer)
+    this.toastTimer = setTimeout(() => this.toastTarget.classList.remove("is-shown"), 2200)
   }
 
   // Bulle de chat d'un nœud : sa fiche s'ouvre, puis le personnage répond dans le chat
