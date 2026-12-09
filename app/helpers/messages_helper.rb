@@ -12,6 +12,7 @@ module MessagesHelper
 
   # Attente d'une réponse, à la voix de la persona : « Jules Verne réfléchit… », « Le narrateur réfléchit… »,
   # « Passepartout réfléchit… ». Histoire alternative (sans persona) : le conteur du What If.
+  # Premier mot d'un personnage (« Parler avec… ») : « Passepartout est en train d'écrire… ».
   def thinking_label(message)
     persona = message.persona.to_h
     who = case persona["kind"]
@@ -21,6 +22,9 @@ module MessagesHelper
           when "narrator", "character" then persona["label"]
           end
     who.present? ? "#{who} réfléchit…" : "Le conteur imagine la suite…"
+    return "Le conteur imagine la suite…" if who.blank?
+    # Mot de bienvenue d'un personnage (CharacterGreetingJob) : il « écrit » plutôt qu'il ne « réfléchit »
+    persona["greeting"] ? "#{who} est en train d'écrire…" : "#{who} réfléchit…"
   end
 
   # Texte de la réponse tel que le lecteur le lit : sans les repères de sources.
