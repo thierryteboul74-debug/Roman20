@@ -48,5 +48,9 @@
     <%= render "shared/roman_guide" if user_signed_in? %>
     <%# Confirmations (data-turbo-confirm) : fenêtre de l'application plutôt que celle du navigateur %>
     <%= render "shared/confirm_dialog" %>
+    <%# Roman 2.0 : présentation de l'équipe du projet %>
+<% if user_signed_in? %>
+  <%= render "shared/about" %>
+<% end %>
   </body>
 </html>
