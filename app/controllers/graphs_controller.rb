@@ -21,7 +21,9 @@ class GraphsController < ApplicationController
       @book
     )
 
-    @chat = explorer_chat
+    @discussion_chat = explorer_chat
+    # ?what_if=1 (porte « Imaginer une autre trajectoire » de Mon univers) : le chat s'ouvre sur l'onglet « Et si… ? »
+    @chat = params[:what_if].present? ? what_if_chat : @discussion_chat
     @recent_books = other_recent_books
   end
 
@@ -52,6 +54,17 @@ class GraphsController < ApplicationController
                 .index_by(&:id)
 
     ids.filter_map { |id| books[id] }
+  end
+
+  # Onglet « Et si… ? » : l'histoire « Un événement » vide du lecteur, sinon une nouvelle, avec ses points de départ
+  # tirés du Narrative Backbone (même règle que ChatsController#create).
+  def what_if_chat
+    chat = current_user.chats.alternatives.where(book: @book, alteration_type: "evenement").where.missing(:messages).first ||
+           current_user.chats.new(book: @book, mode: "alternative", alteration_type: "evenement",
+                                  title: Chat::DEFAULT_TITLE, suggestions_enabled: true)
+    Roman::WhatIf::Starters.assign(chat) if Roman::WhatIf::Starters.needed?(chat)
+    chat.save!
+    chat
   end
 
   # Chat de l'Explorer : reprend la conversation demandée,

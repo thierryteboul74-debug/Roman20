@@ -173,20 +173,8 @@
 
           <% end %>
 
-          <%# ET SI...? %>
-          <li>
-            <%= link_to book_what_if_path(book),
-                  title: "Et si...?",
-                  class: class_names(
-                    "app-navbar__tab",
-                    "is-active": in_universe && section == :what_if
-                  ) do %>
-
-              <i class="fa-solid fa-wand-magic-sparkles" aria-hidden="true"></i>
-              <span>Et si...?</span>
-
-            <% end %>
-          </li>
+          <%# ET SI...? : menu masqué (décision du 9 décembre 2026) ; le What If vit dans le chat (onglet « Et si… ? » de
+                l'Explorer, histoires alternatives du Chat). L'écran /books/:id/what_if reste joignable par son adresse. %>
 
           <%# HISTORIQUE GLOBAL DU ROMAN %>
           <%# HISTORIQUE : accès direct à la rubrique du roman %>

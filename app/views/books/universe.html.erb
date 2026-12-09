@@ -228,25 +228,21 @@
 
         <% end %>
 
-        <%# ET SI...? %>
-        <%= link_to book_what_if_path(@book),
-              class: "door door--what-if" do %>
-
-          <i class="fa-solid fa-wand-magic-sparkles door__icon"
-             aria-hidden="true"></i>
-
+        <%# ET SI...? : l'onglet « Et si… ? » du chat de l'Explorer (GraphsController, ?what_if=1) ; sans Explorer, une
+              histoire alternative dans le Chat. L'écran What If est masqué (décision du 9 décembre 2026). %>
+        <% what_if_body = capture do %>
+          <i class="fa-solid fa-wand-magic-sparkles door__icon" aria-hidden="true"></i>
           <span class="door__body">
-
-            <span class="door__title">
-              Imaginer une autre trajectoire
-            </span>
-
-            <span class="door__text">
-              Et si l'histoire avait pris un autre chemin ?
-            </span>
-
+            <span class="door__title">Imaginer une autre trajectoire</span>
+            <span class="door__text">Et si l'histoire avait pris un autre chemin ?</span>
           </span>
-
+        <% end %>
+        <% if @can_explore %>
+          <%= link_to what_if_body, book_graph_path(@book, what_if: 1), class: "door door--what-if" %>
+        <% else %>
+          <%= button_to what_if_body, book_chats_path(@book), method: :post,
+                params: { mode: "alternative", alteration_type: "evenement" },
+                form_class: "door-form", class: "door door--what-if" %>
         <% end %>
 
       </div>

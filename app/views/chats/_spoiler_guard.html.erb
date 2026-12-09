@@ -1,0 +1,46 @@
+<%# Anti-spoiler : les réponses s'arrêtent au chapitre du marque-page (Narrateur et Personnage ; dans une histoire
+    alternative, les points de départ proposés et ce que le conteur sait du roman).
+    Variables : chat, data (ChatsHelper#spoiler_guard_data) ; facultative : perspective (nil dans une histoire alternative). %>
+<% perspective = local_assigns[:perspective] %>
+<div class="dropdown spoiler-guard">
+  <button type="button" data-bs-toggle="dropdown" data-bs-auto-close="outside" aria-expanded="false"
+          class="<%= class_names('spoiler-guard__toggle', 'is-on': data[:guard]) %>"
+          title="<%= data[:guard] ? "Anti-spoiler activé : jusqu'au chapitre #{data[:bookmark_title]}" : 'Anti-spoiler désactivé' %>">
+    <i class="<%= data[:guard] ? 'fa-solid' : 'fa-regular' %> fa-bookmark" aria-hidden="true"></i>
+    <span class="spoiler-guard__label"><%= data[:guard] ? "Ch. #{data[:bookmark_title]}" : "Anti-spoiler" %></span>
+  </button>
+  <div class="dropdown-menu dropdown-menu-end spoiler-menu">
+    <% if data[:bookmark] %>
+      <%= button_to spoiler_guard_chat_path(chat), method: :patch, params: { enabled: data[:guard] ? "0" : "1" },
+            form_class: "m-0", class: class_names("spoiler-menu__switch", "is-on": data[:guard]),
+            role: "switch", aria: { checked: data[:guard] } do %>
+        <span class="spoiler-menu__track" aria-hidden="true"><span class="spoiler-menu__thumb"></span></span>
+        <span>Anti-spoiler</span>
+      <% end %>
+      <p class="spoiler-menu__text">
+        <% if !data[:guard] %>
+          Les réponses peuvent porter sur tout le livre.
+        <% elsif chat.alternative? %>
+          Les points de départ et l'histoire ne vont pas au-delà du chapitre <strong><%= data[:bookmark_title] %></strong>.
+        <% elsif perspective&.author? %>
+          L'auteur parle de toute son œuvre : le marque-page ne s'applique pas à ses réponses.
+        <% else %>
+          Les réponses ne vont pas au-delà du chapitre <strong><%= data[:bookmark_title] %></strong>,
+          pour le narrateur comme pour les personnages.
+        <% end %>
+      </p>
+    <% else %>
+      <p class="spoiler-menu__title">Où en êtes-vous dans le livre ?</p>
+      <p class="spoiler-menu__text">Les réponses n'iront pas plus loin que le chapitre choisi.</p>
+    <% end %>
+
+    <%= form_with url: book_bookmark_path(chat.book), method: :patch, class: "spoiler-menu__form" do |f| %>
+      <%= f.hidden_field :chat_id, value: chat.id %>
+      <%= f.label :chapter, "Dernier chapitre lu", class: "visually-hidden" %>
+      <%= f.select :chapter, options_for_select(data[:chapters].map { |position, title| [title, position] }, data[:bookmark]),
+            { prompt: data[:bookmark] ? nil : "Choisir un chapitre" },
+            class: "form-select form-select-sm", required: true %>
+      <%= f.button data[:bookmark] ? "Déplacer le marque-page" : "Activer l'anti-spoiler", class: "btn btn-primary btn-sm" %>
+    <% end %>
+  </div>
+</div>

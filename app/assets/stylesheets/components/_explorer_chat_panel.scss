@@ -54,41 +54,19 @@ $chat-copper: #A0562B;
     font-size: 0.68rem;
     letter-spacing: 0.07em;
   }
-  // Trois (ou deux) boutons de même largeur, séparés de 6 px, coins arrondis de 12 px
-  .persona-switch,
-  .whatif-switch {
+  // Même pilule segmentée que dans le Chat (_chat_perspective.scss) : fond crème, bordure $line, option choisie en
+  // prune ; ici sur toute la largeur du panneau, options de même largeur (Qui vous répond ? / Qu'est-ce qui change ?)
+  .persona-switch {
     display: flex;
-    gap: 0.375rem;
     width: 100%;
-    padding: 0;
-    border: 0;
-    border-radius: 0;
-    background: none;
   }
   .persona-switch__form,
-  .persona-switch__character,
-  .whatif-switch__form { flex: 1; margin: 0; }
-  .persona-switch__option,
-  .whatif-switch__option {
-    @include focus-ring;
-    display: flex;
-    align-items: center;
+  .persona-switch__character { flex: 1; min-width: 0; margin: 0; }
+  .persona-switch__option {
     justify-content: center;
-    gap: 0.4375rem;
     width: 100%;
     max-width: none;
     padding: 0.4375rem 0.5rem;
-    border: 1px solid $line;
-    border-radius: 12px;
-    background: #FFF;
-    color: $ink;
-    font-size: 0.82rem;
-    font-weight: 600;
-    white-space: nowrap;
-    cursor: pointer;
-    box-shadow: none;
-    &:hover { border-color: $prune; background: #FFF; color: $ink; }
-    &.is-active { border-color: $prune; background: $prune; color: #FFF; }
   }
 }
 // Les libellés restent visibles (la règle de _graph.scss les cache sauf pour la persona choisie) : sélecteur plus précis
@@ -142,8 +120,30 @@ $chat-copper: #A0562B;
 }
 .explorer-chat__messages { padding: 0.875rem; }
 
-// Suggestions : pastilles empilées juste au-dessus du champ (prototype .sugg), volet toujours ouvert (chat_slider_controller.js)
-.explorer-chat__composer {
+// Saisie du chat de l'Explorer : ampoule dans le champ et volet de suggestions, comme dans le Chat (.chat-composer,
+// _chat_layout.scss), à l'échelle du panneau (champ de 40 px de haut).
+.explorer-chat__composer.chat-composer {
+  flex: none;
+  padding: 0.625rem 0.75rem 0.75rem;
+  border-top: 1px solid $line;
+  .chat-suggest__toggle {
+    right: 0.3rem;
+    width: 40px;
+    height: 32px;
+    border-radius: 10px;
+  }
+  .chat-suggest__bulb { font-size: 1rem; }
+  .chat-suggest__chevron { display: none; }
+  .chat-suggest__panel { padding: 0.75rem; }
+  .chat-suggest__question { padding: 0.625rem 0.75rem; font-size: 0.84rem; }
+}
+.explorer-chat .explorer-chat__composer.chat-composer .chat-form .chat-form__field textarea {
+  height: auto;
+  padding-right: 3.25rem; // place de l'ampoule
+}
+
+// Écran What If (masqué) : pastilles empilées juste au-dessus du champ, volet toujours ouvert (chat_slider_controller.js)
+.explorer-chat__composer:not(.chat-composer) {
   flex: none;
   .chat-suggest { padding: 0 0.875rem 0.5rem; }
   .chat-suggest__toggle,
