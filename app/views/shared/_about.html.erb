@@ -1,0 +1,102 @@
+<%# Roman 2.0 : présentation de l'équipe et partage de l'application %>
+
+<div class="modal fade"
+     id="aboutModal"
+     tabindex="-1"
+     aria-labelledby="aboutModalTitle"
+     aria-hidden="true"
+     data-controller="about">
+
+  <div class="modal-dialog modal-dialog-centered modal-lg modal-dialog-scrollable">
+    <div class="modal-content about-modal">
+
+      <button type="button"
+              class="about-modal__close"
+              data-bs-dismiss="modal"
+              aria-label="Fermer">
+        <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+      </button>
+
+      <div class="about-modal__body">
+
+        <%# Présentation de l'équipe %>
+        <section class="about-modal__team">
+
+          <h2 id="aboutModalTitle" class="about-modal__title">
+            L'équipe du projet
+            <span>ROMAN 2.0</span>
+          </h2>
+
+          <% members = [
+  {
+    name: "Thierry Teboul",
+    linkedin: "https://www.linkedin.com/in/thierry-teboul-941b9576/"
+  },
+  {
+    name: "Marion Maman",
+    linkedin: "https://www.linkedin.com/in/marion-b-6035108b/"
+  },
+  {
+    name: "Thibaut Jouan",
+    linkedin: "https://www.linkedin.com/in/thibaut-jouan33/"
+  },
+  {
+    name: "Anouar Jida",
+    linkedin: "https://www.linkedin.com/in/anouar-jida-722185aa/"
+  },
+  {
+    name: "Simon Serguera",
+    linkedin: "https://www.linkedin.com/in/simon-serguera-492693295/"
+  }
+] %>
+
+          <ul class="about-modal__members" data-about-target="members">
+  <% members.shuffle.each do |member| %>
+    <li class="about-modal__member">
+      <%= link_to member[:linkedin],
+                  class: "about-modal__member-link",
+                  target: "_blank",
+                  rel: "noopener noreferrer",
+                  aria: { label: "Profil LinkedIn de #{member[:name]}" } do %>
+        <span><%= member[:name] %></span>
+        <i class="fa-solid fa-arrow-up-right-from-square"
+           aria-hidden="true"></i>
+      <% end %>
+    </li>
+  <% end %>
+</ul>
+
+          <p class="about-modal__thanks">
+            Un grand merci également à toute l'équipe pédagogique du Wagon pour son accompagnement.</p>
+
+        </section>
+
+        <%# Partage dynamique de l'application %>
+        <section class="about-modal__share">
+
+          <h3 class="about-modal__share-title">
+            Testez l'appli
+          </h3>
+
+          <div class="about-modal__qr"
+               role="img"
+               aria-label="QR code pour accéder à Roman 2.0">
+            <%= roman_share_qrcode %>
+          </div>
+
+          <p class="about-modal__scan">
+            Scannez le QR code pour accéder à l'application.
+          </p>
+
+          <%= link_to roman_share_url,
+                      roman_share_url,
+                      class: "about-modal__url",
+                      target: "_blank",
+                      rel: "noopener noreferrer" %>
+
+        </section>
+
+      </div>
+    </div>
+  </div>
+</div>
