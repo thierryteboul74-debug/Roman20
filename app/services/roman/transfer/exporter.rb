@@ -77,7 +77,8 @@ module Roman
           [:character_profiles, CharacterProfile.where(narrative_backbone_id: backbone&.id)],
           [:narrative_events, NarrativeEvent.where(narrative_backbone_id: backbone&.id)],
           [:narrative_participants, NarrativeParticipant.where(narrative_backbone_id: backbone&.id)],
-          [:narrative_evidences, NarrativeEvidence.where(narrative_backbone_id: backbone&.id)]
+          [:narrative_evidences, NarrativeEvidence.where(narrative_backbone_id: backbone&.id)],
+          [:narrative_branch_points, NarrativeBranchPoint.where(narrative_backbone_id: backbone&.id).order(:rank)]
         ]
       end
 

@@ -25,7 +25,9 @@ class FakeAiClient
   def complete_json(model:, system:, prompt:, schema:, max_tokens:)
     raise Faraday::TimeoutError, "simulated timeout" if @fail_on.call(prompt)
 
-    kind = if schema.dig(:properties, :events, :items, :properties, :chapter) then :narrative_macro
+    kind = if schema.dig(:properties, :hypotheses) then :what_if
+           elsif schema.dig(:properties, :branch_points) then :branch_points
+           elsif schema.dig(:properties, :events, :items, :properties, :chapter) then :narrative_macro
            elsif schema.dig(:properties, :events, :items, :properties, :known_key) then :narrative_episode
            elsif schema.dig(:properties, :checks) then :narrative_evidence
            elsif schema.dig(:properties, :used_chapters) then :character_profile
@@ -39,6 +41,32 @@ class FakeAiClient
     count(kind)
     Result.new(parsed: payload, text: payload.to_json, input_tokens: (system.length + prompt.length) / 4,
                output_tokens: payload.to_json.length / 4, cache_read_tokens: 0, finish_reason: "stop")
+  end
+
+  # What If : la première clé d'événement suivant est modifiée, la deuxième n'a plus lieu, les autres sont conservées.
+  def what_if(prompt)
+    keys = prompt.lines.filter_map { |line| line[/\A([a-z0-9-]+) \|/, 1] }
+    effects = keys.each_with_index.map do |key, i|
+      { "key" => key, "effect" => %w[modified removed][i] || "kept", "explanation" => "Effet sur #{key}." }
+    end
+    { "original" => "Dans le roman, tout se passe comme prévu.", "change" => "Le changement proposé a lieu.",
+      "consequences" => effects + [{ "key" => "cle-inventee", "effect" => "removed", "explanation" => "inventé" }],
+      "hypotheses" => [
+        { "title" => "Le voyage continue autrement", "summary" => "Première branche.", "plausibility" => "haute" },
+        { "title" => "Tout s'arrête", "summary" => "Deuxième branche.", "plausibility" => "moyenne" },
+        { "title" => "Un détour inattendu", "summary" => "Troisième branche.", "plausibility" => "certaine" }
+      ] }
+  end
+
+  # Embranchements : une question par moment reçu (dernier en premier, pour vérifier le tri), plus une clé inventée,
+  # une question hors forme et un doublon, que BranchPass doit écarter.
+  def branch_points(prompt)
+    keys = prompt.lines.filter_map { |line| line[/\A([a-z0-9-]+) \|/, 1] }
+    points = keys.reverse.map { |key| { "key" => key, "question" => "Et si #{key} n'avait pas eu lieu", "interest" => "Tout change." } }
+    points += [{ "key" => "cle-inventee", "question" => "Et si rien ?", "interest" => "" },
+               { "key" => keys.first.to_s, "question" => "Pourquoi pas ?", "interest" => "" }]
+    points << points.first.dup if points.first
+    { "branch_points" => points }
   end
 
   def self.vector(text, dimensions = 1536)

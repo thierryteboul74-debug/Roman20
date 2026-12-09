@@ -111,7 +111,7 @@ class ChatResponseJob < ApplicationJob
   def tell_alternative(question)
     content = +""
     build_llm_chat(question).ask(question.content) do |chunk|
-      next if chunk.content.blank?
+      next if chunk.content.nil? || chunk.content.empty? # un espace ou un saut de ligne seul compte aussi
 
       content << chunk.content
       stream(content)
@@ -146,7 +146,37 @@ class ChatResponseJob < ApplicationJob
     prompt = format(ALTERNATIVE_PROMPT, book: @book.title, author: author_name,
                                         type: @chat.alteration[:label], rules: @chat.alteration[:rules],
                                         ending: @chat.suggestions_enabled ? ENDING_GUIDED : ENDING_FREE)
+    prompt += branch_context
     BookScope.wrap(prompt, book: @book.title, author: author_name, alternative: true)
+  end
+
+  # What If (Roman::WhatIf::Scenario) : le récit part de l'ÉTAT DE LA BRANCHE (divergence, conséquences établies,
+  # hypothèse choisie), pas seulement du premier message.
+  def branch_context
+    scenario = Roman::WhatIf::Scenario.new(@chat)
+    return "" unless scenario.ready? && scenario.hypothesis
+
+    analysis = scenario.analysis
+    arc = Roman::WhatIf::Arc.new(@book, user: @chat.user)
+    pivot = arc.find(scenario.event_key)
+    past = pivot ? arc.before(pivot, 12).map { |node| "- #{node.title}" }.join("\n") : ""
+    effects = Array(analysis["consequences"]).reject { |c| c["effect"] == "kept" }.first(8)
+                                             .map { |c| "- #{c['explanation']}" }.join("\n")
+    <<~BRANCH
+
+      Déjà arrivé dans le roman avant la divergence (rien d'autre n'a encore eu lieu : un personnage que le héros
+      rencontre plus tard dans le livre ne le connaît pas encore, un événement postérieur n'est pas un souvenir) :
+      #{past.presence || '- le tout début du roman'}
+
+      Branche à raconter (établie avant toi, respecte-la) :
+      - Dans le roman : #{analysis['original']}
+      - Divergence : #{scenario.divergence}
+      - Ce qui change : #{analysis['change']}
+      - Hypothèse choisie : #{scenario.hypothesis['title']} : #{scenario.hypothesis['summary']}
+      Conséquences déjà établies :
+      #{effects.presence || '- aucune conséquence majeure établie'}
+      Commence la narration au moment de la divergence : écris le premier chapitre de cette version.
+    BRANCH
   end
 
   def generate_title(question)

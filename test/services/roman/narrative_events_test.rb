@@ -15,8 +15,13 @@ class Roman::NarrativeEventsTest < ActiveSupport::TestCase
 
   def entity(name) = @graph.entities.find_by!(name: name)
 
-  test "couche par défaut (fiches seules) : aucun événement, même empreinte qu'en WI-1a" do
-    backbone = Roman::Narrative::Builder.call(@graph)
+  test "couches par défaut : fiches, registre et embranchements du What If (« branches » implique « events »)" do
+    assert_equal %w[profiles events branches], Roman::Narrative::Builder.layers
+    assert_equal %w[profiles events branches], Roman::Narrative::Builder.layers(%w[branches])
+  end
+
+  test "fiches seules : aucun événement, même empreinte qu'en WI-1a" do
+    backbone = Roman::Narrative::Builder.call(@graph, layers: %w[profiles])
     assert_empty backbone.narrative_events
     assert_equal Roman::Narrative::Prompt.backbone_sha256(@graph.corpus_version), backbone.prompt_sha256
     assert_equal %w[profiles], backbone.stats["layers"]
@@ -166,15 +171,15 @@ class Roman::NarrativeEventsTest < ActiveSupport::TestCase
   end
 
   test "ajouter les événements à un backbone de fiches : nouvelle version activée, fiches rejouées gratuitement" do
-    first = Roman::Narrative::Builder.call(@graph)
+    first = Roman::Narrative::Builder.call(@graph, layers: %w[profiles])
     profile_calls = @fake_ai.calls[:character_profile]
     second = build
     assert_equal [2, "active", "archived"], [second.version, second.activation_state, first.reload.activation_state]
     assert_equal profile_calls, @fake_ai.calls[:character_profile]
     assert_equal first.character_profiles.count, second.character_profiles.count
 
-    # Le job automatique (couche par défaut) ne remet pas en service le backbone sans événements.
-    assert_equal first, Roman::Narrative::Builder.call(@graph)
+    # Un backbone des seules fiches, déjà construit, ne remet pas en service celui sans événements.
+    assert_equal first, Roman::Narrative::Builder.call(@graph, layers: %w[profiles])
     assert_equal "active", second.reload.activation_state
   end
 

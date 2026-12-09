@@ -1,0 +1,38 @@
+<%# Scénario What If : GET /books/:book_id/what_if/scenarios/:id (WhatIfsController#scenario).
+    2/3 : ce qui change, ce que ça entraîne (avant toute narration), puis les trois versions (turbo-frame
+    « what_if_analysis », rafraîchi tant que l'examen tourne). 1/3 : le récit de la version choisie, dans le panneau
+    « what_if_panel » (conversation alternative, diffusée en direct). %>
+<%# Jamais servie depuis le cache Turbo (retour arrière) : les embranchements suivent le marque-page, modifiable ailleurs. %>
+<% content_for :head do %><meta name="turbo-cache-control" content="no-cache"><% end %>
+<% content_for :title, "#{@book.title} : #{@scenario.divergence.truncate(60, separator: ' ')}" %>
+
+<div class="what-if">
+  <div class="wi-layout">
+    <section class="wi-stage" aria-labelledby="wi-stage-title">
+      <header class="wi-stage__head">
+        <%= link_to book_what_if_path(@book), class: "wi-panel__back" do %>
+          <i class="fa-solid fa-arrow-left" aria-hidden="true"></i> Et si… ?
+        <% end %>
+        <p class="wi-tag wi-tag--alt">Et si…</p>
+        <h1 id="wi-stage-title" class="what-if__title wi-stage__divergence"><%= @scenario.divergence %></h1>
+        <p class="wi-panel__note">À partir de : <%= @scenario.event_title %><%= " (#{@arc.chapter_label(@node)})" if @node %></p>
+      </header>
+      <%= turbo_frame_tag "what_if_analysis",
+            data: (@scenario.pending? ? { controller: "frame-refresh", frame_refresh_url_value: scenario_book_what_if_path(@book, @scenario),
+                                          frame_refresh_interval_value: 2000 } : {}) do %>
+        <%= render "what_ifs/analysis", scenario: @scenario, arc: @arc %>
+      <% end %>
+    </section>
+
+    <%= turbo_frame_tag "what_if_panel", class: "wi-panel" do %>
+      <% if @scenario.started? %>
+        <%= render "what_ifs/story", scenario: @scenario, messages: @messages %>
+      <% else %>
+        <div class="wi-panel__body wi-panel__waiting">
+          <i class="fa-solid fa-feather" aria-hidden="true"></i>
+          <p>Choisis une version : son histoire s'écrira ici.</p>
+        </div>
+      <% end %>
+    <% end %>
+  </div>
+</div>
