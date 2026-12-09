@@ -48,7 +48,6 @@ before_action :load_pending_deletion_request, only: %i[show universe]
     return redirect_to analysis_book_path(@book) if @book.importing?
 
     enter_universe(@book)
-
     # Informations du livre et de la bibliothèque
     @in_library = current_user.users_books.exists?(book: @book)
 
