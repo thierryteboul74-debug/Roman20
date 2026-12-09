@@ -19,14 +19,14 @@
 @supports not (text-box: trim-both cap alphabetic) {
   .brand-name__text { position: relative; top: 0.06em; }
 }
-// Le hibou-livre : un peu plus haut que les majuscules, pour bien se voir
+// Le hibou-livre (image 243 × 192) : un peu plus haut que les majuscules, pour bien se voir
 .owl-logo {
   flex-shrink: 0;
-  width: 1.3em;
-  height: 1.2em;
+  width: auto;
+  height: 1.45em;
 }
 // Colonne repliée : le hibou seul, dans le carré de 40 px prévu par la navigation repliée
 .owl-logo--mini {
-  width: 28px;
-  height: 26px;
+  width: 34px;
+  height: auto;
 }
