@@ -82,121 +82,126 @@
 // Le titre du haut reste à 1.25rem ; seule la taille du texte dans la liste ouverte se règle ici :
 $story-list-size: 1.05rem;
 @supports (appearance: base-select) {
-  // Souris seulement : sur téléphone et tablette, on garde le sélecteur du système, plus pratique au doigt
-  @media (hover: hover) and (pointer: fine) {
-    select.story-modal__select,
-    select.story-modal__select#{"::picker(select)"} {
-      appearance: base-select;
+  // Les navigateurs qui savent le faire (Chrome, Edge, Safari 27, y compris sur téléphone) affichent la liste aux couleurs de la charte.
+  // Les autres (Firefox, iPhone avant iOS 27) gardent le menu du système, comme avant.
+  select.story-modal__select,
+  select.story-modal__select#{"::picker(select)"} {
+    appearance: base-select;
+  }
+  // Le bouton fermé (le titre) : même allure qu'avant (pleine largeur, mêmes coins, même survol), un peu moins haut
+  select.story-modal__select {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.7rem;
+    padding: 0.25rem 0.75rem;
+    background-image: none; // retire la flèche de Bootstrap : la nôtre est plus bas (picker-icon)
+    cursor: pointer;
+    &:open {
+      border-color: $line;
+      background-color: $sand;
     }
-     // Le bouton fermé (le titre) : même allure qu'avant (pleine largeur, mêmes coins, même survol), un peu moins haut
-    select.story-modal__select {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 0.7rem;
-      padding: 0.25rem 0.75rem;
-      background-image: none; // retire la flèche de Bootstrap : la nôtre est plus bas (picker-icon)
-      cursor: pointer;
-      &:open {
-        border-color: $line;
-        background-color: $sand;
-      }
-      // Un titre trop long est coupé par « … »
-      selectedcontent {
-        min-width: 0;
-        overflow: hidden;
-        text-overflow: ellipsis;
-        white-space: nowrap;
-      }
-      // La flèche : un chevron qui se retourne quand la liste est ouverte
-      &::picker-icon {
+    // Un titre trop long est coupé par « … »
+    selectedcontent {
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    // La flèche : un chevron qui se retourne quand la liste est ouverte
+    &::picker-icon {
+      content: "";
+      flex: none;
+      width: 0.5em;
+      height: 0.5em;
+      margin-bottom: 0.25em;
+      border: solid $ink;
+      border-width: 0 2px 2px 0;
+      rotate: 45deg;
+      transition: rotate 0.15s, margin 0.15s;
+    }
+    &:open::picker-icon {
+      margin-bottom: -0.2em;
+      rotate: 225deg;
+    }
+  }
+  // La liste ouverte
+  select.story-modal__select#{"::picker(select)"} {
+    box-sizing: border-box;
+    width: 520px;
+    max-width: calc(100vw - 2.5rem);
+    max-height: 60vh;
+    margin-top: 6px;
+    padding: 6px;
+    overflow: auto;
+    border: 1px solid $line;
+    border-radius: 14px;
+    background: $surface;
+    box-shadow: 0 18px 40px rgba(46, 26, 36, 0.2);
+  }
+  // Une ligne de la liste : un chapitre
+  select.story-modal__select option {
+    display: flex;
+    align-items: baseline;
+    gap: 0.7rem;
+    padding: 8px 12px;
+    border-radius: 10px;
+    color: $ink;
+    font-family: inherit;
+    font-size: $story-list-size;
+    font-weight: 500;
+    line-height: 1.35;
+    white-space: normal; // un titre long passe à la ligne
+    cursor: pointer;
+    &:hover,
+    &:focus {
+      background: $sand;
+      outline: none;
+    }
+    // Le chapitre choisi : en gras, couleur prune, avec une coche à droite
+    &:checked {
+      color: $prune;
+      font-weight: 700;
+    }
+    &::checkmark {
+      order: 3;
+      margin-left: auto;
+      color: $prune;
+      font-weight: 800;
+      content: "\2713";
+    }
+    // « Tout le livre » : séparé des chapitres par un trait
+    &[value=""] {
+      position: relative;
+      margin-bottom: 9px;
+      &::after {
+        position: absolute;
+        right: 12px;
+        bottom: -5px;
+        left: 12px;
+        height: 1px;
+        background: $line;
         content: "";
-        flex: none;
-        width: 0.5em;
-        height: 0.5em;
-        margin-bottom: 0.25em;
-        border: solid $ink;
-        border-width: 0 2px 2px 0;
-        rotate: 45deg;
-        transition: rotate 0.15s, margin 0.15s;
-      }
-      &:open::picker-icon {
-        margin-bottom: -0.2em;
-        rotate: 225deg;
       }
     }
-    // La liste ouverte
-    select.story-modal__select#{"::picker(select)"} {
-      box-sizing: border-box;
-      width: 520px;
-      max-width: calc(100vw - 2.5rem);
-      max-height: 60vh;
-      margin-top: 6px;
-      padding: 6px;
-      overflow: auto;
-      border: 1px solid $line;
-      border-radius: 14px;
-      background: $surface;
-      box-shadow: 0 18px 40px rgba(46, 26, 36, 0.2);
+    // Les parties (non choisissables) : petites, grises, comme un intertitre
+    &:disabled {
+      padding: 12px 12px 4px;
+      background: none;
+      color: $muted;
+      font-size: 0.78rem;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+      cursor: default;
     }
-    // Une ligne de la liste : un chapitre
+  }
+  @media (prefers-reduced-motion: reduce) {
+    select.story-modal__select::picker-icon { transition: none; }
+  }
+  // Au doigt : des lignes plus hautes, pour viser facilement
+  @media (pointer: coarse) {
     select.story-modal__select option {
-      display: flex;
-      align-items: baseline;
-      gap: 0.7rem;
-      padding: 8px 12px;
-      border-radius: 10px;
-      color: $ink;
-      font-family: inherit;
-      font-size: $story-list-size;
-      font-weight: 500;
-      line-height: 1.35;
-      white-space: normal; // un titre long passe à la ligne
-      cursor: pointer;
-      &:hover,
-      &:focus {
-        background: $sand;
-        outline: none;
-      }
-      // Le chapitre choisi : en gras, couleur prune, avec une coche à droite
-      &:checked {
-        color: $prune;
-        font-weight: 700;
-      }
-      &::checkmark {
-        order: 3;
-        margin-left: auto;
-        color: $prune;
-        font-weight: 800;
-        content: "\2713";
-      }
-      // « Tout le livre » : séparé des chapitres par un trait
-      &[value=""] {
-        position: relative;
-        margin-bottom: 9px;
-        &::after {
-          position: absolute;
-          right: 12px;
-          bottom: -5px;
-          left: 12px;
-          height: 1px;
-          background: $line;
-          content: "";
-        }
-      }
-      // Les parties (non choisissables) : petites, grises, comme un intertitre
-      &:disabled {
-        padding: 12px 12px 4px;
-        background: none;
-        color: $muted;
-        font-size: 0.78rem;
-        font-weight: 700;
-        letter-spacing: 0.02em;
-        cursor: default;
-      }
-    }
-    @media (prefers-reduced-motion: reduce) {
-      select.story-modal__select::picker-icon { transition: none; }
+      padding: 12px 14px;
     }
   }
 }
