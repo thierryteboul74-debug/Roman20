@@ -14,17 +14,19 @@
           <h1 id="wi-stage-title" class="what-if__title">Et si <em><%= @book.title %></em> avait tourné autrement ?</h1>
           <p class="wi-stage__lead">Choisis un embranchement, ou propose le tien.</p>
         </header>
-        <div class="wi-suggestions">
-          <% @arc.suggestions.each do |suggestion| %>
-            <%= link_to event_book_what_if_path(@book, suggestion.stable_key, question: suggestion.question),
-                        class: "wi-suggestion#{' is-selected' if @selected == suggestion.node}",
-                        data: { turbo_frame: "what_if_panel" } do %>
-              <span class="wi-suggestion__question"><%= suggestion.question %></span>
-              <span class="wi-suggestion__canon">Dans le roman : <%= suggestion.title %></span>
-              <span class="wi-suggestion__meta"><%= @arc.chapter_label(suggestion.node) %></span>
-            <% end %>
+        <ol class="wi-suggestions" aria-label="Embranchements, dans l'ordre des chapitres">
+          <% @arc.suggestions.sort_by { |s| s.node.event.story_order }.each do |suggestion| %>
+            <li>
+              <%= link_to event_book_what_if_path(@book, suggestion.stable_key, question: suggestion.question),
+                          class: "wi-suggestion#{' is-selected' if @selected == suggestion.node}",
+                          data: { turbo_frame: "what_if_panel" } do %>
+                <span class="wi-suggestion__meta"><%= @arc.chapter_label(suggestion.node) %></span>
+                <span class="wi-suggestion__question"><%= suggestion.question %></span>
+                <span class="wi-suggestion__canon">Dans le roman : <%= suggestion.title %></span>
+              <% end %>
+            </li>
           <% end %>
-        </div>
+        </ol>
         <% if @arc.truncated? %>
           <p class="wi-panel__note">Les embranchements s'arrêtent à ton marque-page.</p>
         <% end %>
