@@ -70,7 +70,7 @@
           <% @branch_points.each do |point| %>
             <li id="branch-<%= point.rank %>">
               <strong><%= point.question %></strong>
-              <span class="small text-muted">· <%= Roman::Narrative::MajorEvents.chapter_label(point.narrative_event.chapter) %> ·
+              <span class="small text-muted">· <%= Roman::Narrative::MajorEvents.reader_chapter_label(point.narrative_event.chapter) %> ·
                 <%= link_to point.narrative_event.title, "##{point.narrative_event.stable_key}" %></span>
               <% if point.interest %><div class="small text-muted"><%= point.interest %></div><% end %>
             </li>

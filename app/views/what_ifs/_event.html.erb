@@ -16,12 +16,12 @@
     <%= form_with url: scenarios_book_what_if_path(arc.book), method: :post, class: "wi-event__form",
                   data: { turbo_frame: "_top" } do %>
       <%= hidden_field_tag :event_key, node.stable_key %>
-      <%= label_tag :divergence, "Et si… ?", class: "wi-event__label" %>
+      <%= label_tag :divergence, "Ta question", class: "wi-event__label" %>
       <%= text_area_tag :divergence, question, rows: 3, required: true, maxlength: 400, class: "form-control",
-                        placeholder: "Écris ce qui change à ce moment-là." %>
+                        placeholder: "Et si… ? Écris ce qui change à ce moment-là." %>
       <%= submit_tag "Voir les conséquences", class: "btn btn-primary wi-event__submit",
                      data: { turbo_submits_with: "Un instant…" } %>
-      <p class="wi-panel__note">Tu peux modifier la question. Tu verras d'abord ce qu'elle change ; rien n'est écrit avant ton choix.</p>
+      <p class="wi-panel__note">Modifie-la si tu veux. Tu verras d'abord ce qu'elle change ; rien n'est écrit avant ton choix.</p>
     <% end %>
   </div>
 <% end %>

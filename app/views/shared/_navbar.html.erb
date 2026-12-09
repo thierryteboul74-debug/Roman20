@@ -30,7 +30,7 @@
 
   <div class="app-navbar__top">
     <%= link_to root_path, class: "app-navbar__brand", aria: { label: "Roman" } do %>
-      <%# Le hibou-livre (shared/_owl_logo) devant le nom en noir ; colonne repliée : le hibou seul %>
+      <%# Le hibou (shared/_owl_logo) devant le nom, de la même couleur ; colonne repliée : le hibou seul %>
       <span class="app-navbar__brand-full"><span class="brand-name" aria-hidden="true"><%= render "shared/owl_logo" %><span class="brand-name__text">ROMAN</span></span></span><span class="app-navbar__brand-mini" aria-hidden="true"><%= render "shared/owl_logo", css_class: "owl-logo--mini" %></span>
     <% end %>
 

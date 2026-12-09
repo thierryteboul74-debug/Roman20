@@ -74,11 +74,16 @@ module Roman
 
       # Ce que le texte dit de l'événement : la citation confirmée, étendue à la phrase entière du roman (la preuve
       # retenue par la vérification peut commencer ou finir au milieu d'une phrase). Jamais une citation contredite.
+      # Une citation qui finit en suspens (« …ainsi conçue : », coupée par la fin du passage) passe après les
+      # autres ; si elle reste la seule, sa fin devient « … ».
       def quotes(node, limit = 1)
-        node.event.narrative_evidences.select { |e| e.verdict == "supported" }.first(limit).map { |e| whole_sentences(e) }
+        texts = node.event.narrative_evidences.select { |e| e.verdict == "supported" }.map { |e| whole_sentences(e) }
+        texts.sort_by.with_index { |text, i| [hanging?(text) ? 1 : 0, i] }.first(limit).map do |text|
+          hanging?(text) ? "#{text.sub(/[\s:;,–-]+\z/, '')}…" : text
+        end
       end
 
-      def chapter_label(node) = Roman::Narrative::MajorEvents.chapter_label(node.chapter)
+      def chapter_label(node) = Roman::Narrative::MajorEvents.reader_chapter_label(node.chapter)
 
       def characters(node)
         node.event.narrative_participants.select { |p| %w[agent patient witness].include?(p.role) }
@@ -143,6 +148,8 @@ module Roman
 
         name.split.reverse.find { |word| word.length > 2 && node.title.include?(word) } || name
       end
+
+      def hanging?(text) = !text.match?(/[.!?…»"]\s*\z/)
 
       def location_of(event)
         event.narrative_participants.find { |p| p.role == "location" }&.entity&.name
