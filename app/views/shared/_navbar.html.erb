@@ -311,9 +311,22 @@
         Bonjour<% if current_user.first_name.present? %> <strong><%= current_user.first_name %></strong><% end %>
       </span>
 
-      <div class="dropdown-menu" aria-labelledby="navbarDropdown">
+        <div class="dropdown-menu" aria-labelledby="navbarDropdown">
         <%= link_to "Se déconnecter", destroy_user_session_path, data: { turbo_method: :delete }, class: "dropdown-item" %>
       </div>
+
     </div>
+
+    <%# Présentation de l'équipe du projet %>
+    <button type="button"
+            class="app-navbar__about"
+            data-bs-toggle="modal"
+            data-bs-target="#aboutModal"
+            title="À propos de Roman 2.0"
+            aria-label="À propos de Roman 2.0">
+      <i class="fa-solid fa-circle-info" aria-hidden="true"></i>
+      <span>À propos de Roman 2.0</span>
+    </button>
+
   <% end %>
 </nav>
