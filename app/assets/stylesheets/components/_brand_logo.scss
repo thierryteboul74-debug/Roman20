@@ -1,10 +1,10 @@
-// Nom de l'app dans la navigation (shared/_navbar) : le hibou (shared/_owl_logo) puis « ROMAN » en noir,
+// Nom de l'app dans la navigation (shared/_navbar) : le hibou (shared/_owl_logo) puis « ROMAN » de la couleur du hibou,
 // en Fraunces (la seule utilisation de cette police).
 .brand-name {
   display: inline-flex;
   align-items: center;
   gap: 0.4em;
-  color: #1A1116; // noir d'encre
+  color: #351A29; // couleur du hibou (roman-logo.png), proche de $prune-dark
   font-family: "Fraunces", Georgia, serif; // police du seul nom « ROMAN »
   font-size: 1.05em; // bien visible, et tient sur une ligne dans la colonne (240 px) : Fraunces est large
   font-weight: 700;
