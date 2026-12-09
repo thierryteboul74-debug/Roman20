@@ -9,6 +9,8 @@ class DeletionRequestsTest < ActionDispatch::IntegrationTest
     @lea = User.create!(email: "lea-#{SecureRandom.hex(3)}@example.com", password: "password123")
     @sam = User.create!(email: "sam-#{SecureRandom.hex(3)}@example.com", password: "password123")
     @admin = User.create!(email: "admin-#{SecureRandom.hex(3)}@example.com", password: "password123", admin: true)
+    # Léa est la lectrice qui a chargé le livre : seule elle peut en demander la suppression
+    @book.update!(metadata: { "import" => { "by_user_id" => @lea.id } })
   end
 
   test "un lecteur demande la suppression d'un livre avec un motif" do
@@ -34,9 +36,17 @@ class DeletionRequestsTest < ActionDispatch::IntegrationTest
     assert_equal "Choisis un motif dans la liste.", flash[:alert]
   end
 
+  test "un lecteur qui n'a pas chargé le livre ne peut pas demander sa suppression" do
+    sign_in @sam
+    assert_no_difference -> { DeletionRequest.count } do
+      post book_deletion_requests_path(@book), params: { reason: "other" }
+    end
+    assert_redirected_to root_path
+  end
+
   test "une seule demande en attente par livre" do
     DeletionRequest.create!(user: @lea, book: @book, reason: "other")
-    sign_in @sam
+    sign_in @lea
     assert_no_difference -> { DeletionRequest.count } do
       post book_deletion_requests_path(@book), params: { reason: "other" }
     end
@@ -61,7 +71,7 @@ class DeletionRequestsTest < ActionDispatch::IntegrationTest
     sign_in @lea
     get book_path(@book)
     assert_response :success
-    assert_match "Demander la suppression", response.body
+    assert_select "summary.deletion-request__trash[aria-label=?]", "Demander la suppression"
     assert_select ".deletion-request-banner", count: 0
 
     DeletionRequest.create!(user: @lea, book: @book, reason: "other")
@@ -71,7 +81,7 @@ class DeletionRequestsTest < ActionDispatch::IntegrationTest
 
     sign_in @sam
     get book_path(@book)
-    assert_match "Demande déjà en cours", response.body
+    assert_select "summary.deletion-request__trash", count: 0
     assert_select ".deletion-request-banner", text: /Une demande de suppression est en cours/
   end
 

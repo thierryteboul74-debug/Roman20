@@ -1,48 +1,12 @@
-<%# En-tête de la fiche d'un livre : retour à la bibliothèque et, en haut à droite, la suppression du livre.
+<%# En-tête de la fiche d'un livre : retour à la bibliothèque, puis le bandeau « demande de suppression en cours ».
+    La poubelle, elle, est à côté du titre (books/universe et books/show).
     Variables :
     book    : le livre
-    pending : la demande de suppression en attente pour ce livre (DeletionRequest), ou nil
-    Lecteur : « Demander la suppression » (POST /books/:book_id/deletion_requests).
-    Administrateur : « Supprimer définitivement… » (page de confirmation, comme avant). %>
+    pending : la demande de suppression en attente pour ce livre (DeletionRequest), ou nil %>
 <div class="book-topbar">
   <%= link_to books_path, class: "back-link" do %>
     <i class="fa-solid fa-arrow-left" aria-hidden="true"></i> Bibliothèque
   <% end %>
-
-  <%# lecteur, le details fait s'ouvrir le formulaire au clic, sans JavaScript. %>
-  <div class="deletion-request">
-    <%# administrateur, bouton de suppression habituel. %>
-    <% if policy(book).destroy? %>
-      <%= link_to confirm_destroy_book_path(book), class: "btn btn-quiet-danger" do %>
-        <i class="fa-regular fa-trash-can" aria-hidden="true"></i> Supprimer définitivement…
-      <% end %>
-    <% elsif policy(book).request_deletion? %>
-
-      <%# s'il y a une demande, le bouton est remplacé par un état, et le bandeau s'adapte à qui regarde (celui qui a demandé, un autre lecteur, l'administrateur). %>
-      <% if pending %>
-        <span class="btn btn-outline-secondary deletion-request__done">
-          <i class="fa-solid fa-check" aria-hidden="true"></i>
-          <%= pending.user_id == current_user.id ? "Suppression demandée" : "Demande déjà en cours" %>
-        </span>
-      <% else %>
-        <details class="deletion-request__menu">
-          <summary class="btn btn-quiet-danger">
-            <i class="fa-regular fa-trash-can" aria-hidden="true"></i> Demander la suppression
-          </summary>
-          <%= form_with url: book_deletion_requests_path(book), method: :post, class: "deletion-request__form" do |f| %>
-            <p class="deletion-request__title">Demander la suppression de ce livre</p>
-            <p class="deletion-request__hint">L'administrateur examinera ta demande. Le livre reste disponible en attendant sa réponse.</p>
-            <%= f.label :reason, "Motif", class: "form-label" %>
-            <%= f.select :reason,
-                  DeletionRequest::REASONS.map { |key, label| [label, key] },
-                  { include_blank: "Choisir un motif…" },
-                  { class: "form-select", required: true } %>
-            <%= f.button "Envoyer la demande", type: :submit, class: "btn btn-primary mt-3" %>
-          <% end %>
-        </details>
-      <% end %>
-    <% end %>
-  </div>
 </div>
 
 <%# Bandeau : une demande de suppression est en cours pour ce livre %>
