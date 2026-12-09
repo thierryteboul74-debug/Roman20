@@ -22,7 +22,7 @@ class ChatPersonaTest < ActionDispatch::IntegrationTest
   test "sélection persona : rangée titrée sous le titre du chat ; plus de thèmes « auteur » ni « personnage »" do
     get book_chat_path(@book, @chat)
     assert_select ".chat-app__header #chat_perspective", 0
-    assert_select ".chat-app__header + .chat-app__persona .persona-title", "Sélection persona"
+    assert_select ".chat-app__header + .chat-app__persona .persona-title", "Qui vous répond ?"
     assert_select ".chat-app__persona #chat_perspective .persona-switch"
     assert_select ".chat-suggest__themes", text: /Échanger avec/, count: 0
     assert_select ".chat-suggest__themes", /Découvrir l'histoire/
@@ -68,8 +68,12 @@ class ChatPersonaTest < ActionDispatch::IntegrationTest
     alternative = Chat.create!(book: @book, user: @user, title: "Et si", mode: "alternative", alteration_type: "evenement")
     patch persona_chat_path(alternative), params: { kind: "author" }, headers: turbo_stream_headers
     assert_response :unprocessable_entity
+    # Histoire alternative : pas de persona, mais ce qui change (mêmes boutons) et l'anti-spoiler
     get book_chat_path(@book, alternative)
-    assert_select "#chat_perspective", count: 0
+    assert_select ".chat-app__persona .persona-title", "Qu'est-ce qui change ?"
+    assert_select "#chat_perspective form[action=?]", persona_chat_path(alternative), count: 0
+    assert_select "#chat_perspective .persona-switch__option.is-active", text: /Un événement/
+    assert_select "#chat_perspective .spoiler-guard"
   end
 
   test "marque-page depuis le chat : paramètre lecteur/livre, anti-spoiler activé pour la conversation" do

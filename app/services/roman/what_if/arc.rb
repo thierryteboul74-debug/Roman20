@@ -60,12 +60,14 @@ module Roman
       # Les embranchements à proposer, en mots simples : ceux du backbone (couche « branches »), sans ceux qui sont
       # au-delà du marque-page ; à défaut (moins de trois), des questions génériques réparties dans l'histoire.
       def suggestions(count = SUGGESTIONS)
-        @suggestions ||= begin
-          stored = branch_points.filter_map do |point|
-            node = nodes.find { |n| n.event.id == point.narrative_event_id }
-            Suggestion.new(node: node, question: point.question) if node
-          end
-          stored.size >= 3 ? stored : generic_suggestions(count)
+        @suggestions ||= stored_suggestions.size >= 3 ? stored_suggestions : generic_suggestions(count)
+      end
+
+      # Les embranchements du backbone seulement (couche « branches »), sans ceux qui sont au-delà du marque-page.
+      def stored_suggestions
+        @stored_suggestions ||= branch_points.filter_map do |point|
+          node = nodes.find { |n| n.event.id == point.narrative_event_id }
+          Suggestion.new(node: node, question: point.question) if node
         end
       end
 

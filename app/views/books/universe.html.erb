@@ -68,9 +68,50 @@
     <%# Informations du livre %>
     <div class="universe-hero__content">
 
-      <h1 class="universe-hero__title">
-        <%= @book.title %>
-      </h1>
+      <%# Titre et poubelle sur la même ligne %>
+      <div class="book-heading">
+        <h1 class="universe-hero__title">
+          <%= @book.title %>
+        </h1>
+        <%# rien à afficher pour un lecteur qui n'a pas le droit : pas de bloc vide à côté du titre %>
+        <% if policy(@book).destroy? || policy(@book).request_deletion? %>
+        <div class="deletion-request">
+          <%# administrateur : bouton de suppression habituel. Lecteur qui a chargé le livre : poubelle seule (POST /books/:book_id/deletion_requests). %>
+          <% if policy(@book).destroy? %>
+            <%= link_to confirm_destroy_book_path(@book), class: "btn btn-quiet-danger" do %>
+              <i class="fa-regular fa-trash-can" aria-hidden="true"></i> Supprimer définitivement…
+            <% end %>
+          <% elsif policy(@book).request_deletion? %>
+
+            <%# s'il y a une demande, le bouton est remplacé par un état, et le bandeau s'adapte à qui regarde (celui qui a demandé, un autre lecteur, l'administrateur). %>
+            <% if @pending_deletion_request %>
+              <span class="btn btn-outline-secondary deletion-request__done">
+                <i class="fa-solid fa-check" aria-hidden="true"></i>
+                <%= @pending_deletion_request.user_id == current_user.id ? "Suppression demandée" : "Demande déjà en cours" %>
+              </span>
+            <% else %>
+              <details class="deletion-request__menu">
+                <%# poubelle seule : title = infobulle, aria-label = nom lu par les lecteurs d'écran %>
+                <summary class="deletion-request__trash"
+                         title="Demander la suppression" aria-label="Demander la suppression">
+                  <i class="fa-regular fa-trash-can" aria-hidden="true"></i>
+                </summary>
+                <%= form_with url: book_deletion_requests_path(@book), method: :post, class: "deletion-request__form" do |f| %>
+                  <p class="deletion-request__title">Demander la suppression de ce livre</p>
+                  <p class="deletion-request__hint">L'administrateur examinera ta demande. Le livre reste disponible en attendant sa réponse.</p>
+                  <%= f.label :reason, "Motif", class: "form-label" %>
+                  <%= f.select :reason,
+                        DeletionRequest::REASONS.map { |key, label| [label, key] },
+                        { include_blank: "Choisir un motif…" },
+                        { class: "form-select", required: true } %>
+                  <%= f.button "Envoyer la demande", type: :submit, class: "btn btn-primary mt-3" %>
+                <% end %>
+              </details>
+            <% end %>
+          <% end %>
+        </div>
+        <% end %>
+      </div>
 
       <%# Auteur, nombre de pages et bibliothèque %>
       <div class="universe-hero__info">
@@ -228,25 +269,21 @@
 
         <% end %>
 
-        <%# ET SI...? %>
-        <%= link_to book_what_if_path(@book),
-              class: "door door--what-if" do %>
-
-          <i class="fa-solid fa-wand-magic-sparkles door__icon"
-             aria-hidden="true"></i>
-
+        <%# ET SI...? : l'onglet « Et si… ? » du chat de l'Explorer (GraphsController, ?what_if=1) ; sans Explorer, une
+              histoire alternative dans le Chat. L'écran What If est masqué (décision du 9 décembre 2026). %>
+        <% what_if_body = capture do %>
+          <i class="fa-solid fa-wand-magic-sparkles door__icon" aria-hidden="true"></i>
           <span class="door__body">
-
-            <span class="door__title">
-              Imaginer une autre trajectoire
-            </span>
-
-            <span class="door__text">
-              Et si l'histoire avait pris un autre chemin ?
-            </span>
-
+            <span class="door__title">Imaginer une autre trajectoire</span>
+            <span class="door__text">Et si l'histoire avait pris un autre chemin ?</span>
           </span>
-
+        <% end %>
+        <% if @can_explore %>
+          <%= link_to what_if_body, book_graph_path(@book, what_if: 1), class: "door door--what-if" %>
+        <% else %>
+          <%= button_to what_if_body, book_chats_path(@book), method: :post,
+                params: { mode: "alternative", alteration_type: "evenement" },
+                form_class: "door-form", class: "door door--what-if" %>
         <% end %>
 
       </div>
