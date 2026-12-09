@@ -30,7 +30,7 @@
 
   <div class="app-navbar__top">
     <%= link_to root_path, class: "app-navbar__brand", aria: { label: "Roman" } do %>
-      <%# Le hibou-livre (shared/_owl_logo) devant le nom en noir ; colonne repliée : le hibou seul %>
+      <%# Le hibou (shared/_owl_logo) devant le nom, de la même couleur ; colonne repliée : le hibou seul %>
       <span class="app-navbar__brand-full"><span class="brand-name" aria-hidden="true"><%= render "shared/owl_logo" %><span class="brand-name__text">ROMAN</span></span></span><span class="app-navbar__brand-mini" aria-hidden="true"><%= render "shared/owl_logo", css_class: "owl-logo--mini" %></span>
     <% end %>
 
@@ -175,7 +175,7 @@
 
           <%# ET SI...? %>
           <li>
-            <%= link_to new_book_chat_path(book),
+            <%= link_to book_what_if_path(book),
                   title: "Et si...?",
                   class: class_names(
                     "app-navbar__tab",
@@ -311,9 +311,22 @@
         Bonjour<% if current_user.first_name.present? %> <strong><%= current_user.first_name %></strong><% end %>
       </span>
 
-      <div class="dropdown-menu" aria-labelledby="navbarDropdown">
+        <div class="dropdown-menu" aria-labelledby="navbarDropdown">
         <%= link_to "Se déconnecter", destroy_user_session_path, data: { turbo_method: :delete }, class: "dropdown-item" %>
       </div>
+
     </div>
+
+    <%# Présentation de l'équipe du projet %>
+    <button type="button"
+            class="app-navbar__about"
+            data-bs-toggle="modal"
+            data-bs-target="#aboutModal"
+            title="À propos de Roman 2.0"
+            aria-label="À propos de Roman 2.0">
+      <i class="fa-solid fa-circle-info" aria-hidden="true"></i>
+      <span>À propos de Roman 2.0</span>
+    </button>
+
   <% end %>
 </nav>

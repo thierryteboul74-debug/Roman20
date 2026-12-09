@@ -37,7 +37,7 @@ class UniverseTest < ActionDispatch::IntegrationTest
 
     assert_select ".door-list form[action=?]", book_chats_path(@book)
     assert_select ".door--explorer[href=?]", book_graph_path(@book), text: /Phileas Fogg|Passepartout/
-    assert_select ".door--what-if[href=?]", new_book_chat_path(@book)
+    assert_select ".door--what-if[href=?]", book_what_if_path(@book)
   end
 
   test "reprendre : conversation, histoire alternative et séance d'exploration, avec leur contexte" do
@@ -81,7 +81,7 @@ class UniverseTest < ActionDispatch::IntegrationTest
     assert_select ".nav-universe__titles .nav-universe__mini"
     assert_select ".nav-universe .app-navbar__tab", text: "Discussion"
     assert_select ".nav-universe .app-navbar__tab[href=?]", book_graph_path(@book), text: "Explorer"
-    assert_select ".nav-universe .app-navbar__tab[href=?]", new_book_chat_path(@book), text: "Et si...?"
+    assert_select ".nav-universe .app-navbar__tab[href=?]", book_what_if_path(@book), text: "Et si...?"
     assert_select ".app-navbar__tab", text: "Catalogue", count: 0
 
     # Le livre actif reste rappelé ailleurs dans l'application (dernier univers ouvert)

@@ -1,0 +1,79 @@
+<%# Conséquences d'une divergence, AVANT toute narration, puis les trois versions possibles (2/3 de la page scénario).
+    Variables : scenario (Roman::WhatIf::Scenario), arc. data-progress-finished : à la fin de l'examen, la page se recharge
+    (frame_refresh_controller.js). Une fois la version choisie, elle reste signalée et les autres n'ont plus de bouton. %>
+<% if scenario.pending? %>
+  <div class="wi-analysis wi-analysis--pending">
+    <i class="fa-solid fa-circle-notch fa-spin" aria-hidden="true"></i>
+    <p>J'examine ce que ce changement entraîne dans la suite de l'histoire…</p>
+  </div>
+<% elsif scenario.failed? %>
+  <div class="wi-analysis wi-analysis--failed" data-progress-finished="true">
+    <p>Je n'ai pas pu examiner ce changement. Réessaie dans un instant, ou formule-le autrement.</p>
+    <%= link_to "Reformuler", book_what_if_path(arc.book, event: scenario.event_key), class: "btn btn-outline-primary",
+                data: { turbo_frame: "_top" } %>
+  </div>
+<% else %>
+  <% analysis = scenario.analysis %>
+  <% groups = Array(analysis["consequences"]).group_by { |c| c["effect"] } %>
+  <% titles = arc.nodes.to_h { |n| [n.stable_key, n.title] } %>
+  <div class="wi-analysis" data-progress-finished="true">
+    <section class="wi-step">
+      <h3 class="wi-step__title"><span class="wi-step__number">1</span> Ce qui change</h3>
+      <div class="wi-compare">
+        <div class="wi-compare__side">
+          <p class="wi-tag wi-tag--canon">Dans le roman</p>
+          <p><%= analysis["original"] %></p>
+        </div>
+        <div class="wi-compare__side wi-compare__side--alt">
+          <p class="wi-tag wi-tag--alt">Et si…</p>
+          <p><%= analysis["change"] %></p>
+        </div>
+      </div>
+    </section>
+
+    <section class="wi-step">
+      <h3 class="wi-step__title"><span class="wi-step__number">2</span> Ce que ça entraîne</h3>
+      <p class="wi-panel__note">Une lecture des enchaînements du roman : une interprétation, pas un fait du livre.</p>
+      <% { "modified" => "Se passe autrement", "removed" => "N'a plus lieu", "uncertain" => "Incertain" }.each do |effect, label| %>
+        <% next if groups[effect].blank? %>
+        <h4 class="wi-effects__title wi-effects__title--<%= effect %>"><%= label %></h4>
+        <ul class="wi-effects wi-effects--<%= effect %>">
+          <% groups[effect].each do |item| %>
+            <li class="wi-effects__item"><strong><%= titles[item["key"]] %></strong><span><%= item["explanation"] %></span></li>
+          <% end %>
+        </ul>
+      <% end %>
+      <% if (kept = Array(groups["kept"])).any? %>
+        <details class="wi-effects__kept">
+          <summary><%= pluralize(kept.size, "moment reste", plural: "moments restent") %> comme dans le roman</summary>
+          <ul class="wi-effects">
+            <% kept.each do |item| %>
+              <li class="wi-effects__item"><strong><%= titles[item["key"]] %></strong></li>
+            <% end %>
+          </ul>
+        </details>
+      <% end %>
+    </section>
+
+    <section class="wi-step">
+      <h3 class="wi-step__title"><span class="wi-step__number">3</span> <%= scenario.started? ? "Les versions possibles" : "Choisis la version à écrire" %></h3>
+      <div class="wi-hypotheses">
+        <% scenario.hypotheses.each_with_index do |hypothesis, index| %>
+          <% chosen = scenario.started? && scenario.data["hypothesis"] == index %>
+          <article class="wi-hypothesis<%= ' wi-hypothesis--chosen' if chosen %><%= ' wi-hypothesis--other' if scenario.started? && !chosen %>">
+            <p class="wi-hypothesis__plausibility">Plausibilité <%= hypothesis["plausibility"] %></p>
+            <h4 class="wi-hypothesis__title"><%= hypothesis["title"] %></h4>
+            <p class="wi-hypothesis__summary"><%= hypothesis["summary"] %></p>
+            <% if chosen %>
+              <p class="wi-hypothesis__chosen"><i class="fa-solid fa-feather" aria-hidden="true"></i> Version choisie : son histoire s'écrit à droite</p>
+            <% elsif !scenario.started? %>
+            <%= button_to "Écrire cette version", choose_book_what_if_path(arc.book, scenario, hypothesis: index),
+                          class: "btn btn-primary btn-sm", form: { data: { turbo_frame: "_top" } },
+                          data: { turbo_submits_with: "J'écris…" } %>
+            <% end %>
+          </article>
+        <% end %>
+      </div>
+    </section>
+  </div>
+<% end %>

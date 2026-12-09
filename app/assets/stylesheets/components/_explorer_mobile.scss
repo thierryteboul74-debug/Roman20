@@ -1,0 +1,100 @@
+// Explorer, téléphone (moins de 768 px) : trois petits réglages, d'après tes constats sur la version mobile
+// (app/views/graphs/show.html.erb). La disposition ne change pas : la frise, la carte, puis la fiche sous la carte.
+//  1. « Parcourir les chapitres » se lit en entier, les flèches se rapprochent de la liste ;
+//  2. « Filtres » et la recherche ne montrent que leur icône ; un toucher déplie le panneau de filtres ou le champ ;
+//  3. la fiche d'un personnage est annoncée par un défilement de la page : voir graph_controller.js#scrollToSheet.
+// Ce fichier est importé en dernier dans components/_index.scss : ses règles passent après _book_strip_picker.scss,
+// _explorer_header.scss et _graph.scss, et les remplacent sur téléphone seulement.
+$explorer-mobile-gap: 1rem; // marge de chaque côté de la frise
+$explorer-mobile-icon: 34px; // taille des boutons « Filtres » et recherche, comme les autres boutons de la carte
+
+// La fiche choisie garde un petit espace au-dessus quand la page défile jusqu'à elle
+.explorer__entity { scroll-margin-top: 0.75rem; }
+
+@include on-mobile {
+  // 1. Frise : une seule ligne « précédent, chapitres, suivant, gomme, marque-page », sans rien de coupé
+  .explorer__story {
+    .book-strip {
+      padding-right: $explorer-mobile-gap;
+      padding-left: $explorer-mobile-gap;
+    }
+    .book-strip__head { gap: 0.5rem; }
+    .book-strip__actions { gap: 0.25rem; }
+    .book-strip__picker {
+      gap: 0.25rem;
+      .graph__icon {
+        width: 30px;
+        height: 30px;
+      }
+    }
+    // La liste s'adapte à la largeur : de 0.7rem sur petit écran à 0.9rem, et son chevron se rapproche du bord
+    .book-strip__select {
+      padding-right: 1.6rem;
+      padding-left: 0.5rem;
+      background-position: right 0.5rem center;
+      font-size: clamp(0.7rem, 3.3vw, 0.9rem);
+      font-weight: 600;
+    }
+  }
+
+  // 2. Carte : « Filtres » et recherche réduits à leur icône, sur la même ligne
+  .explorer__map {
+    .graph__filters {
+      flex-wrap: nowrap;
+      align-items: flex-start;
+    }
+    // « Filtres » : le mot n'est plus affiché mais reste lu par les lecteurs d'écran ; un toucher ouvre le panneau
+    .graph-filter-drawer__toggle {
+      justify-content: center;
+      width: $explorer-mobile-icon;
+      padding: 0;
+      span {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        margin: -1px;
+        overflow: hidden;
+        clip: rect(0, 0, 0, 0);
+        white-space: nowrap;
+      }
+    }
+    // Recherche : la loupe seule. Le champ couvre toute la zone, donc un toucher lui donne le focus ; il s'allonge alors
+    // (focus-within). Il reste allongé tant qu'il contient du texte, et se replie quand on a fini.
+    .graph-search {
+      flex: none;
+      width: $explorer-mobile-icon;
+      padding: 0;
+      transition: width 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+      &__icon {
+        position: absolute;
+        top: 0;
+        left: 0;
+        display: grid;
+        place-items: center;
+        width: $explorer-mobile-icon - 2px;
+        height: $explorer-mobile-icon - 2px;
+        pointer-events: none;
+      }
+      &__input {
+        width: 100%;
+        height: $explorer-mobile-icon - 2px;
+        padding: 0 0.6rem 0 $explorer-mobile-icon;
+        color: transparent;
+        caret-color: transparent;
+        font-size: 1rem; // 16 px : le navigateur ne zoome pas la page quand le champ s'ouvre
+        &::placeholder { color: transparent; }
+      }
+      &:focus-within,
+      &:has(.graph-search__input:not(:placeholder-shown)) {
+        width: 12rem;
+        .graph-search__input {
+          color: $ink;
+          caret-color: auto;
+          &::placeholder { color: $muted; }
+        }
+      }
+      &__results { min-width: 15rem; }
+      @media (prefers-reduced-motion: reduce) { transition: none; }
+    }
+  }
+}

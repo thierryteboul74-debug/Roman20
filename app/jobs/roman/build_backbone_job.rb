@@ -6,11 +6,12 @@ module Roman
   class BuildBackboneJob < ApplicationJob
     queue_as :default
 
-    def perform(graph_id, activate = "auto")
+    # layers : couches demandées (nil : narrative.layers de config/roman_ai.yml).
+    def perform(graph_id, activate = "auto", layers = nil)
       graph = GraphVersion.find_by(id: graph_id)
       return unless graph&.status == "finalized"
 
-      Roman::Narrative::Builder.call(graph, activate: activate == "always" ? :always : :auto,
+      Roman::Narrative::Builder.call(graph, activate: activate == "always" ? :always : :auto, layers: layers,
                                             log: ->(message) { Rails.logger.info("[Roman::Narrative] #{message}") })
     end
   end

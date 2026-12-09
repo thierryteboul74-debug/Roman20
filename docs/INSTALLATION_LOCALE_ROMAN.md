@@ -122,7 +122,7 @@ bin/rails db:drop db:create db:schema:load
 bin/rails db:seed
 ```
 
-- `db:schema:load` charge `db/structure.sql`, y compris les 44 gardes PostgreSQL.
+- `db:schema:load` charge `db/structure.sql`, y compris les 46 gardes PostgreSQL.
 - `db:seed` crée les comptes de démo, les livres et les prédicats du graphe.
 
 **Les livres traités ne sont pas dans le dépôt.** Celui-ci est public, et certaines traductions (par exemple
@@ -143,12 +143,34 @@ Sans navigateur, la même chose en ligne de commande : déposez les fichiers dan
 par git), puis lancez `bin/rails roman:import_all`. Pour un seul fichier :
 `bin/rails roman:import FILE=chemin/du/fichier.roman.json.gz ACTIVATE=1`.
 
+**Purger sa base et recharger les livres.** Deux façons, selon ce que vous voulez garder :
+
+- **Garder les comptes, ne vider que les livres** (conversations, explorations et scénarios de ces livres
+  compris) : `bin/rails roman:purge_all_books` affiche le bilan sans rien supprimer ; ajoutez `CONFIRM=1` pour
+  supprimer, et `EXCEPT=2,8` pour garder certains livres. Relancez ensuite `bin/rails roman:import_all`.
+- **Tout remettre à zéro** (comptes de démo recréés) : les deux commandes du début de cette étape
+  (`db:drop db:create db:schema:load`, puis `db:seed`), puis `bin/rails roman:import_all`.
+
+Ne lancez jamais l'une ou l'autre sur Heroku sans l'accord de Thierry : la production a sa propre procédure.
+
+**Mettre à jour un livre déjà importé.** Déposez le nouveau fichier dans `tmp/roman_exports/` et relancez
+`bin/rails roman:import_all` : seul ce qui manque est ajouté. Par exemple, le registre des événements et les
+embranchements de *Le Tour du monde* (nécessaires au What If) arrivent avec l'export au format 4 du 9 décembre
+2026 ; avec un fichier antérieur, « Et si… ? » reste vide ou ne propose que des questions génériques.
+
+**Construire le Backbone d'un livre sans le retraiter.** Le Backbone (fiches personnages, registre des
+événements, embranchements du What If) se construit à partir du graphe déjà en base, sans relancer l'ingestion :
+bouton « Construire le Backbone » sur la page du registre (`/books/ID/backbone`, administrateur), ou
+`bin/rails roman:narrative BOOK_ID=ID`. Seules les couches manquantes sont construites ; les appels déjà faits
+sont rejoués gratuitement. Payant pour un livre jamais traité (de quelques centimes à 1 $ selon sa longueur).
+
 **Contenu importé :**
 - texte, chapitres, chunks et embeddings, résumés en service, graphe actif ;
 - le Narrative Backbone actif : fiches personnages (format 2), et registre des événements avec leurs
-  participants et leurs citations (format 3, exports produits depuis le 8 décembre 2026, phase WI-1b). Les
-  anciens fichiers (formats 1 et 2) restent importables. Une base dont le code est antérieur à WI-1b refuse
-  un fichier au format 3 : mettez d'abord votre code à jour (`git pull`, puis `bin/rails db:migrate`) ;
+  participants et leurs citations (format 3, phase WI-1b), embranchements proposés par « Et si… ? » (format 4,
+  depuis le 9 décembre 2026). Les anciens fichiers (formats 1 à 3) restent importables. Une base dont le code
+  est plus ancien refuse un fichier plus récent : mettez d'abord votre code à jour (`git pull`, puis
+  `bin/rails db:migrate`) ;
 - la trace des appels IA d'origine. Ces appels servent de cache : un traitement identique ne sera jamais
   repayé.
 
@@ -179,7 +201,7 @@ par git), puis lancez `bin/rails roman:import_all`. Pour un seul fichier :
 ## 6. Vérifier
 
 ```bash
-bin/rails roman:integrity     # « OK : 44 triggers d'immutabilité actifs (ENABLE ALWAYS). »
+bin/rails roman:integrity     # « OK : 46 triggers d'immutabilité actifs (ENABLE ALWAYS). »
 bin/rails test                # 152 tests, 0 échec ; aucun appel IA (faux client)
 bin/rails server
 ```
@@ -211,7 +233,7 @@ Toute l'interface est en Rails (Hotwire, importmap) : Node n'est pas nécessaire
   traité, il s'arrête volontairement.
 - **Données immuables :**
   - les corpus scellés, graphes, résumés, backbones narratifs et réponses conservées sont protégés par
-    44 triggers PostgreSQL ;
+    46 triggers PostgreSQL ;
   - une erreur `roman: … interdit` est voulue : ne contournez pas ces protections ;
   - pour abandonner un graphe : `GraphVersion#discard!`.
 - **Coûts :**

@@ -20,6 +20,7 @@ class NarrativeEvent < ApplicationRecord
   belongs_to :episode_chunk, class_name: "Chunk", optional: true
   has_many :narrative_participants
   has_many :narrative_evidences
+  has_many :narrative_branch_points
 
   scope :story_ordered, -> { order(:story_order) }
   scope :narrative_ordered, -> { order(:narrative_order) }

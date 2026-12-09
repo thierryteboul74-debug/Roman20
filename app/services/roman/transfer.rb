@@ -20,8 +20,8 @@
 module Roman
   module Transfer
     FORMAT = "roman-book-export".freeze
-    FORMAT_VERSION = 3          # 2 : Narrative Backbone, résumés en service seulement ; 3 : registre des événements
-    READABLE_VERSIONS = [1, 2, 3].freeze
+    FORMAT_VERSION = 4          # 2 : Narrative Backbone, résumés en service seulement ; 3 : registre des événements ;
+    READABLE_VERSIONS = [1, 2, 3, 4].freeze # 4 : embranchements du What If
     EXTENSION = ".roman.json.gz".freeze
 
     class Error < StandardError; end

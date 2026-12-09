@@ -24,7 +24,6 @@
     <%#= tag.link rel: "manifest", href: pwa_manifest_path(format: :json) %>
 
     <link rel="icon" href="/icon.png" type="image/png">
-    <link rel="icon" href="/icon.svg" type="image/svg+xml">
     <link rel="apple-touch-icon" href="/icon.png">
 
     <%# Includes all stylesheet files in app/assets/stylesheets %>
@@ -49,5 +48,9 @@
     <%= render "shared/roman_guide" if user_signed_in? %>
     <%# Confirmations (data-turbo-confirm) : fenêtre de l'application plutôt que celle du navigateur %>
     <%= render "shared/confirm_dialog" %>
+    <%# Roman 2.0 : présentation de l'équipe du projet %>
+<% if user_signed_in? %>
+  <%= render "shared/about" %>
+<% end %>
   </body>
 </html>

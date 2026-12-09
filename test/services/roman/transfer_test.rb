@@ -101,7 +101,7 @@ class Roman::TransferTest < ActiveSupport::TestCase
   end
 
   # ---------- Format 2 : Narrative Backbone, mise à jour ----------
-  def build_backbone!(book) = Roman::Narrative::Builder.call(book.reload.active_graph_version)
+  def build_backbone!(book) = Roman::Narrative::Builder.call(book.reload.active_graph_version, layers: %w[profiles])
   def profiles_of(book) = book.reload.active_narrative_backbone.character_profiles.joins(:entity)
                               .order("entities.name").pluck("entities.name", :role_label, :summary)
   def rewrite_export!(path = @file)
@@ -200,6 +200,11 @@ class Roman::TransferTest < ActiveSupport::TestCase
 
   # ---------- Format 3 : registre des événements (WI-1b) ----------
 def build_events!(book) = Roman::Narrative::Builder.call(book.reload.active_graph_version, layers: %w[profiles events])
+def build_branches!(book) = Roman::Narrative::Builder.call(book.reload.active_graph_version, layers: %w[branches])
+def branches_of(book)
+  book.reload.active_narrative_backbone.narrative_branch_points.order(:rank)
+      .map { |p| [p.rank, p.question, p.interest, p.narrative_event.stable_key, p.llm_call&.purpose] }
+end
 
 # Ce qui ne dépend pas des identifiants locaux : clé, contenu, ordres, chapitre, participants, preuves.
 def events_of(book)
@@ -216,7 +221,7 @@ test "format 3 : le registre des événements voyage avec le backbone, preuves e
   exported = Roman::Transfer::Exporter.call(book: @source, path: @file)
   assert exported[:narrative_events].positive?
   assert exported[:narrative_evidences].positive?
-  assert_equal 3, Roman::Transfer.read(@file)["format_version"]
+  assert_equal Roman::Transfer::FORMAT_VERSION, Roman::Transfer.read(@file)["format_version"]
 
   calls_before = @fake_ai.calls.dup
   stats = Roman::Transfer::Importer.call(path: @file, book: @target)
@@ -233,6 +238,17 @@ test "format 3 : le registre des événements voyage avec le backbone, preuves e
   summary_ids = backbone.narrative_events.flat_map { |e| Array(e.sources["summary_ids"]) }
   assert summary_ids.any?
   assert_equal summary_ids.uniq.sort, corpus.corpus_summaries.where(id: summary_ids).pluck(:id).sort
+  assert_empty Roman::Integrity.problems
+end
+
+test "format 4 : les embranchements du What If voyagent avec le backbone, rattachés aux événements importés" do
+  build_branches!(@source)
+  exported = Roman::Transfer::Exporter.call(book: @source, path: @file)
+  assert exported[:narrative_branch_points].positive?
+  Roman::Transfer::Importer.call(path: @file, book: @target)
+  assert_equal branches_of(@source), branches_of(@target)
+  backbone = @target.reload.active_narrative_backbone
+  assert(backbone.narrative_branch_points.all? { |p| p.narrative_event.narrative_backbone_id == backbone.id })
   assert_empty Roman::Integrity.problems
 end
 

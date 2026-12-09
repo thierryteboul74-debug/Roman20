@@ -10,7 +10,8 @@ class Roman::NarrativeTest < ActiveSupport::TestCase
     @graph = @book.active_graph_version
   end
 
-  def build(**options) = Roman::Narrative::Builder.call(@graph, **options)
+  # Fiches personnages (WI-1a) : les autres couches ont leurs propres tests.
+  def build(**options) = Roman::Narrative::Builder.call(@graph, **{ layers: %w[profiles] }.merge(options))
 
   # Fix est cité mais le jeu de test ne dit rien de lui (ni extrait de résumé ni relation) : pas de fiche.
   def characters = %w[Passepartout Phileas\ Fogg]

@@ -3,8 +3,8 @@
 #  status           : building -> consolidating -> finalized (ou failed / discarded)
 #  activation_state : candidate -> active -> archived (-> active) ; un seul backbone actif par livre
 # Une fois finalisé, son contenu est gelé (triggers PostgreSQL + LockedWithParentVersion des tables filles).
-# Couches livrées : fiches personnages (WI-1a), registre des événements (WI-1b). Liens causaux, arcs et états
-# suivront.
+# Couches livrées : fiches personnages (WI-1a), registre des événements (WI-1b), embranchements du What If
+# (branches). Liens causaux, arcs et états suivront.
 class NarrativeBackbone < ApplicationRecord
   STATUSES = %w[building consolidating finalized failed discarded].freeze
   OPEN_STATUSES = %w[building consolidating].freeze
@@ -18,6 +18,7 @@ class NarrativeBackbone < ApplicationRecord
   has_many :narrative_events
   has_many :narrative_participants
   has_many :narrative_evidences
+  has_many :narrative_branch_points
 
   scope :finalized, -> { where(status: "finalized") }
   scope :active,    -> { where(activation_state: "active") }

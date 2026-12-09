@@ -1,0 +1,27 @@
+<%# Panneau What If : le moment choisi tel que le livre le raconte, puis « Et si… ? » (prérempli par l'embranchement).
+    Rendu dans le turbo-frame « what_if_panel » (WhatIfsController#event) ou directement (show?event=…).
+    Variables : arc, node, question (facultative). %>
+<%= turbo_frame_tag "what_if_panel", class: "wi-panel" do %>
+  <div class="wi-panel__body">
+    <%= link_to book_what_if_path(arc.book), class: "wi-panel__back", data: { turbo_frame: "_top" } do %>
+      <i class="fa-solid fa-arrow-left" aria-hidden="true"></i> Retour
+    <% end %>
+    <p class="wi-tag wi-tag--canon">Dans le roman</p>
+    <h2 class="wi-panel__title"><%= node.title %></h2>
+    <p class="wi-event__meta"><%= arc.chapter_label(node) %></p>
+    <% arc.quotes(node).each do |quote| %>
+      <blockquote class="wi-event__quote">« <%= quote %> »</blockquote>
+    <% end %>
+
+    <%= form_with url: scenarios_book_what_if_path(arc.book), method: :post, class: "wi-event__form",
+                  data: { turbo_frame: "_top" } do %>
+      <%= hidden_field_tag :event_key, node.stable_key %>
+      <%= label_tag :divergence, "Ta question", class: "wi-event__label" %>
+      <%= text_area_tag :divergence, question, rows: 3, required: true, maxlength: 400, class: "form-control",
+                        placeholder: "Et si… ? Écris ce qui change à ce moment-là." %>
+      <%= submit_tag "Voir les conséquences", class: "btn btn-primary wi-event__submit",
+                     data: { turbo_submits_with: "Un instant…" } %>
+      <p class="wi-panel__note">Modifie-la si tu veux. Tu verras d'abord ce qu'elle change ; rien n'est écrit avant ton choix.</p>
+    <% end %>
+  </div>
+<% end %>
