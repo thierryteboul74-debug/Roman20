@@ -1,0 +1,64 @@
+<%# Construction du Backbone en cours : étapes, temps écoulé et restant, coût. Variables : book, progress
+    (Roman::Narrative::BuildProgress). Styles des écrans du pipeline (rds-*). %>
+<% status = progress.status %>
+<% titles = { running: "Construction du Backbone en cours", stalled: "Construction arrêtée avant la fin",
+              failed: "Construction interrompue", finished: "Construction terminée" } %>
+<div class="rds-progress mb-4 backbone-building" <%= "data-progress-finished=true" if progress.finished? %>>
+  <div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-3">
+    <div>
+      <div class="rds-section-title mb-1"><%= titles[status] %> (v<%= progress.backbone.version %>)
+        <%= roman_status_badge({ running: :running, stalled: :partial, failed: :failed, finished: :done }[status]) %></div>
+      <div class="small text-muted">
+        <strong><%= progress.percent %> %</strong> ·
+        <% if (phase = progress.current_phase) && status == :running %>étape en cours : <%= phase.label.downcase %> · <% end %>
+        mis à jour toutes les 5 s, sans recharger la page
+      </div>
+    </div>
+    <% if status == :stalled %>
+      <%= button_to "Reprendre la construction", book_backbone_path(book), class: "btn btn-primary btn-sm",
+                    form: { data: { turbo_frame: "_top" } } %>
+    <% end %>
+  </div>
+
+  <div class="progress mb-3" style="height: 10px" role="progressbar" aria-label="Avancement"
+       aria-valuenow="<%= progress.percent %>" aria-valuemin="0" aria-valuemax="100">
+    <div class="progress-bar <%= 'progress-bar-striped progress-bar-animated' if status == :running %>"
+         style="width: <%= progress.percent %>%"></div>
+  </div>
+
+  <div class="row g-3 mb-3">
+    <div class="col-4"><div class="rds-stat"><div class="rds-stat-value"><%= roman_duration(progress.elapsed_seconds) %></div><div class="rds-stat-label">écoulé</div></div></div>
+    <div class="col-4"><div class="rds-stat"><div class="rds-stat-value">
+      <%= status == :running ? "≈ #{roman_duration(progress.remaining_seconds)}" : "—" %></div>
+      <div class="rds-stat-label">restant estimé</div></div></div>
+    <div class="col-4"><div class="rds-stat"><div class="rds-stat-value"><%= format("%.3f $", progress.spent_usd.to_f) %></div>
+      <div class="rds-stat-label"><%= roman_number(progress.calls_count) %> appels IA (rejoués : gratuits)</div></div></div>
+  </div>
+
+  <% if status == :stalled %>
+    <div class="rds-callout mb-3">Aucune activité depuis <%= roman_ago(progress.last_activity_at) %> : le traitement s'est
+      arrêté (serveur redémarré ?). « Reprendre la construction » repart là où il s'était arrêté, sans repayer ce qui est fait.</div>
+  <% elsif status == :failed %>
+    <div class="rds-callout mb-3">Construction interrompue : <%= progress.backbone.error_message.to_s.truncate(300) %></div>
+  <% end %>
+
+  <div class="rds-phases">
+    <% progress.phases.each do |phase| %>
+      <div class="rds-phase rds-phase--<%= phase.state %>">
+        <div class="d-flex justify-content-between gap-2">
+          <span class="rds-phase-label"><%= phase.label %></span>
+          <span class="small text-muted text-nowrap">
+            <% if phase.state == :done %>terminé
+            <% elsif phase.state == :pending %>à venir
+            <% elsif phase.total.to_i > 1 %><%= roman_number(phase.done) %> / <%= roman_number(phase.total) %><% if status == :running %> · ≈ <%= roman_duration(progress.phase_seconds(phase)) %><% end %>
+            <% else %>en cours…<% end %>
+          </span>
+        </div>
+        <div class="progress mt-1" style="height: 6px">
+          <div class="progress-bar <%= 'progress-bar-striped progress-bar-animated' if phase.state == :current && status == :running %>"
+               style="width: <%= phase.state == :done ? 100 : (phase.state == :current ? [phase.percent.to_i, 5].max : 0) %>%"></div>
+        </div>
+      </div>
+    <% end %>
+  </div>
+</div>

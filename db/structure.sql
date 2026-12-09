@@ -1887,6 +1887,45 @@ ALTER SEQUENCE public.narrative_backbones_id_seq OWNED BY public.narrative_backb
 
 
 --
+-- Name: narrative_branch_points; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.narrative_branch_points (
+    id bigint NOT NULL,
+    narrative_backbone_id bigint NOT NULL,
+    narrative_event_id bigint NOT NULL,
+    rank smallint NOT NULL,
+    question character varying NOT NULL,
+    interest text,
+    llm_call_id bigint,
+    created_at timestamp(6) without time zone NOT NULL,
+    updated_at timestamp(6) without time zone NOT NULL,
+    CONSTRAINT narrative_branch_points_interest_length CHECK (((interest IS NULL) OR (char_length(interest) <= 500))),
+    CONSTRAINT narrative_branch_points_question_format CHECK ((((question)::text ~ '^Et si .+\?$'::text) AND (char_length((question)::text) <= 160))),
+    CONSTRAINT narrative_branch_points_rank_positive CHECK ((rank >= 1))
+);
+
+
+--
+-- Name: narrative_branch_points_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.narrative_branch_points_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: narrative_branch_points_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.narrative_branch_points_id_seq OWNED BY public.narrative_branch_points.id;
+
+
+--
 -- Name: narrative_events; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -3034,6 +3073,13 @@ ALTER TABLE ONLY public.narrative_backbones ALTER COLUMN id SET DEFAULT nextval(
 
 
 --
+-- Name: narrative_branch_points id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.narrative_branch_points ALTER COLUMN id SET DEFAULT nextval('public.narrative_branch_points_id_seq'::regclass);
+
+
+--
 -- Name: narrative_events id; Type: DEFAULT; Schema: public; Owner: -
 --
 
@@ -3449,6 +3495,14 @@ ALTER TABLE ONLY public.narrative_backbones
 
 
 --
+-- Name: narrative_branch_points narrative_branch_points_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.narrative_branch_points
+    ADD CONSTRAINT narrative_branch_points_pkey PRIMARY KEY (id);
+
+
+--
 -- Name: narrative_events narrative_events_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -3671,10 +3725,24 @@ CREATE UNIQUE INDEX idx_on_narrative_backbone_id_entity_id_83ac9c2096 ON public.
 
 
 --
+-- Name: idx_on_narrative_backbone_id_narrative_event_id_7c5c073822; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX idx_on_narrative_backbone_id_narrative_event_id_7c5c073822 ON public.narrative_branch_points USING btree (narrative_backbone_id, narrative_event_id);
+
+
+--
 -- Name: idx_on_narrative_backbone_id_narrative_order_e97437f921; Type: INDEX; Schema: public; Owner: -
 --
 
 CREATE UNIQUE INDEX idx_on_narrative_backbone_id_narrative_order_e97437f921 ON public.narrative_events USING btree (narrative_backbone_id, narrative_order);
+
+
+--
+-- Name: idx_on_narrative_backbone_id_rank_4cf56766a0; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX idx_on_narrative_backbone_id_rank_4cf56766a0 ON public.narrative_branch_points USING btree (narrative_backbone_id, rank);
 
 
 --
@@ -4319,6 +4387,13 @@ CREATE UNIQUE INDEX index_narrative_backbones_on_pipeline_run_id ON public.narra
 --
 
 CREATE UNIQUE INDEX index_narrative_backbones_one_active_per_book ON public.narrative_backbones USING btree (book_id) WHERE ((activation_state)::text = 'active'::text);
+
+
+--
+-- Name: index_narrative_branch_points_on_llm_call_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_narrative_branch_points_on_llm_call_id ON public.narrative_branch_points USING btree (llm_call_id);
 
 
 --
@@ -5051,6 +5126,24 @@ ALTER TABLE public.narrative_backbones ENABLE ALWAYS TRIGGER narrative_backbones
 
 
 --
+-- Name: narrative_branch_points narrative_branch_points_guard; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER narrative_branch_points_guard BEFORE INSERT OR DELETE OR UPDATE ON public.narrative_branch_points FOR EACH ROW EXECUTE FUNCTION public.roman_guard_narrative_child();
+
+ALTER TABLE public.narrative_branch_points ENABLE ALWAYS TRIGGER narrative_branch_points_guard;
+
+
+--
+-- Name: narrative_branch_points narrative_branch_points_no_truncate; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER narrative_branch_points_no_truncate BEFORE TRUNCATE ON public.narrative_branch_points FOR EACH STATEMENT EXECUTE FUNCTION public.roman_forbid_truncate();
+
+ALTER TABLE public.narrative_branch_points ENABLE ALWAYS TRIGGER narrative_branch_points_no_truncate;
+
+
+--
 -- Name: narrative_events narrative_events_guard; Type: TRIGGER; Schema: public; Owner: -
 --
 
@@ -5428,6 +5521,30 @@ ALTER TABLE ONLY public.narrative_backbones
 
 ALTER TABLE ONLY public.narrative_backbones
     ADD CONSTRAINT fk_narrative_backbones_pipeline_run FOREIGN KEY (corpus_version_id, pipeline_run_id, run_kind) REFERENCES public.pipeline_runs(corpus_version_id, id, kind);
+
+
+--
+-- Name: narrative_branch_points fk_narrative_branch_points_backbone; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.narrative_branch_points
+    ADD CONSTRAINT fk_narrative_branch_points_backbone FOREIGN KEY (narrative_backbone_id) REFERENCES public.narrative_backbones(id);
+
+
+--
+-- Name: narrative_branch_points fk_narrative_branch_points_event; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.narrative_branch_points
+    ADD CONSTRAINT fk_narrative_branch_points_event FOREIGN KEY (narrative_event_id, narrative_backbone_id) REFERENCES public.narrative_events(id, narrative_backbone_id);
+
+
+--
+-- Name: narrative_branch_points fk_narrative_branch_points_llm_call; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.narrative_branch_points
+    ADD CONSTRAINT fk_narrative_branch_points_llm_call FOREIGN KEY (llm_call_id) REFERENCES public.llm_calls(id);
 
 
 --
@@ -5877,6 +5994,7 @@ ALTER TABLE ONLY public.relations
 SET search_path TO "$user", public;
 
 INSERT INTO "schema_migrations" (version) VALUES
+('20261209120000'),
 ('20261208140000'),
 ('20261208100100'),
 ('20261208100000'),

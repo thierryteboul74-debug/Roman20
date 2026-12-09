@@ -66,7 +66,8 @@ module Roman
                                   profiles.max_relations, RomanAi.config.retrieval.quality.min_fact_confidence,
                                   summaries.chapter_summaries(corpus).pick(:prompt_sha256),
                                   summaries.macro_summaries(corpus).pick(:prompt_sha256),
-                                  *(["events", EventPrompt.sha256] if layers.include?("events"))].join("\u0000"))
+                                  *(["events", EventPrompt.sha256] if layers.include?("events")),
+                                  *(["branches", BranchPass.sha256] if layers.include?("branches"))].join("\u0000"))
       end
     end
   end

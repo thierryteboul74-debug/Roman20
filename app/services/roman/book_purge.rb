@@ -103,7 +103,7 @@ module Roman
       book.chats.destroy_all # messages, sources, artefacts
 
       # Narrative Backbone : il référence le graphe (entités), le corpus (chapitres, chunks), ses runs et ses appels LLM.
-      [NarrativeEvidence, NarrativeParticipant, NarrativeEvent].each do |model|
+      [NarrativeBranchPoint, NarrativeEvidence, NarrativeParticipant, NarrativeEvent].each do |model|
         model.where(narrative_backbone_id: narrative_backbone_ids).delete_all
       end
       CharacterProfile.where(graph_version_id: graph_version_ids).delete_all
