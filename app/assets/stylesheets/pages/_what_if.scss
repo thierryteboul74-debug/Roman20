@@ -7,7 +7,7 @@
 $wi-alt: darken($orange, 18%);
 
 .what-if {
-  padding: 1.5rem 1.5rem 2.5rem;
+  padding: 2.75rem 2rem 3rem; // de l'air sous la bordure supérieure, comme les autres pages de l'univers
 
   &__kicker {
     margin: 0 0 0.25rem;
@@ -42,15 +42,15 @@ $wi-alt: darken($orange, 18%);
 .wi-layout {
   display: grid;
   grid-template-columns: minmax(0, 2fr) minmax(320px, 1fr);
-  gap: 1.5rem;
+  gap: 2rem;
   align-items: start;
   @media (max-width: 1000px) { grid-template-columns: 1fr; }
 }
 
 .wi-stage {
   min-width: 0;
-  &__head { margin-bottom: 1.1rem; }
-  &__lead { margin: 0.35rem 0 0; color: $muted; }
+  &__head { margin-bottom: 1.75rem; }
+  &__lead { margin: 0.6rem 0 0; color: $muted; }
   &__divergence { margin: 0.35rem 0 0.25rem; font-style: italic; }
 }
 
@@ -70,16 +70,21 @@ $wi-alt: darken($orange, 18%);
 
 // ---------- Les embranchements proposés ----------
 .wi-suggestions {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
-  gap: 0.8rem;
-}
-
-.wi-suggestion {
   display: flex;
   flex-direction: column;
-  gap: 0.45rem;
-  padding: 1rem 1.1rem;
+  gap: 0.7rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+// Un embranchement par ligne, dans l'ordre des chapitres : le chapitre à gauche, la question puis le moment du roman
+.wi-suggestion {
+  display: grid;
+  grid-template-columns: 7.5rem minmax(0, 1fr);
+  gap: 0.2rem 1.25rem;
+  align-items: baseline;
+  padding: 1rem 1.25rem;
   border: 1px solid $line;
   border-radius: 14px;
   background: $surface;
@@ -89,19 +94,20 @@ $wi-alt: darken($orange, 18%);
   &:hover, &:focus-visible { border-color: $orange; box-shadow: 0 4px 14px rgba($prune, 0.1); transform: translateY(-1px); color: $ink; }
   &.is-selected { border: 1px dashed $orange; background: $cream; }
   @media (prefers-reduced-motion: reduce) { transition: none; &:hover { transform: none; } }
+  @media (max-width: 640px) { grid-template-columns: 1fr; }
 
+  &__meta { grid-row: span 2; font-size: 0.8rem; font-weight: 600; color: $muted; white-space: nowrap; }
   &__question { font-family: $headers-font; font-size: 1.05rem; font-weight: 700; line-height: 1.3; color: $wi-alt; }
-  &__canon { font-size: 0.86rem; line-height: 1.45; color: $ink; }
-  &__meta { margin-top: auto; font-size: 0.75rem; color: $muted; }
+  &__canon { font-size: 0.86rem; line-height: 1.45; color: $muted; }
 }
 
 // ---------- Le panneau (1/3) ----------
 .wi-panel {
   position: sticky;
-  top: 1rem;
+  top: 2rem;
   display: flex;
   flex-direction: column;
-  max-height: calc(100vh - 2rem);
+  max-height: calc(100vh - 4rem);
   border: 1px solid $line;
   border-radius: 14px;
   background: $surface;
