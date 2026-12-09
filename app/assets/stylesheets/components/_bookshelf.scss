@@ -187,22 +187,37 @@
     }
   }
 
-  // Informations du livre sélectionné
+  // Informations du livre sélectionné : toujours trois lignes (titre, auteur, thèmes), même sans thème, chacune
+  // d'une hauteur fixe. Le bloc ne change jamais de taille : « Tous mes livres » ne monte ni ne descend d'un livre
+  // à l'autre. Un texte trop long finit par « … » au lieu de passer à la ligne.
   &__caption {
     margin-top: 1rem;
     text-align: center;
   }
 
+  &__title,
+  &__author,
+  &__themes {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
   &__title {
+    height: 1.35em;
     margin: 0;
     font-family: $headers-font;
     font-size: 1.35rem;
     font-weight: 700;
+    line-height: 1.35;
   }
 
-  &__meta {
+  &__author,
+  &__themes {
+    height: 1.5em;
     margin: 0.25rem 0 0;
     color: $muted;
+    line-height: 1.5;
   }
 
   // ==================================================

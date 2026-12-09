@@ -177,6 +177,9 @@
   letter-spacing: 0.06em;
   text-transform: uppercase;
 }
+// Au même bord gauche que le titre de la conversation sur téléphone (components/_chat_layout.scss) :
+// 1rem de marge de l'en-tête, plus 0.6rem d'espace entre l'en-tête et le titre
+$chat-title-inset: 1rem + 0.6rem;
 .chat-app__persona {
   display: flex;
   flex: none;
@@ -192,7 +195,9 @@
   .spoiler-guard__label { display: inline; }
   @include on-mobile {
     justify-content: flex-start;
-    padding: 0.5rem 1rem;
+    padding: 0.5rem 1rem 0.5rem $chat-title-inset;
+    // Le sélecteur et l'anti-spoiler n'ont plus de marge à eux : ils démarrent au même bord que « Qui vous répond ? »
+    .chat-perspective { padding-left: 0; }
     .persona-switch__option:not(.is-active) .persona-switch__label { display: none; }
   }
 }

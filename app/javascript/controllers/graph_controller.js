@@ -740,9 +740,18 @@ export default class extends Controller {
     if (this.selected === null) return this.close() // fermée entre-temps
     this.sheetTarget.scrollTop = 0
     this.showExpander()
+    this.scrollToSheet()
     if (!this.expandWhenLoaded || Number(sheet.dataset.entityId) !== this.selected) return
     this.expandWhenLoaded = false
     this.expand()
+  }
+
+  // Téléphone et tablette : la fiche s'ouvre sous la carte, hors de l'écran ; la page défile jusqu'à elle
+  scrollToSheet() {
+    if (this.expandWhenLoaded) return // « Afficher ses liens » : on reste sur la carte
+    if (!window.matchMedia("(max-width: 991.98px)").matches) return
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    this.sheetTarget.closest(".explorer__entity")?.scrollIntoView({ behavior: reduced ? "auto" : "smooth", block: "start" })
   }
 
   // Ce que « Afficher ses liens » ajouterait : entités absentes de la carte, liens pas encore dessinés

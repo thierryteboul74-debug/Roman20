@@ -1,5 +1,5 @@
 <% genres = book.genres.map(&:name).join(", ") %>
-<% meta = ["#{book.author.first_name} #{book.author.last_name}", genres.presence].compact.join(" · ") %>
+<% author = "#{book.author.first_name} #{book.author.last_name}".strip %>
 
 <%= link_to universe_book_path(book),
       class: "bookshelf__item",
@@ -7,7 +7,8 @@
         bookshelf_target: "item",
         action: "click->bookshelf#pick",
         title: book.title,
-        meta: meta
+        author: author,
+        themes: genres
       } do %>
 
   <% if book.image.present? %>
