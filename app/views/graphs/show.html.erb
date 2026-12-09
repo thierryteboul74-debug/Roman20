@@ -99,7 +99,8 @@
 
   <%# 2. En parler : le chat du livre (RAG + graphe), sans quitter la carte %>
   <section class="explorer__zone explorer__chat" aria-label="En parler">
-    <%= render "chats/panel", book: @book, chat: @chat, messages: @chat.messages.order(:created_at) %>
+    <%= render "chats/panel", book: @book, chat: @chat, messages: @chat.messages.order(:created_at),
+               discussion_chat: @discussion_chat %>
   </section>
 
   <%# Chat réduit : une languette « Discuter » sur le bord (bouton en bas sur téléphone) le rouvre ; touche C (explorer_layout_controller.js) %>

@@ -2,7 +2,8 @@
     par ChatResponseJob), en version compacte dans le turbo-frame « explorer_chat ».
     Rendu dans la page Explorer (graphs/show), ou par ChatsController#show quand le cadre change de conversation
     « Nouvelle conversation », onglet « Et si… ? »). Questions de la fiche : pré-remplies ici
-    (explorer_chat_controller.js). Deux onglets : « Discuter » (cette conversation) et « Et si… ? » (histoire alternative).
+    (explorer_chat_controller.js). Deux onglets : « Discuter » (cette conversation) et « Et si… ? » (histoire alternative,
+    points de départ tirés du Narrative Backbone, réponses dans ce chat).
     Variables : book, chat, messages ; facultatives : message (champ pré-rempli), questions (suggestions),
     discussion_chat (conversation de l'onglet « Discuter »). %>
 <% message = local_assigns.fetch(:message) { Message.new } %>
@@ -16,32 +17,12 @@
   <%= render "chats/tabs", book: book, chat: chat, messages: messages, discussion_chat: discussion_chat,
              active: (chat.alternative? ? "whatif" : "discuss") %>
 
-  <% if chat.alternative? %>
-    <%# Ce qui change : « Un événement » ou « Une personnalité » (une histoire vide du type choisi s'ouvre) %>
-    <div class="explorer-chat__perspective">
-      <span class="persona-title">Qu'est-ce qui change ?</span>
-      <div class="whatif-switch" role="group" aria-label="Ce qui change">
-        <% alteration_icons = { "evenement" => "fa-solid fa-bolt", "personnalite" => "fa-solid fa-user-pen" } %>
-        <% alteration_icons.each do |key, icon| %>
-          <%= button_to book_chats_path(book), method: :post, params: { mode: "alternative", alteration_type: key },
-                form_class: "whatif-switch__form", aria: { pressed: chat.alteration_type == key },
-                class: class_names("whatif-switch__option", "is-active": chat.alteration_type == key) do %>
-            <i class="<%= icon %>" aria-hidden="true"></i><span><%= Chat::ALTERATION_TYPES[key][:label] %></span>
-          <% end %>
-        <% end %>
-      </div>
-      <p class="explorer-chat__summary">
-        <span class="explorer-chat__summary-icon"><i class="<%= alteration_icons.fetch(chat.alteration_type, "fa-solid fa-bolt") %>" aria-hidden="true"></i></span>
-        <span>Vous changez <strong><%= chat.alteration_label.downcase %></strong> · <%= chat.alteration[:description] %></span>
-      </p>
-    </div>
-  <% else %>
-    <%# Qui répond (Auteur, Narrateur, Personnage) et anti-spoiler, comme dans le Chat %>
-    <div class="explorer-chat__perspective">
-      <span class="persona-title">Qui vous répond ?</span>
-      <%= render "chats/perspective", chat: chat %>
-    </div>
-  <% end %>
+  <%# Qui répond (Auteur, Narrateur, Personnage) ou, dans « Et si… ? », ce qui change (Un événement, Une personnalité) :
+        mêmes boutons, même anti-spoiler, comme dans le Chat (chats/_perspective) %>
+  <div class="explorer-chat__perspective">
+    <span class="persona-title"><%= chat.alternative? ? "Qu'est-ce qui change ?" : "Qui vous répond ?" %></span>
+    <%= render "chats/perspective", chat: chat %>
+  </div>
 
   <div class="explorer-chat__messages" data-controller="chat-scroll">
     <div id="messages" class="explorer-chat__thread">
@@ -49,7 +30,7 @@
         <div id="welcome" class="explorer-chat__welcome">
           <% if chat.alternative? %>
             <strong>Qu'est-ce qu'on réécrit ?</strong>
-            <p>Choisissez ce qui change, puis un point de départ ci-dessous ou écrivez votre idée. L'histoire est réécrite dans une version alternative, sans toucher au livre.</p>
+            <p>Choisissez ce qui change, puis un point de départ (l'ampoule) ou écrivez votre idée. L'histoire est réécrite dans une version alternative, sans toucher au livre.</p>
           <% else %>
             <strong>On se parle de quoi ?</strong>
             <p>Choisissez qui répond, puis posez votre question. Cliquez un personnage sur la carte, puis « Parler avec… », pour lui parler directement.</p>
@@ -60,12 +41,14 @@
     </div>
   </div>
 
-  <%# Suggestions : des pastilles juste au-dessus du champ, toujours dépliées (chat_slider_controller.js). Le conteneur
-        #suggestions est remplacé par ChatResponseJob après chaque réponse. %>
-  <div class="explorer-chat__composer" data-controller="chat-suggestions chat-slider"
-       data-mode="<%= chat.mode %>">
-    <%= render "chats/suggestions", chat: chat, questions: questions %>
+  <%# Saisie et suggestions, comme dans le Chat : une ampoule dans le champ ouvre le volet des suggestions
+        (chat_suggestions_controller.js ; un clic sur une suggestion l'envoie aussitôt). Le conteneur #suggestions est
+        remplacé par ChatResponseJob après chaque réponse. %>
+  <div class="explorer-chat__composer chat-composer" data-controller="chat-suggestions" data-mode="<%= chat.mode %>">
     <%= render "messages/form", chat: chat, message: message,
                busy: messages.last&.role == "assistant" && messages.last.content.blank?, autofocus: false %>
+    <div class="chat-composer__suggestions">
+      <%= render "chats/suggestions", chat: chat, questions: questions %>
+    </div>
   </div>
 <% end %>

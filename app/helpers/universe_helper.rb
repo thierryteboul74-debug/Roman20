@@ -34,18 +34,14 @@ module UniverseHelper
     book_chat_path(book, item.chat) if item.chat
   end
 
-  # Rubrique de l'univers ouverte (entrée active de la navigation) : :home, :chat, :explorer, :what_if ou nil
+  # Rubrique de l'univers ouverte (entrée active de la navigation) : :home, :chat, :explorer, :what_if ou nil.
+  # Le menu « Et si… ? » est masqué (9 décembre 2026) : les histoires alternatives vivent dans le chat, sous « Discussion ».
   def universe_section
     case controller_name
     when "books" then :home if action_name == "universe"
     when "graphs", "entities", "explorations" then :explorer
     when "what_ifs" then :what_if
-    when "chats"
-      if action_name == "new" || @chat&.alternative? || (action_name == "index" && params[:mode] == "alternative")
-        :what_if
-      else
-        :chat
-      end
+    when "chats" then :chat
     end
   end
 end

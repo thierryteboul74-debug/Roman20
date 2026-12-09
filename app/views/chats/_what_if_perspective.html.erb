@@ -1,0 +1,30 @@
+<%# Histoire alternative (« Et si… ? ») : ce qui change, avec les mêmes boutons que « Qui vous répond ? »
+    (persona-switch), la ligne d'information et l'anti-spoiler. Choisir l'autre type ouvre (ou reprend) une histoire
+    vide de ce type, avec ses points de départ tirés du Narrative Backbone (Roman::WhatIf::Starters).
+    Rendu par chats/_perspective (id chat_perspective, remplacé en Turbo Stream). Variable : chat. %>
+<% data = spoiler_guard_data(chat) %>
+<% current = ChatsHelper::WHAT_IF_OPTIONS.find { |option| option[:key] == chat.alteration_type } %>
+<div id="chat_perspective" class="chat-perspective">
+  <div class="persona-switch" role="group" aria-label="Ce qui change">
+    <% ChatsHelper::WHAT_IF_OPTIONS.each do |option| %>
+      <% active = chat.alteration_type == option[:key] %>
+      <%= button_to book_chats_path(chat.book), method: :post,
+            params: { mode: "alternative", alteration_type: option[:key] },
+            form_class: "persona-switch__form", title: Chat::ALTERATION_TYPES[option[:key]][:description],
+            class: class_names("persona-switch__option", "is-active": active), aria: { pressed: active } do %>
+        <i class="<%= option[:icon] %>" aria-hidden="true"></i>
+        <span class="persona-switch__label"><%= Chat::ALTERATION_TYPES[option[:key]][:label] %></span>
+      <% end %>
+    <% end %>
+  </div>
+
+  <% if current %>
+    <%# Ce qui change : visible dans le chat de l'Explorer seulement (components/_explorer_chat_panel.scss) %>
+    <p class="chat-perspective__summary">
+      <span class="chat-perspective__summary-icon"><i class="<%= current[:icon] %>" aria-hidden="true"></i></span>
+      <span>Vous changez <strong><%= current[:summary] %></strong></span>
+    </p>
+  <% end %>
+
+  <%= render "chats/spoiler_guard", chat: chat, data: data if data %>
+</div>

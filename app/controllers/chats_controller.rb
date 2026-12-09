@@ -22,6 +22,8 @@ class ChatsController < ApplicationController
     # ?question=… : question proposée depuis le graphe, pré-remplie ; c'est le lecteur qui décide de l'envoyer
     @message = Message.new(content: params[:question].to_s.strip.first(500).presence)
     prepare_discovery_questions unless @chat.alternative?
+    # Histoire vide créée avant le Narrative Backbone : ses points de départ en sont tirés désormais
+    (prepare_starters && @chat.save!) if Roman::WhatIf::Starters.needed?(@chat)
     @questions = @chat.current_suggestions
     # Colonne de gauche : les conversations du même livre et du même type (avec au moins un message)
     # Chat de l'Explorer (turbo-frame « explorer_chat ») : la conversation en version compacte, à côté de la carte
@@ -67,7 +69,7 @@ class ChatsController < ApplicationController
     # Né dans l'Explorer (bouton « Nouvelle conversation » de son chat) ou dans le Chat : l'historique la rouvrira là
     explorer = mode == "discussion" && params[:origin] == Chat::EXPLORER_ORIGIN
     @chat.setup = explorer ? @chat.setup.merge("origin" => Chat::EXPLORER_ORIGIN) : @chat.setup.except("origin")
-    prepare_starters if @chat.alternative? && @chat.setup["starters"].blank?
+    prepare_starters if Roman::WhatIf::Starters.needed?(@chat)
 
     if @chat.save
       question = params[:question].to_s.strip.presence # pré-remplie dans le champ, jamais envoyée (« Et si… » compris)
@@ -98,6 +100,8 @@ class ChatsController < ApplicationController
   # Sans marque-page, l'activation passe par le choix du chapitre (BookmarksController).
   def spoiler_guard
     @chat.update!(setup: @chat.setup.merge("spoiler_guard" => params[:enabled] == "1"))
+    # Histoire alternative pas encore commencée : des points de départ à la nouvelle limite de lecture
+    Roman::WhatIf::Starters.refresh!(@chat)
     render_perspective
   end
 
@@ -186,7 +190,7 @@ end
 
   def render_perspective
     respond_to do |format|
-      format.turbo_stream { render turbo_stream: turbo_stream.replace("chat_perspective", partial: "chats/perspective", locals: { chat: @chat }) }
+      format.turbo_stream { render turbo_stream: helpers.perspective_streams(@chat) }
       format.html { redirect_to book_chat_path(@chat.book, @chat), status: :see_other }
     end
   end
@@ -269,10 +273,8 @@ end
     )
   end
 
-  # Les 3 points de départ proposés par l'IA pour une nouvelle histoire alternative
+  # Les 3 points de départ d'une nouvelle histoire alternative, tirés du Narrative Backbone (Roman::WhatIf::Starters)
   def prepare_starters
-    @chat.setup = @chat.setup.merge("starters" => QuestionSuggester.new(@chat).alternative_starters)
-  rescue StandardError => e
-    Rails.logger.error("[ChatsController] Points de départ indisponibles : #{e.message}")
+    Roman::WhatIf::Starters.assign(@chat)
   end
 end

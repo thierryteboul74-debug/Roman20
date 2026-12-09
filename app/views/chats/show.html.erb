@@ -54,14 +54,12 @@
 
     <%# Sélection persona : qui répond, et jusqu'où (anti-spoiler).
         Sous le titre, toujours visible : la lecture défile en dessous.
-        Conversations fidèles au livre seulement ; le What If a son propre moteur. %>
+        Histoire alternative : ce qui change (Un événement | Une personnalité), avec le même anti-spoiler. %>
 
-    <% unless @chat.alternative? %>
-      <div class="chat-app__persona">
-        <span class="persona-title">Qui vous répond ?</span>
-        <%= render "chats/perspective", chat: @chat %>
-      </div>
-    <% end %>
+    <div class="chat-app__persona">
+      <span class="persona-title"><%= @chat.alternative? ? "Qu'est-ce qui change ?" : "Qui vous répond ?" %></span>
+      <%= render "chats/perspective", chat: @chat %>
+    </div>
 
     <%# Zone de lecture : elle seule défile ; la colonne est centrée,
         de la largeur d'une page. %>
