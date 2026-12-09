@@ -54,6 +54,30 @@ module Roman
         word ? "Chapitre #{word.downcase}" : title
       end
 
+      # Pour le lecteur : le chapitre précédé de sa partie quand la numérotation repart à chaque partie
+      # (« Livre II · Chapitre trois »). Les parties sont des intertitres frères des chapitres (« LIVRE I »).
+      # Le prompt des embranchements (BranchPass) garde chapter_label, pour ne pas invalider son cache.
+      def reader_chapter_label(chapter)
+        label = chapter_label(chapter)
+        part = part_of(chapter)
+        part ? "#{part} · #{label}" : label
+      end
+
+      PART_TITLE = /\A(?:(?:livre|partie|tome)\s+[[:alnum:]]+|[[:alpha:]]+\s+partie)\z/i
+
+      def part_of(chapter)
+        @parts ||= {}
+        siblings = @parts[chapter.corpus_version_id] ||=
+          Chapter.where(corpus_version_id: chapter.corpus_version_id).order(:position).pluck(:position, :title)
+        part_heading(chapter.position, siblings)
+      end
+
+      # siblings : [[position, titre], ...] des sections du corpus. La dernière partie ouverte avant le chapitre.
+      def part_heading(position, siblings)
+        heading = siblings.select { |pos, title| pos < position && title.to_s.squish.match?(PART_TITLE) }.max_by(&:first)&.last
+        heading && heading.squish.split.map { |w| w.match?(/\A[IVXLC]+\z/i) ? w.upcase : w.downcase }.join(" ").sub(/\A./, &:upcase)
+      end
+
       def similar?(a, b)
         return false if a.empty? || b.empty?
 

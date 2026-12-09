@@ -40,6 +40,17 @@ class WhatIfTest < ActionDispatch::IntegrationTest
     assert_select "form[action=?] textarea[name=divergence]", scenarios_book_what_if_path(@book), text: suggestion.question
   end
 
+  test "la numérotation repart à chaque partie : le chapitre est précédé de sa partie" do
+    siblings = [[1, "IV"], [5, "LIVRE I"], [10, "CHAPITRE CINQ — UNE CONSPIRATION"], [18, "LIVRE II"], [21, "CHAPITRE TROIS — L'ANNEAU"]]
+    majors = Roman::Narrative::MajorEvents
+    assert_nil majors.part_heading(1, siblings), "avant la première partie : pas de partie"
+    assert_equal "Livre I", majors.part_heading(10, siblings)
+    assert_equal "Livre II", majors.part_heading(21, siblings)
+    assert_equal "Deuxième partie", majors.part_heading(3, [[2, "DEUXIÈME PARTIE"]])
+    assert_nil majors.part_heading(3, [[2, "Le livre de Bilbon raconte sa partie de l'aventure"]]), "un titre ordinaire n'est pas une partie"
+    assert_equal majors.chapter_label(@node.chapter), @arc.chapter_label(@node), "livre sans parties : libellé inchangé"
+  end
+
   test "embranchements du backbone (couche « branches ») : questions en mots simples, sans moment au-delà du marque-page" do
     Roman::Narrative::Builder.call(@book.reload.active_graph_version, layers: %w[branches])
     arc = Roman::WhatIf::Arc.new(@book, user: @user)

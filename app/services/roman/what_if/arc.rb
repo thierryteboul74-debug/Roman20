@@ -83,7 +83,7 @@ module Roman
         end
       end
 
-      def chapter_label(node) = Roman::Narrative::MajorEvents.chapter_label(node.chapter)
+      def chapter_label(node) = Roman::Narrative::MajorEvents.reader_chapter_label(node.chapter)
 
       def characters(node)
         node.event.narrative_participants.select { |p| %w[agent patient witness].include?(p.role) }
