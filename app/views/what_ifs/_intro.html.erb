@@ -16,7 +16,7 @@
                    id: "idea_event_key", class: "form-select" %>
     <%= label_tag :idea_divergence, "Ce qui change", class: "wi-event__label wi-idea__label" %>
     <%= text_area_tag :divergence, nil, id: "idea_divergence", rows: 2, required: true, maxlength: 400, class: "form-control",
-                      placeholder: "Et si Passepartout était resté à Londres ?" %>
+                      placeholder: "Et si… ? Écris ce qui change à ce moment-là." %>
     <%= submit_tag "Voir les conséquences", class: "btn btn-primary wi-event__submit", data: { turbo_submits_with: "Un instant…" } %>
   <% end %>
 
