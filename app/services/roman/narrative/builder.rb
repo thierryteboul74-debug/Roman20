@@ -5,7 +5,9 @@
 # Couches construites, chacune idempotente :
 #  - profiles : fiches personnages (WI-1a), toujours ;
 #  - events   : registre des événements (WI-1b), si demandé (narrative.layers dans config/roman_ai.yml, ou
-#               LAYERS=profiles,events pour roman:narrative). Liens causaux, arcs et états s'ajouteront ici.
+#               LAYERS=profiles,events pour roman:narrative) ;
+#  - branches : embranchements proposés par le What If (BranchPass), à partir du registre (demander « branches »
+#               ajoute « events »). Liens causaux, arcs et états s'ajouteront ici.
 # Les couches font partie de l'empreinte : un backbone avec événements est une autre version que celui des seules
 # fiches (les fiches déjà payées sont rejouées par le cache de la passerelle).
 #
@@ -19,7 +21,7 @@
 module Roman
   module Narrative
     class Builder
-      LAYERS = %w[profiles events].freeze
+      LAYERS = %w[profiles events branches].freeze
 
       def self.call(graph, activate: :auto, layers: nil, gateway: Roman::Ai::Gateway.new, log: ->(_msg) {})
         new(graph, activate, self.layers(layers), gateway, log).call
@@ -31,6 +33,7 @@ module Roman
         unknown = list - LAYERS
         raise ArgumentError, "couche narrative inconnue : #{unknown.join(', ')} (#{LAYERS.join(', ')})" if unknown.any?
 
+        list += ["events"] if list.include?("branches")
         LAYERS & (["profiles"] + list)
       end
 
@@ -74,6 +77,7 @@ module Roman
         @log.call("Backbone narratif #{backbone.id} (v#{backbone.version}, graphe #{@graph.id}) : construction")
         stats = { profiles: ProfileWriter.call(backbone, gateway: @gateway, log: @log).slice(:total, :skipped, :rejected) }
         stats[:events] = EventRegistry.call(backbone, gateway: @gateway, log: @log) if @layers.include?("events")
+        stats[:branches] = BranchPass.call(backbone, gateway: @gateway, log: @log) if @layers.include?("branches")
         backbone.start_consolidation! if backbone.status == "building"
         backbone.finalize!(stats.merge(layers: @layers))
       end

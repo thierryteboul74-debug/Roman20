@@ -1,8 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 60 60">
-  <!-- Roman 2.0 : livre ouvert (icône de l'onglet du navigateur) -->
-  <rect width="60" height="60" rx="14" fill="#F3E6D2"/>
-  <g transform="translate(0 5)">
-    <path d="M4 10 Q17 5 30 11 Q43 5 56 10 V44 Q43 39 30 45 Q17 39 4 44 Z" fill="#FFFBF5" stroke="#4C2535" stroke-width="3.5" stroke-linejoin="round"/>
-    <path d="M30 11 V45" stroke="#4C2535" stroke-width="3.5"/>
-  </g>
-</svg>

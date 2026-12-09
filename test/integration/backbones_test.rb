@@ -3,6 +3,7 @@ require "test_helper"
 # Inspection interne du registre des événements (Narrative Backbone, WI-1b) : administrateurs seulement.
 class Roman::BackbonesTest < ActionDispatch::IntegrationTest
   include Devise::Test::IntegrationHelpers
+  include ActiveJob::TestHelper
 
   setup do
     @book = roman_book!
@@ -50,10 +51,45 @@ class Roman::BackbonesTest < ActionDispatch::IntegrationTest
   end
 
   test "backbone sans événements : la page explique comment construire le registre" do
-    Roman::Narrative::Builder.call(@book.reload.active_graph_version)
+    Roman::Narrative::Builder.call(@book.reload.active_graph_version, layers: %w[profiles])
     get book_backbone_path(@book)
     assert_response :success
-    assert_select ".rds-callout code", /LAYERS=profiles,events/
+    assert_select ".rds-callout code", /LAYERS=profiles,events,branches/
+  end
+
+  test "« Construire le Backbone » : couches manquantes en arrière-plan, sans retraiter le livre ; embranchements listés" do
+    graph = @book.reload.active_graph_version
+    assert_enqueued_with(job: Roman::BuildBackboneJob, args: [graph.id, "auto"]) do
+      assert_no_difference -> { CorpusVersion.count } do
+        post book_backbone_path(@book)
+      end
+    end
+    assert_redirected_to book_backbone_path(@book)
+
+    perform_enqueued_jobs(only: Roman::BuildBackboneJob)
+    backbone = @book.reload.active_narrative_backbone
+    assert_equal %w[profiles events branches], backbone.stats["layers"]
+    assert backbone.narrative_branch_points.any?
+    get book_backbone_path(@book)
+    assert_select ".backbone-branches li", backbone.narrative_branch_points.count
+    assert_select "form[action=?] button, form[action=?] input[type=submit]", book_backbone_path(@book), book_backbone_path(@book)
+
+    NarrativeBackbone.start_build!(graph_version: graph, prompt_sha256: "a" * 64, items_expected: 3)
+    assert_no_enqueued_jobs(only: Roman::BuildBackboneJob) { post book_backbone_path(@book) }
+    get book_backbone_path(@book)
+    assert_select "turbo-frame#backbone_progress[data-controller=frame-refresh]"
+    assert_select ".backbone-building", /Construction du Backbone en cours/
+    assert_select ".rds-phase", 4 # fiches, événements, vérification, embranchements
+    assert_select "form[action=?]", book_backbone_path(@book), 0, "pas de second lancement pendant la construction"
+    get book_backbone_path(@book, progress: 1)
+    assert_select "turbo-frame#backbone_progress .progress-bar"
+
+    # Plus aucune activité (serveur redémarré) : la construction se reprend
+    travel 10.minutes do
+      get book_backbone_path(@book, progress: 1)
+      assert_select ".backbone-building", /arrêtée avant la fin/
+      assert_enqueued_with(job: Roman::BuildBackboneJob) { post book_backbone_path(@book) }
+    end
   end
 
   test "lecteur : page réservée aux administrateurs, aucun lien vers elle" do
@@ -61,6 +97,7 @@ class Roman::BackbonesTest < ActionDispatch::IntegrationTest
     sign_in User.create!(email: "lecteur-#{SecureRandom.hex(3)}@example.com", password: "password123")
     get book_backbone_path(@book)
     assert_redirected_to root_path
+    assert_no_enqueued_jobs(only: Roman::BuildBackboneJob) { post book_backbone_path(@book) }
     get book_path(@book)
     assert_select "a[href=?]", book_backbone_path(@book), count: 0
   end

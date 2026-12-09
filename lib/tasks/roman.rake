@@ -66,9 +66,10 @@ namespace :roman do
     puts "Budget : dépensé #{budget.spent_usd} $, réservé #{budget.reserved_usd} $ / plafond #{budget.cap_usd} $"
   end
 
-  desc "PAYANT (≈ 0,02 $ pour le roman pilote, ≈ 0,10 à 0,20 $ de plus avec les événements) : Narrative Backbone du " \
-       "graphe actif. BOOK_ID ; LAYERS=profiles,events pour ajouter le registre des événements (défaut : " \
-       "narrative.layers) ; ACTIVATE=1 pour remplacer le backbone actif. Idempotent : rien n'est refait ni repayé"
+  desc "PAYANT (≈ 0,02 $ pour le roman pilote, ≈ 0,10 à 1 $ de plus avec les événements) : Narrative Backbone du " \
+       "graphe actif, SANS retraiter le livre. BOOK_ID ; LAYERS=profiles,events,branches (défaut : narrative.layers ; " \
+       "branches = embranchements du What If) ; ACTIVATE=1 pour remplacer le backbone actif. Idempotent : rien " \
+       "n'est refait ni repayé (appels déjà faits rejoués par le cache)"
   task narrative: :environment do
     book = Book.find(ENV.fetch("BOOK_ID"))
     RomanTasks.narrative_build!(book, activate: ENV["ACTIVATE"] == "1" ? :always : :auto,

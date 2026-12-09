@@ -1,0 +1,11 @@
+<%# Suivi de la construction du Backbone : turbo-frame rechargé toutes les 5 s (frame-refresh) ; à la fin, la page
+    entière se recharge (data-progress-finished). Variables : book, backbone (en construction, ou nil). %>
+<turbo-frame id="backbone_progress" data-controller="frame-refresh"
+             data-frame-refresh-url-value="<%= book_backbone_path(book, progress: 1) %>"
+             data-frame-refresh-interval-value="5000">
+  <% if backbone %>
+    <%= render "backbones/progress", book: book, progress: Roman::Narrative::BuildProgress.new(backbone) %>
+  <% else %>
+    <div data-progress-finished="true"></div>
+  <% end %>
+</turbo-frame>

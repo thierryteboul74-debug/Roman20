@@ -18,10 +18,10 @@ class StructureAndConfigTest < ActiveSupport::TestCase
     assert_match(/CREATE TEXT SEARCH CONFIGURATION public\.french_unaccent/, sql)
     assert_no_match(/roman_eval/, sql)
     assert_no_match(/CREATE SCHEMA public/, sql)
-    assert_equal 44, sql.scan("ENABLE ALWAYS TRIGGER").size # 22 tables protégées (WI-1a : +2 ; WI-1b, événements : +3)
+    assert_equal 46, sql.scan("ENABLE ALWAYS TRIGGER").size # 23 tables protégées (WI-1a : +2 ; WI-1b : +3 ; branches : +1)
   end
 
-  test "les 44 triggers d'immutabilité sont présents et en ENABLE ALWAYS ; une désactivation est détectée" do
+  test "les 46 triggers d'immutabilité sont présents et en ENABLE ALWAYS ; une désactivation est détectée" do
     assert_empty Roman::Integrity.problems
     ActiveRecord::Base.connection.execute("ALTER TABLE entities DISABLE TRIGGER entities_guard")
     assert_includes Roman::Integrity.problems, "entities_guard : état D (attendu A = ENABLE ALWAYS)"

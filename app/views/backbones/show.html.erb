@@ -2,6 +2,7 @@
     Administrateurs seulement (BackbonesController) ; styles des écrans du pipeline (roman_design.scss). %>
 <% content_for :title, "#{@book.title} : registre des événements" %>
 <% roman_design_assets %>
+
 <div class="rds">
   <div class="rds-frame wide">
     <%= link_to "← #{@book.title}", book_path(@book), class: "rds-back" %>
@@ -11,7 +12,20 @@
         <p class="rds-lead">Page interne de relecture, jamais montrée aux lecteurs. Les événements viennent des résumés ;
           un événement n'est « vérifié » que si une citation exacte du texte le confirme.</p>
       </div>
+      <div class="text-end">
+        <% unless @building %>
+          <%= button_to "Construire le Backbone", book_backbone_path(@book), class: "btn btn-primary btn-sm",
+                        form: { data: { turbo_confirm: "Construire les couches manquantes du Backbone (#{Roman::Narrative::Builder.layers.join(', ')}) " \
+                                                        "à partir du graphe actif ? Le livre n'est pas retraité ; seuls les appels nouveaux sont payés " \
+                                                        "(quelques centimes à 1 $ selon la longueur du livre)." } } %>
+          <p class="small text-muted mt-1 mb-0">Sans retraiter le livre : seules les couches manquantes.</p>
+        <% end %>
+      </div>
     </div>
+
+    <% if @building %>
+      <%= render "backbones/progress_frame", book: @book, backbone: @building %>
+    <% end %>
 
     <% if @backbones.size > 1 %>
       <div class="rds-pills mb-3">
@@ -31,7 +45,8 @@
         <% else %>
           Ce livre n'a pas encore de Narrative Backbone.
         <% end %>
-        Construction du registre : <code>bin/rails roman:narrative BOOK_ID=<%= @book.id %> LAYERS=profiles,events</code>
+        Construction du registre : bouton « Construire le Backbone », ou
+        <code>bin/rails roman:narrative BOOK_ID=<%= @book.id %> LAYERS=profiles,events,branches</code>
       </div>
     <% else %>
       <p class="small text-muted mb-3">
@@ -48,6 +63,23 @@
           </div>
         <% end %>
       </div>
+
+      <h2 class="rds-section-title">Embranchements proposés au lecteur (What If)</h2>
+      <% if @branch_points.any? %>
+        <ol class="backbone-branches mb-4">
+          <% @branch_points.each do |point| %>
+            <li id="branch-<%= point.rank %>">
+              <strong><%= point.question %></strong>
+              <span class="small text-muted">· <%= Roman::Narrative::MajorEvents.chapter_label(point.narrative_event.chapter) %> ·
+                <%= link_to point.narrative_event.title, "##{point.narrative_event.stable_key}" %></span>
+              <% if point.interest %><div class="small text-muted"><%= point.interest %></div><% end %>
+            </li>
+          <% end %>
+        </ol>
+      <% else %>
+        <p class="small text-muted mb-4">Aucun embranchement dans ce backbone (construit avant la couche « branches ») :
+          le What If propose des questions génériques. « Construire le Backbone » les ajoute.</p>
+      <% end %>
 
       <div class="d-flex justify-content-between flex-wrap gap-3 mb-3">
         <div class="rds-pills" aria-label="Ordre">

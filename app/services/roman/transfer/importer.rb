@@ -28,10 +28,11 @@ module Roman
                  EntityAlias => "entity_aliases", EntityMention => "entity_mentions", Relation => "relations",
                  RelationEvidence => "relation_evidences", NarrativeBackbone => "narrative_backbones",
                  CharacterProfile => "character_profiles", NarrativeEvent => "narrative_events",
-                 NarrativeParticipant => "narrative_participants", NarrativeEvidence => "narrative_evidences" }.freeze
-      # Absentes des exports au format 1 (backbone narratif) ou 2 (registre des événements).
+                 NarrativeParticipant => "narrative_participants", NarrativeEvidence => "narrative_evidences",
+                 NarrativeBranchPoint => "narrative_branch_points" }.freeze
+      # Absentes des exports au format 1 (backbone narratif), 2 (registre des événements) ou 3 (embranchements).
       OPTIONAL_TABLES = %w[narrative_backbones character_profiles narrative_events narrative_participants
-                           narrative_evidences].freeze
+                           narrative_evidences narrative_branch_points].freeze
 
       def self.call(book:, path: nil, data: nil, activate: :auto, log: ->(_msg) {})
         new(data || Transfer.read(path), book, activate, log).call
@@ -333,6 +334,11 @@ module Roman
           row.except("id").merge("narrative_backbone_id" => backbone_id, "corpus_version_id" => @corpus_id,
                                  "narrative_event_id" => map("narrative_events", row["narrative_event_id"]),
                                  "chunk_id" => map("chunks", row["chunk_id"]),
+                                 "llm_call_id" => map("llm_calls", row["llm_call_id"]))
+        end)
+        insert_all(NarrativeBranchPoint, table("narrative_branch_points").map do |row|
+          row.except("id").merge("narrative_backbone_id" => backbone_id,
+                                 "narrative_event_id" => map("narrative_events", row["narrative_event_id"]),
                                  "llm_call_id" => map("llm_calls", row["llm_call_id"]))
         end)
         events.size
