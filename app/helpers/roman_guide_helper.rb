@@ -1,7 +1,22 @@
 # Roman, le guide : le texte d'aide de chaque page (bulle ouverte par un clic sur le compagnon).
 # Une page = une clé « controleur#action » :
 #   title : le nom de la page ; intro : à quoi elle sert, en une phrase ;
-#   items : 3 actions au maximum, chacune avec « comment faire » (où cliquer, ce qui se passe ensuite).
+#   items : 3 actions au maximum, chacune avec « comment faire » (où cliquer, ce qui se passe ensuite) ;
+#     target (facultatif) : sélecteur CSS de l'élément que « Montre-moi » éclaire (driver.js). Sans target, ou si
+#     l'élément est absent de la page, la bulle de l'étape s'affiche au centre de l'écran ;
+#     try (facultatif) : la manipulation à faire soi-même sur l'élément éclairé ; « Montre-moi » attend le clic
+#     avant de passer à l'étape suivante. Seulement pour une action qui reste sur la page (ouvrir, choisir…).
+#     « {name} » y est remplacé par le nom de l'élément éclairé (ex. le personnage choisi sur la carte) ;
+#     pick (facultatif) : "largest", parmi les éléments trouvés, éclairer le plus grand ; "main_character", sur la
+#       carte : le personnage le plus cité du livre (le héros, quel que soit le livre), recentré à l'écran ;
+#     open (facultatif) : bouton qui ouvre un menu ; « Montre-moi » l'ouvre lui-même et éclaire le menu (target),
+#       pour qu'on voie et choisisse directement (liste des personnages, anti-spoiler) ;
+#     done_on (facultatif) : le geste n'est réussi qu'en appuyant sur ce sous-élément (ex. un personnage dans la
+#     liste qui s'ouvre), pour laisser le temps de choisir avant de passer à l'étape suivante.
+#     side / align (facultatifs) : où poser la bulle autour de l'élément (top, right, bottom, left / start, center,
+#     end), pour qu'elle laisse voir ce qui s'ouvre après le geste et les boutons des étapes suivantes.
+#   how dit ce que l'on y gagne, try dit le geste : les deux ne se répètent pas.
+#   Pages ayant plus de 3 actions : quand chaque action mérite sa propre explication (ex. qui te répond).
 # Les mots reprennent ceux affichés à l'écran, pour que le lecteur les retrouve facilement.
 module RomanGuideHelper
   PAGES = {
@@ -10,9 +25,12 @@ module RomanGuideHelper
       title: "Ta bibliothèque",
       intro: "Ici sont rangés tous les livres que tu as ajoutés. C'est ton point de départ.",
       items: [
-        { what: "Ouvrir un livre", how: "Clique sur sa couverture : tu arrives sur sa page, d'où tu peux discuter, explorer ou changer l'histoire." },
-        { what: "Retrouver un livre", how: "Tape un titre ou un auteur dans « Rechercher dans ma bibliothèque… », ou change l'ordre avec le tri." },
-        { what: "Ajouter des livres", how: "Le Catalogue propose les livres déjà prêts. Tu peux aussi importer ton propre PDF." }
+        { what: "Ouvrir un livre", how: "Clique sur sa couverture : tu arrives sur sa page, d'où tu peux discuter, explorer ou changer l'histoire.",
+          target: ".bookshelf__stage, .library-empty", side: "bottom", align: "center" },
+        { what: "Retrouver un livre", how: "Tape un titre ou un auteur dans « Rechercher dans ma bibliothèque… », ou change l'ordre avec le tri.",
+          target: "input[placeholder^='Rechercher dans ma bibliothèque']", side: "bottom", align: "start" },
+        { what: "Ajouter des livres", how: "Le Catalogue propose les livres déjà prêts. Tu peux aussi importer ton propre PDF.",
+          target: "a.btn[href$='/books/catalogue'], a.bookshelf__add-button", side: "bottom", align: "end" }
       ]
     },
     "books#catalogue" => {
@@ -55,9 +73,12 @@ module RomanGuideHelper
       title: "Ton livre",
       intro: "La page de ton livre : sa présentation, puis trois façons de le vivre, et ton historique.",
       items: [
-        { what: "Poser une question", how: "« Poser une nouvelle question » ouvre une discussion. Roman répond à partir du vrai texte du livre et montre ses sources." },
-        { what: "Découvrir les personnages et les lieux", how: "« Explorer l'univers » ouvre une carte : qui est qui, où ça se passe, et ce qui relie chacun." },
-        { what: "Réécrire l'histoire", how: "« Imaginer une autre trajectoire » : tu changes un élément du livre et Roman écrit la suite avec toi." }
+        { what: "Poser une question", how: "« Poser une nouvelle question » ouvre une discussion. Roman répond à partir du vrai texte du livre et montre ses sources.",
+          target: ".door--chat", side: "top", align: "start" },
+        { what: "Découvrir les personnages et les lieux", how: "« Explorer l'univers » ouvre une carte : qui est qui, où ça se passe, et ce qui relie chacun.",
+          target: ".door--explorer", side: "top", align: "start" },
+        { what: "Réécrire l'histoire", how: "« Imaginer une autre trajectoire » : tu changes un élément du livre et Roman écrit la suite avec toi.",
+          target: ".door--what-if", side: "top", align: "start" }
       ]
     },
     "books#edit" => {
@@ -82,11 +103,22 @@ module RomanGuideHelper
     # ---------- Discuter
     "chats#show" => {
       title: "Discuter avec le livre",
-      intro: "Pose toutes tes questions sur le livre : Roman répond à partir de son texte.",
+      intro: "Pose tes questions au livre, et choisis la voix qui te répond.",
       items: [
-        { what: "Poser une question", how: "Écris en bas de l'écran puis appuie sur Entrée. Sous chaque réponse, « Sources » montre les passages du livre utilisés." },
-        { what: "Choisir qui te répond", how: "Sous le titre : l'Auteur, le Narrateur ou un personnage. « Anti-spoiler » limite les réponses au chapitre où tu en es." },
-        { what: "Trouver des idées de questions", how: "Le bouton « Suggestions », à droite de la saisie, propose des questions adaptées à ta conversation." }
+        { what: "Poser une question", how: "Écris en bas de l'écran, puis appuie sur Entrée. Sous chaque réponse, « Sources » montre les passages du livre utilisés, avec leur chapitre et leur page.",
+          target: "#message_form", side: "top", align: "center" },
+        { what: "Écouter l'Auteur", how: "L'écrivain commente son œuvre avec du recul : ses intentions, ses choix, l'ensemble du livre.",
+          target: ".persona-switch__option[title*='parle de son']", side: "bottom", align: "start", try: "Clique sur « Auteur »." },
+        { what: "Écouter le Narrateur", how: "La voix qui raconte l'histoire : il en connaît tous les fils et te les déroule de l'intérieur.",
+          target: ".persona-switch__option[title*='voit toute']", side: "bottom", align: "start", try: "Clique sur « Narrateur »." },
+        { what: "Parler à un personnage", how: "La liste « Personnage » réunit ceux du livre : celui que tu choisis te répond à la première personne, avec ce qu'il sait à ce moment du récit.",
+          target: ".persona-switch__character .persona-menu", open: ".persona-switch__character [data-bs-toggle='dropdown']",
+          side: "left", align: "start", done_on: ".dropdown-item", try: "Choisis qui te répond dans la liste." },
+        { what: "Activer l'anti-spoiler", how: "Indique le dernier chapitre lu : le Narrateur et les personnages gardent le secret de la suite. L'Auteur, lui, parle de toute son œuvre.",
+          target: ".spoiler-guard .spoiler-menu", open: ".spoiler-guard [data-bs-toggle='dropdown']",
+          side: "left", align: "start", done_on: ".spoiler-menu__form button, .spoiler-menu__switch", try: "Choisis ton dernier chapitre lu, puis valide." },
+        { what: "Trouver l'inspiration", how: "« Suggestions », à côté de la saisie, propose des questions adaptées à ta conversation.",
+          target: "[data-controller~='chat-suggestions']", side: "top", align: "end" }
       ]
     },
     "chats#show:alternative" => {
@@ -131,9 +163,26 @@ module RomanGuideHelper
       title: "Explorer l'univers",
       intro: "La carte du livre : chaque point est un personnage, un lieu ou un objet, chaque trait un lien entre eux.",
       items: [
-        { what: "Découvrir un personnage ou un lieu", how: "Clique sur son nom dans la carte pour ouvrir sa fiche. Utilise « Filtres » pour choisir les éléments affichés." },
-        { what: "Voyager dans le récit", how: "« Voyage au fil du récit » : choisis un chapitre pour voir la carte à cette étape de l'histoire." },
-        { what: "Retrouver tes découvertes", how: "Active « Mon parcours » sur la carte pour visualiser les éléments déjà explorés. Retrouve tes activités dans « Historique », dans le menu." }
+        { what: "Découvrir un personnage ou un lieu", how: "Sa fiche rassemble son portrait, ses liens avec les autres et les passages du livre qui le racontent.",
+          target: ".graph-node", pick: "main_character", side: "right", align: "center", try: "Clique sur « {name} », éclairé sur la carte." },
+        { what: "Choisir ce que montre la carte", how: "Garde sur la carte seulement ce qui t'intéresse : les personnages, les lieux ou les objets.",
+          target: ".graph-filter-drawer__toggle", side: "right", align: "start", try: "Clique sur « Filtres » pour ouvrir le panneau." },
+        { what: "Voyager dans le récit", how: "La carte se redessine à l'étape de l'histoire que tu choisis.",
+          target: ".book-strip", side: "bottom", align: "center", try: "Clique sur un chapitre du bandeau." },
+        { what: "Retrouver tes découvertes", how: "« Mon parcours » montre d'un coup d'œil les personnages, les lieux et les liens déjà explorés.",
+          target: ".graph__tool--trail", side: "left", align: "end", try: "Clique sur le bouton aux empreintes de pas." },
+        { what: "Écouter l'Auteur", how: "Dans le panneau de discussion, l'écrivain commente son œuvre avec du recul : ses intentions, ses choix, l'ensemble du livre.",
+          target: ".explorer-chat__perspective .persona-switch__option[title*='parle de son']", side: "left", align: "start",
+          try: "Clique sur « Auteur »." },
+        { what: "Écouter le Narrateur", how: "La voix qui raconte l'histoire : il en connaît tous les fils et te les déroule de l'intérieur.",
+          target: ".explorer-chat__perspective .persona-switch__option[title*='voit toute']", side: "left", align: "start",
+          try: "Clique sur « Narrateur »." },
+        { what: "Parler à un personnage", how: "La liste « Personnage » réunit ceux du livre : celui que tu choisis te répond à la première personne, avec ce qu'il sait à ce moment du récit.",
+          target: ".explorer-chat__perspective .persona-menu", open: ".explorer-chat__perspective .persona-switch__character [data-bs-toggle='dropdown']",
+          side: "left", align: "start", done_on: ".dropdown-item", try: "Choisis qui te répond dans la liste." },
+        { what: "Activer l'anti-spoiler", how: "Indique le dernier chapitre lu : le Narrateur et les personnages gardent le secret de la suite. L'Auteur, lui, parle de toute son œuvre.",
+          target: ".explorer-chat__perspective .spoiler-menu", open: ".explorer-chat__perspective .spoiler-guard [data-bs-toggle='dropdown']",
+          side: "left", align: "start", done_on: ".spoiler-menu__form button, .spoiler-menu__switch", try: "Choisis ton dernier chapitre lu, puis valide." }
       ]
     },
     "entities#show" => {
@@ -287,5 +336,11 @@ module RomanGuideHelper
   # Aide de la page affichée ; une page sans texte dédié reçoit l'aide générale
   def roman_page_help
     PAGES.fetch(roman_page_key, DEFAULT)
+  end
+
+  # « Montre-moi » (driver.js), en JSON pour roman_guide_controller.js : le nom de la page et une étape par action
+  def roman_page_tour_json
+    help = roman_page_help
+    { title: help[:title], steps: help[:items].map { |item| item.slice(:what, :how, :target, :pick, :open, :side, :align, :try, :done_on) } }.to_json
   end
 end
