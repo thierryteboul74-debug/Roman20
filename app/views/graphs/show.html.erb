@@ -26,6 +26,7 @@
                   graph:opened->explorer-layout#showSheet explorer-chat:open@window->explorer-layout#expandChat"
      data-book-strip-bookmark-url-value="<%= book_bookmark_path(@book) %>"
      data-book-strip-saved-value="<%= @reading_limit %>"
+     data-book-strip-active-value="<%= @bookmark_active %>"
      data-graph-fact-url-value="<%= book_fact_path(@book, "RELATION_ID") %>"
      data-graph-data-url-value="<%= api_v1_work_graph_path(@book) %>"
      data-graph-entity-url-value="<%= book_entity_path(@book, "ENTITY_ID") %>"
@@ -91,7 +92,7 @@
   <dialog class="story-modal" aria-label="Résumé de l'histoire" data-story-modal-target="dialog"
           data-action="click->story-modal#backdrop close->story-modal#closed">
     <div class="story-modal__card">
-      <%= turbo_frame_tag "story_sheet", src: book_story_path(@book, bookmark: (1 if @reading_limit)),
+      <%= turbo_frame_tag "story_sheet", src: book_story_path(@book, bookmark: (1 if @bookmark_active)),
                           data: { graph_target: "storySheet", story_modal_target: "frame",
                                   action: "turbo:frame-missing->graph#leave" } %>
     </div>

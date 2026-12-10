@@ -7,10 +7,11 @@ import { Controller } from "@hotwired/stimulus"
 //  - téléphone : une liste et deux flèches (précédent, suivant) remplacent les barres, avec les mêmes effets ;
 //  - « Résumé de l'histoire » : « Voir sur la carte » choisit un chapitre (ou le livre entier) depuis la fenêtre.
 // Le marque-page est un paramètre lecteur/livre partagé avec le chat (anti-spoiler) : la frise s'ouvre sur le
-// marque-page enregistré (saved) et un nouveau choix est enregistré (PATCH bookmarkUrl).
+// marque-page enregistré (saved) et un nouveau choix est enregistré (PATCH bookmarkUrl). L'activer ou le désactiver
+// est aussi enregistré (PATCH active=0|1) : la frise se rouvre dans l'état choisi par le lecteur (active).
 export default class extends Controller {
   static targets = ["bar", "bars", "clear", "bookmark", "help", "select", "prev", "next"]
-  static values = { bookmarkUrl: String, saved: String }
+  static values = { bookmarkUrl: String, saved: String, active: Boolean }
 
   connect() {
     this.resizeObserver = new ResizeObserver(() => this.updateOverflow())
@@ -19,7 +20,7 @@ export default class extends Controller {
     this.chapters = null
     this.setBookmarkActive(false)
     const saved = this.savedPosition
-    if (saved !== null) {
+    if (saved !== null && this.activeValue) {
       this.setBookmarkActive(true)
       this.change({ from: this.start, to: Math.max(saved, this.start) })
     }
@@ -109,6 +110,7 @@ export default class extends Controller {
     } else {
       this.change(null)
     }
+    this.remember(active)
     this.dispatch("bookmark")
   }
 
@@ -141,6 +143,18 @@ export default class extends Controller {
     }
   }
 
+  // Activé ou désactivé : enregistré pour le prochain chargement de la page (le chapitre enregistré est conservé)
+  remember(active) {
+    if (!this.hasBookmarkUrlValue || this.activeValue === active) return
+    this.activeValue = active
+    const token = document.querySelector("meta[name='csrf-token']")?.content
+    fetch(this.bookmarkUrlValue, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json", Accept: "application/json", "X-CSRF-Token": token },
+      body: JSON.stringify({ active: active ? "1" : "0" })
+    }).catch((error) => console.warn("État du marque-page non enregistré", error))
+  }
+
   // Le graphe vient de démarrer (« graph:ready ») : s'il a manqué le marque-page annoncé à l'ouverture (contrôleurs
   // connectés dans l'autre ordre), on le lui redonne
   announce() {
@@ -148,6 +162,7 @@ export default class extends Controller {
   }
 
   clear() {
+    if (this.bookmarkActive) this.remember(false)
     this.setBookmarkActive(false)
     this.change(null)
   }

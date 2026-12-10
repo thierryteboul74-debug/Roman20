@@ -20,6 +20,8 @@ class GraphsController < ApplicationController
       current_user,
       @book
     )
+    # Le lecteur peut l'avoir désactivé dans l'Explorer : il le retrouve tel quel au rechargement
+    @bookmark_active = BookmarksController.explorer_active?(session, @book, @reading_limit)
 
     @discussion_chat = explorer_chat
     # ?what_if=1 (porte « Imaginer une autre trajectoire » de Mon univers) : le chat s'ouvre sur l'onglet « Et si… ? »
