@@ -36,7 +36,16 @@ module Roman
           end
         end
 
+        classify_genres(book)
         refresh_readiness!(book)
+      end
+
+      # Genres pour les filtres de la bibliothèque. Facultatif : un échec ne bloque pas le passage à « prêt ».
+      def classify_genres(book)
+        GenreClassifier.call(book)
+      rescue StandardError => e
+        Rails.logger.warn("[Roman::Catalog] Genres non attribués au livre #{book.id} : #{e.message}")
+        nil
       end
 
       def description_needed?(book)

@@ -139,9 +139,10 @@ before_action :load_pending_deletion_request, only: %i[show universe]
       @book.assign_attributes(attrs)
 
       @book.author = Author.find_or_create_by_full_name!(author_name) if author_name
+      previous_genre_ids = @book.genre_ids.sort
       @book.genres = resolve_genres(genre_ids, new_genres)
 
-      mark_manual_provenance!(@book)
+      mark_manual_provenance!(@book, genres_changed: @book.genre_ids.sort != previous_genre_ids)
 
       @book.save!
     end
@@ -291,7 +292,7 @@ before_action :load_pending_deletion_request, only: %i[show universe]
     genres.uniq(&:id)
   end
 
-  def mark_manual_provenance!(book)
+  def mark_manual_provenance!(book, genres_changed: false)
     provenance = book.metadata.fetch("provenance", {}).dup
     marker = "admin:#{current_user.id}"
 
@@ -301,6 +302,7 @@ before_action :load_pending_deletion_request, only: %i[show universe]
     provenance["page_number"] = marker if book.will_save_change_to_page_number?
     provenance["awards"] = marker if book.will_save_change_to_awards?
     provenance["description"] = marker if book.will_save_change_to_description?
+    provenance["genres"] = marker if genres_changed # le classificateur automatique ne les remplacera pas
 
     book.metadata = book.metadata.merge("provenance" => provenance)
   end
