@@ -43,4 +43,14 @@ class LaunchChecklistTest < ActionDispatch::IntegrationTest
     assert_equal "Roman 2.0 | Explore l'univers de tes livres", page_title
     assert_operator page_title.length, :>, 20
   end
+
+  test "page publique : description, Open Graph et carte Twitter" do
+    get new_user_session_path
+    assert_select "meta[name='description'][content]"
+    assert_select "meta[property='og:title'][content]"
+    assert_select "meta[property='og:description'][content]"
+    assert_select "meta[property='og:type'][content='website']"
+    assert_select "meta[property='og:url'][content]"
+    assert_select "meta[name='twitter:card'][content='summary_large_image']"
+  end
 end
