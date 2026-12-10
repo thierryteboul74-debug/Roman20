@@ -72,6 +72,7 @@ class ChatsController < ApplicationController
     prepare_starters if Roman::WhatIf::Starters.needed?(@chat)
 
     if @chat.save
+      greet_character(@chat) if character && @chat.messages.none?
       question = params[:question].to_s.strip.presence # pré-remplie dans le champ, jamais envoyée (« Et si… » compris)
       redirect_to book_chat_path(@book, @chat, question: question)
     else
@@ -210,6 +211,15 @@ end
     chat
   end
 
+  # Première fois avec ce personnage : il se présente. Le message est écrit tout de suite ; c'est l'affichage
+  # (messages/_message, components/_chat.scss) qui montre d'abord « … est en train d'écrire… » pendant 2 secondes.
+  def greet_character(chat)
+    persona = Roman::Rag::Perspective.for(chat).snapshot.merge("greeting" => true)
+    chat.messages.create!(role: "assistant", persona: persona,
+                          content: "Bonjour, je suis #{persona['label']}. Tu veux me poser une question ?")
+    chat.touch
+  end
+  
   # La conversation classique du livre (onglet « Discuter ») : celle d'où l'on vient, sinon la plus récente, sinon une nouvelle
   def discussion_chat_for(book, chat)
     return chat if chat && !chat.alternative?
