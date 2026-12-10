@@ -77,7 +77,6 @@ puts "Creating genres..."
 
 aventure = Genre.find_or_create_by!(name: "Aventure")
 fantastique = Genre.find_or_create_by!(name: "Fantastique")
-classique = Genre.find_or_create_by!(name: "Classique")
 jeunesse = Genre.find_or_create_by!(name: "Jeunesse")
 
 
@@ -305,21 +304,21 @@ end
 
 puts "Creating book_genres..."
 
-[aventure, classique].each do |genre|
+[aventure].each do |genre|
   BookGenre.find_or_create_by!(
     genre: genre,
     book: tour_du_monde
   )
 end
 
-[fantastique, classique, jeunesse].each do |genre|
+[fantastique, jeunesse].each do |genre|
   BookGenre.find_or_create_by!(
     genre: genre,
     book: alice
   )
 end
 
-[fantastique, classique, jeunesse].each do |genre|
+[fantastique, jeunesse].each do |genre|
   BookGenre.find_or_create_by!(
     genre: genre,
     book: miroir

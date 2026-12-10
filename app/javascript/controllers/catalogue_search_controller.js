@@ -5,8 +5,9 @@ import { Controller } from "@hotwired/stimulus"
 // - filtre par genre (un seul à la fois), genres sans résultat désactivés ;
 // - surlignage de la partie du titre ou de l'auteur qui correspond ;
 // - recherche et filtre gardés dans l'URL (?q=…&genre=…) ;
-// - vue grille ou liste, mémorisée dans le navigateur.
+// - vue grille ou liste et tri, mémorisés dans le navigateur (le tri de l'URL, s'il y en a un, prime).
 const VIEW_KEY = "roman:collection-view"
+const SORT_KEY = "roman:collection-sort"
 const SORT_OPTIONS = new Set(["title_asc", "title_desc", "author_asc", "author_desc"])
 
 export default class extends Controller {
@@ -21,7 +22,7 @@ export default class extends Controller {
     if (params.get("q")) this.inputTarget.value = params.get("q")
     this.genre = params.get("genre") || ""
     if (!this.genreTargets.some((chip) => chip.dataset.genre === this.genre)) this.genre = ""
-    this.sortOrder = SORT_OPTIONS.has(params.get("sort")) ? params.get("sort") : "title_asc"
+    this.sortOrder = SORT_OPTIONS.has(params.get("sort")) ? params.get("sort") : this.storedSort()
     if (this.hasSortTarget) this.sortTarget.value = this.sortOrder
 
     this.applyView(this.storedView())
@@ -40,6 +41,7 @@ export default class extends Controller {
   sort() {
     if (!this.hasSortTarget) return
     this.sortOrder = SORT_OPTIONS.has(this.sortTarget.value) ? this.sortTarget.value : "title_asc"
+    try { localStorage.setItem(SORT_KEY, this.sortOrder) } catch (_) { /* stockage indisponible */ }
     this.applySort()
     this.updateUrl()
   }
@@ -168,6 +170,13 @@ export default class extends Controller {
     if (url.href !== window.location.href) {
       window.history.replaceState(window.history.state, "", url)
     }
+  }
+
+  storedSort() {
+    try {
+      const stored = localStorage.getItem(SORT_KEY)
+      return SORT_OPTIONS.has(stored) ? stored : "title_asc"
+    } catch (_) { return "title_asc" }
   }
 
   storedView() {

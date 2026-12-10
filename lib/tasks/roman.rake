@@ -327,3 +327,27 @@ module RomanTasks
              "budget dépensé #{AiBudget.current.spent_usd} $")
   end
 end
+
+# Genres des livres pour les filtres de la bibliothèque (Roman::Catalog::GenreClassifier), à partir des
+# synopsis déjà en base : aucun retraitement, un petit appel IA par livre classé.
+namespace :roman do
+  namespace :catalog do
+    desc "Attribue des genres aux livres traités qui n'en ont pas (genres de l'admin préservés) ; " \
+         "BOOK_ID facultatif ; FORCE=1 pour reclasser ; supprime le genre « Classique », retiré de la liste"
+    task classify_genres: :environment do
+      if (classique = Genre.find_by(name: "Classique"))
+        puts "Genre « Classique » supprimé (#{classique.books.count} livre(s) concerné(s))"
+        classique.destroy!
+      end
+
+      books = ENV["BOOK_ID"] ? Book.where(id: ENV["BOOK_ID"]) : Book.order(:id)
+      books.find_each do |book|
+        names = Roman::Catalog::GenreClassifier.call(book, force: ENV["FORCE"] == "1")
+        current = book.reload.genres.map(&:name).join(", ")
+        puts "#{book.id} #{book.title} : #{names ? "classé → #{current}" : "inchangé (#{current.presence || 'aucun synopsis'})"}"
+      rescue StandardError => e
+        puts "#{book.id} #{book.title} : ÉCHEC #{e.message}"
+      end
+    end
+  end
+end
