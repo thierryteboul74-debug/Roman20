@@ -1,9 +1,9 @@
 <%# Page d'importation : GET /books/new %>
+<% content_for :title, "Importer un livre en PDF" %>
 
 <div class="pdf-import-page">
 
   <h1 class="pdf-import-title">Importer un PDF</h1>
-
 
 
   <%= simple_form_for @book, html: { multipart: true } do |f| %>
@@ -11,7 +11,6 @@
     <%= f.error_notification %>
 
     <div class="pdf-upload-zone">
-
 
 
       <%= file_field_tag "book[pdf]",

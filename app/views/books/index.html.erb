@@ -1,5 +1,6 @@
 <%# Ma bibliothèque : les livres que le lecteur a ajoutés depuis le Catalogue ou importés — GET /books %>
 <%# Après un ajout ou un retrait, la page est rafraîchie par fusion (morph) : position de défilement conservée %>
+<% content_for :title, "Ma bibliothèque" %>
 <% turbo_refreshes_with method: :morph, scroll: :preserve %>
 <div class="page page--collection">
 
