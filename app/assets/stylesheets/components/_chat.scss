@@ -129,8 +129,12 @@
 @keyframes greeting-typing-out {
   to {
     max-height: 0;
+    height: 0;
+    margin: 0;
+    padding: 0;
     opacity: 0;
     visibility: hidden;
+    display: none;
   }
 }
 @keyframes greeting-body-in {
@@ -158,5 +162,20 @@
   }
   &__send {
     height: 64px;
+  }
+}
+// Uniformiser l'espacement entre le personnage et sa réponse
+.message--assistant {
+  .message__persona {
+    margin-bottom: 0.35rem;
+  }
+
+  .message__body {
+    margin-top: 0;
+    padding-top: 0;
+
+    > :first-child {
+      margin-top: 0;
+    }
   }
 }
