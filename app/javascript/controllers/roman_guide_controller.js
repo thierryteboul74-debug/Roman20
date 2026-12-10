@@ -4,7 +4,7 @@ import { driver } from "driver.js"
 // Roman, le guide (shared/_roman_guide). L'aide s'ouvre depuis le bouton « Besoin d'aide ? » de la barre
 // latérale (shared/_navbar, attribut data-roman-guide-trigger).
 //  - Clic sur « Besoin d'aide ? », à tout moment et sur toutes les pages : la bulle d'aide s'ouvre à côté.
-//  - Premier passage : le Prologue s'ouvre une fois (bienvenue, trois promesses ; « Plus tard » toujours visible),
+//  - Premier passage, sur ordinateur : le Prologue s'ouvre une fois (bienvenue, trois promesses ; « Plus tard » toujours visible),
 //    puis la visite guidée éclaire les vrais boutons du menu, chapitre par chapitre (driver.js).
 //  - « Montre-moi », dans la bulle d'aide : éclaire, l'un après l'autre, les éléments de la page qu'elle décrit.
 //  - Sollicitation : sur une page dont l'aide n'a jamais été ouverte, un petit point s'affiche sur le bouton
@@ -195,7 +195,10 @@ export default class extends Controller {
     // Pas pendant l'aperçu d'une page en cache (Turbo) : seulement sur la vraie page
     if (document.documentElement.hasAttribute("data-turbo-preview")) return
     this.draw()
-    if (!this.seen()) {
+    // Premier passage : le Prologue s'ouvre tout seul sur ordinateur seulement. Sur téléphone, il reste à portée de
+    // main (« Besoin d'aide ? », puis « Revoir la visite ») sans s'imposer ; il n'est pas noté comme vu, pour
+    // s'ouvrir normalement le jour où le lecteur vient sur ordinateur.
+    if (!this.seen() && !window.matchMedia(MOBILE).matches) {
       this.openTuto()
     } else {
       this.callIfNew()
