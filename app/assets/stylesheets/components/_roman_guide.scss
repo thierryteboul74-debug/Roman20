@@ -62,6 +62,8 @@
   z-index: 1040; // au-dessus de la barre latérale et des menus, sous les fenêtres (1050)
   width: 22rem;
   max-width: calc(100vw - 24px);
+  max-height: calc(100vh - 24px);
+  overflow-y: auto; // une page riche en explications (ex. Discussion) défile dans la bulle
   display: flex;
   flex-direction: column;
   gap: 0.8rem;
@@ -75,6 +77,8 @@
   &[hidden] { display: none; }
 }
 .roman-guide {
+  &__variant { display: flex; flex-direction: column; gap: 0.8rem; }
+  &__variant[hidden] { display: none; }
   &__title { margin: 0; font-family: $headers-font; font-size: 1.2rem; font-weight: 800; }
   &__intro { margin: 0; font-size: 0.92rem; line-height: 1.5; }
   &__lead { margin: 0; color: $muted; font-size: 0.85rem; font-weight: 600; }
@@ -92,7 +96,8 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 1rem;
+    flex-wrap: wrap;
+    gap: 0.6rem 1rem;
     padding-top: 0.2rem;
   }
   &__link {
@@ -104,6 +109,7 @@
     text-decoration: underline;
     @include focus-ring;
   }
+  &__show { margin-left: auto; border-radius: 999px; }
   &__ok { border-radius: 999px; }
 }
 
@@ -133,9 +139,24 @@
     text-decoration: underline;
     @include focus-ring;
   }
-  &__avatar { align-self: center; width: 88px; height: 74px; }
+  &__avatar { align-self: center; width: 88px; height: 74px; overflow: visible; }
+  // À chaque page du Prologue : le trait se dessine, les yeux s'ouvrent, l'antenne frétille
+  &__avatar.is-drawing {
+    .roman-tuto__line { stroke-dasharray: 1; animation: roman-draw 0.8s ease-out both; }
+    .roman-tuto__eye { transform-box: fill-box; transform-origin: center; animation: roman-eye-open 0.5s 0.6s ease-out both; }
+    .roman-tuto__antenna { transform-box: fill-box; transform-origin: 50% 100%; animation: roman-antenna 0.5s 0.9s ease-in-out 2; }
+  }
   &__step { display: flex; flex-direction: column; gap: 0.8rem; }
   &__step[hidden] { display: none; }
+  // Le chapitre (« Prologue »), en petites capitales cuivrées au-dessus du titre
+  &__chapter {
+    margin: 0;
+    color: #A0562B;
+    font-size: 0.8rem;
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+  }
   &__title { margin: 0; font-family: $headers-font; font-size: 1.8rem; font-weight: 800; line-height: 1.15; }
   &__text { margin: 0; font-size: 1.05rem; line-height: 1.6; color: $ink; }
   &__points {
@@ -185,4 +206,128 @@
   .companion.is-nodding .companion__head { animation: none; }
   .companion.is-guide .companion__eyes { translate: none; }
   .app-navbar__help-button.is-calling::after { animation: none; } // le point reste, sans le mouvement
+}
+
+// ---------- Visite guidée et « Montre-moi » (driver.js, vendor/_driver) : bulles aux couleurs de ROMAN
+.driver-popover.roman-tour {
+  --driver-popover-font-family: #{$body-font};
+  min-width: 280px;
+  max-width: 340px;
+  padding: 1.25rem 1.35rem 1.1rem;
+  border-radius: 16px;
+  color: $ink;
+  box-shadow: 0 18px 50px rgba($ink, 0.28);
+
+  .driver-popover-title {
+    font-family: $headers-font;
+    font-size: 1.15rem;
+    font-weight: 800;
+    line-height: 1.25;
+    color: $prune;
+  }
+  .roman-tour__chapter {
+    display: block;
+    margin-bottom: 0.3rem;
+    color: #A0562B;
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+  }
+  .driver-popover-description {
+    margin-top: 0.45rem;
+    font-size: 0.95rem;
+    line-height: 1.55;
+  }
+  .driver-popover-footer { margin-top: 1rem; gap: 0.75rem; }
+  .driver-popover-progress-text { color: $muted; font-size: 0.8rem; font-weight: 600; }
+  .driver-popover-footer-btn {
+    min-height: 36px;
+    padding: 0.45rem 0.95rem;
+    border: 1px solid $line;
+    border-radius: 999px;
+    background: $surface;
+    color: $prune;
+    font-size: 0.85rem;
+    font-weight: 600;
+    text-shadow: none;
+    &:hover, &:focus-visible { background: $sand; }
+    &:focus-visible { outline: 2px solid $prune; outline-offset: 2px; }
+  }
+  .driver-popover-next-btn {
+    border-color: $prune;
+    background: $prune;
+    color: $cream;
+    &:hover, &:focus-visible { background: $prune-dark; }
+  }
+  .driver-popover-navigation-btns button + button { margin-inline-start: 0.4rem; }
+
+  // « À toi de jouer » : le geste à faire, bien distinct de l'explication (roman_guide_controller.js, showMe)
+  .roman-tour__try {
+    display: block;
+    margin-top: 0.8rem;
+    padding: 0.65rem 0.85rem;
+    border: 1px solid rgba(#A0562B, 0.35);
+    border-radius: 12px;
+    background: #FBEBD8;
+    color: $ink;
+    font-weight: 600;
+    transition: background 0.3s ease, border-color 0.3s ease;
+  }
+  .roman-tour__try-label {
+    display: block;
+    margin-bottom: 0.15rem;
+    color: #A0562B;
+    font-size: 0.7rem;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+  }
+  // Geste fait : « Bravo », en vert, juste avant l'étape suivante
+  &.is-done .roman-tour__try { border-color: rgba(#3D6B35, 0.35); background: #E6F0E1; }
+  &.is-done .roman-tour__try-label { color: #3D6B35; font-size: 0; }
+  &.is-done .roman-tour__try-label::before { content: "Bravo !"; font-size: 0.7rem; }
+}
+.driver-popover.roman-tour .driver-popover-close-btn {
+  color: $muted;
+  &:hover, &:focus-visible { color: $ink; }
+}
+
+// Pendant une visite, un menu ouvert (ex. la liste des personnages) reste au-dessus du voile et cliquable
+.driver-active .dropdown-menu.show {
+  z-index: 10002;
+  pointer-events: auto;
+  * { pointer-events: auto; }
+}
+
+// Le petit Roman en tête de chaque bulle de visite : il se dessine, ouvre les yeux, puis son antenne frétille
+.roman-tour__robot {
+  display: block;
+  width: 34px;
+  height: 30px;
+  margin-bottom: 0.4rem;
+  overflow: visible;
+  fill: none;
+  stroke: $ink;
+  stroke-width: 8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  line, rect, path, circle:not(.roman-tour__robot-eye) { stroke-dasharray: 1; animation: roman-draw 0.7s ease-out both; }
+  .roman-tour__robot-eye {
+    fill: $ink;
+    stroke: none;
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: roman-eye-open 0.4s 0.5s ease-out both, roman-blink 4s 1.4s infinite;
+  }
+  .roman-tour__robot-antenna { transform-box: fill-box; transform-origin: 50% 100%; animation: roman-antenna 0.5s 0.8s ease-in-out 2; }
+}
+
+@keyframes roman-draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+@keyframes roman-eye-open { from { transform: scaleY(0.1); opacity: 0; } to { transform: scaleY(1); opacity: 1; } }
+@keyframes roman-blink { 0%, 92%, 100% { transform: scaleY(1); } 95% { transform: scaleY(0.1); } }
+@keyframes roman-antenna { 0%, 100% { transform: rotate(0); } 30% { transform: rotate(-14deg); } 70% { transform: rotate(14deg); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .roman-tuto__avatar.is-drawing *, .roman-tour__robot * { animation: none !important; stroke-dashoffset: 0; }
 }
