@@ -1,4 +1,5 @@
 <%# Marque-page activé mais pas encore placé : aucun résumé tant que le lecteur n'a pas dit où il en est %>
+<% content_for :title, "#{@book.title} : où en êtes-vous ?" %>
 <div class="page page--narrow">
   <%= link_to "← Explorer", book_graph_path(@book), class: "back-link" %>
   <%= turbo_frame_tag "story_sheet" do %>
