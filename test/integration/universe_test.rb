@@ -257,6 +257,29 @@ class UniverseTest < ActionDispatch::IntegrationTest
     assert_select ".graph[data-book-strip-saved-value='1'][data-book-strip-bookmark-url-value=?]", book_bookmark_path(@book)
   end
 
+  test "Explorer : le marque-page désactivé le reste au rechargement, sans perdre le chapitre enregistré" do
+    UsersBook.find_by!(user: @user, book: @book).update!(reading_limit_chapter: 1)
+    get book_graph_path(@book)
+    assert_select ".graph[data-book-strip-active-value='true']"
+
+    patch book_bookmark_path(@book), params: { active: "0" }, as: :json
+    assert_response :no_content
+    assert_equal 1, UsersBook.find_by!(user: @user, book: @book).reading_limit_chapter
+    get book_graph_path(@book)
+    assert_select ".graph[data-book-strip-saved-value='1'][data-book-strip-active-value='false']"
+    assert_select "turbo-frame#story_sheet[src=?]", book_story_path(@book)
+
+    # Le choix vit dans un cookie à part, que les autres réponses (carte, résumé) ne réécrivent pas
+    get api_v1_work_graph_path(@book)
+    assert_nil response.cookies["explorer_bookmark_off_#{@user.id}"]
+    assert_equal @book.id.to_s, cookies["explorer_bookmark_off_#{@user.id}"]
+
+    patch book_bookmark_path(@book), params: { active: "1" }, as: :json
+    get book_graph_path(@book)
+    assert_select ".graph[data-book-strip-active-value='true']"
+    assert_select "turbo-frame#story_sheet[src=?]", book_story_path(@book, bookmark: 1)
+  end
+
     test "conversation supprimée entre-temps : récupération et confirmation depuis l'historique" do
     kept = Chat.create!(book: @book, user: @user, title: "Le pari")
     kept.messages.create!(role: "user", content: "Le pari ?")
