@@ -3,14 +3,23 @@
 # PATCH /books/:book_id/bookmark  chapter=<position> (vide : marque-page retiré) ; chat_id : depuis un chat,
 # l'anti-spoiler de la conversation est activé et son en-tête mis à jour.
 # PATCH /books/:book_id/bookmark  active=0|1 (sans chapter) : marque-page de l'Explorer désactivé ou réactivé, sans
-# oublier le chapitre enregistré ni toucher au chat (session du lecteur, voir .explorer_active?).
+# oublier le chapitre enregistré ni toucher au chat (cookie du lecteur, voir .explorer_active?).
+# Un cookie à part, pas la session : la session est un cookie que chaque réponse réécrit avec sa propre copie, et les
+# requêtes lancées en même temps que le PATCH (résumé, carte) effaçaient le choix du lecteur.
 class BookmarksController < ApplicationController
-  EXPLORER_OFF = :explorer_bookmark_off # ids des livres dont le lecteur a désactivé le marque-page dans l'Explorer
-
   # Le marque-page de l'Explorer s'applique-t-il à ce livre ? Il faut un chapitre enregistré, et que le lecteur ne
   # l'ait pas désactivé.
-  def self.explorer_active?(session, book, reading_limit)
-    reading_limit.present? && !Array(session[EXPLORER_OFF]).include?(book.id)
+  def self.explorer_active?(cookies, user, book, reading_limit)
+    reading_limit.present? && !explorer_off(cookies, user).include?(book.id)
+  end
+
+  # Ids des livres dont ce lecteur a désactivé le marque-page dans l'Explorer
+  def self.explorer_off(cookies, user)
+    cookies[explorer_cookie(user)].to_s.split(",").map(&:to_i)
+  end
+
+  def self.explorer_cookie(user)
+    "explorer_bookmark_off_#{user.id}"
   end
 
   def update
@@ -30,8 +39,9 @@ class BookmarksController < ApplicationController
   private
 
   def toggle_explorer
-    off = Array(session[EXPLORER_OFF]) - [@book.id]
-    session[EXPLORER_OFF] = params[:active] == "0" ? off + [@book.id] : off
+    off = self.class.explorer_off(cookies, current_user) - [@book.id]
+    off << @book.id if params[:active] == "0"
+    cookies.permanent[self.class.explorer_cookie(current_user)] = { value: off.join(","), httponly: true, same_site: :lax }
     head :no_content
   end
 

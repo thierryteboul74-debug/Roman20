@@ -269,6 +269,11 @@ class UniverseTest < ActionDispatch::IntegrationTest
     assert_select ".graph[data-book-strip-saved-value='1'][data-book-strip-active-value='false']"
     assert_select "turbo-frame#story_sheet[src=?]", book_story_path(@book)
 
+    # Le choix vit dans un cookie à part, que les autres réponses (carte, résumé) ne réécrivent pas
+    get api_v1_work_graph_path(@book)
+    assert_nil response.cookies["explorer_bookmark_off_#{@user.id}"]
+    assert_equal @book.id.to_s, cookies["explorer_bookmark_off_#{@user.id}"]
+
     patch book_bookmark_path(@book), params: { active: "1" }, as: :json
     get book_graph_path(@book)
     assert_select ".graph[data-book-strip-active-value='true']"
