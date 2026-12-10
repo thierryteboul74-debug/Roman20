@@ -838,3 +838,40 @@ $sidebar-width: var(--sidebar-width, 240px);
     margin-top: -1.5rem;
   }
 }
+
+// Logo Roman dans la barre supérieure sur mobile
+@include on-mobile {
+  .app-navbar--side {
+    .app-navbar__top {
+      justify-content: flex-end;
+      margin-bottom: -1.25rem;
+
+      .app-navbar__brand {
+        display: none;
+      }
+    }
+  }
+
+  .app-navbar__mobile-bar {
+    .app-navbar__brand {
+      display: flex;
+      align-items: center;
+      padding: 0;
+    }
+
+    .brand-name {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+
+    .brand-name svg {
+      width: 36px;
+      height: 36px;
+    }
+
+    .brand-name__text {
+      font-size: 1.5rem;
+    }
+  }
+}

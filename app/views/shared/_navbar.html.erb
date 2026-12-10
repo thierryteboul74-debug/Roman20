@@ -14,9 +14,12 @@
       <i class="fa-solid fa-bars" aria-hidden="true"></i>
     </button>
 
-    <%= link_to root_path, class: "app-navbar__brand", aria: { label: "Roman 2.0" } do %>
-      <span class="app-navbar__brand-full">Roman 2.0</span>
-    <% end %>
+    <%= link_to root_path, class: "app-navbar__brand", aria: { label: "Roman" } do %>
+  <span class="brand-name" aria-hidden="true">
+    <%= render "shared/owl_logo" %>
+    <span class="brand-name__text">ROMAN</span>
+  </span>
+<% end %>
   </div>
 
   <%# Arrière-plan assombri et flouté du menu mobile %>
