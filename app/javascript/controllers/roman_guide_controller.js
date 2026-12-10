@@ -413,9 +413,9 @@ export default class extends Controller {
       }
       tourStep.onHighlighted = (highlighted) => {
         if (step.open) setTimeout(() => this.tour?.refresh(), 80) // le menu vient de s'ouvrir : on recadre
-        if (step.try) this.awaitGesture(highlighted, step.done_on)
+        if (step.try) this.awaitGesture(highlighted, step)
       }
-      tourStep.onDeselected = () => this.stopGesture()
+      tourStep.onDeselected = () => { this.stopGesture(); this.menuStep = null }
       return tourStep
     }).filter(Boolean)
     if (!tourSteps.length) return
@@ -436,23 +436,36 @@ export default class extends Controller {
     return hero.element
   }
 
-  // Ouvre le menu de l'étape (clic sur son bouton, comme le lecteur) s'il est fermé, et renvoie l'élément à éclairer
+  // Ouvre le menu de l'étape (clic sur son bouton, comme le lecteur) une seule fois par étape, et renvoie l'élément à
+  // éclairer. driver.js redemande l'élément à chaque recadrage : sans ce garde-fou, un menu refermé par le choix du
+  // lecteur (ex. un point de départ envoyé) serait rouvert, puis refermé, en boucle.
   openMenu(step) {
-    if (!isVisible(document.querySelector(step.opened || step.target))) document.querySelector(step.open)?.click()
-    return document.querySelector(step.target)
+    if (this.menuStep !== step) {
+      this.menuStep = step
+      if (!isVisible(document.querySelector(step.opened || step.target))) document.querySelector(step.open)?.click()
+    }
+    // Menu refermé ou remplacé (ex. nouvelles suggestions après une réponse) : on éclaire son bouton (l'ampoule)
+    const target = document.querySelector(step.target)
+    if (isVisible(target)) return target
+    return document.querySelector(step.open) || document.querySelector(step.opened) || undefined
   }
 
 
   // Le geste demandé : un appui sur l'élément éclairé, relâché n'importe où (la carte capture le pointeur dès
   // l'appui : le clic n'arrive donc jamais sur le nom lui-même), ou Entrée / Espace au clavier.
-  // doneOn : le geste n'est réussi qu'en appuyant sur ce sous-élément (ex. un personnage de la liste ouverte)
-  awaitGesture(element, doneOn) {
+  // step.done_on : le geste n'est réussi qu'en appuyant sur ce sous-élément (ex. un personnage de la liste ouverte).
+  // L'élément de l'étape est reconnu par son sélecteur, pas seulement par l'élément éclairé au départ : une liste
+  // remplacée entre-temps (Turbo Stream) compte aussi.
+  awaitGesture(element, step = {}) {
+    const doneOn = step.done_on
     this.stopGesture()
     if (!element) return
     const gesture = new AbortController()
     this.gesture = gesture
     const options = { capture: true, signal: gesture.signal }
-    const hits = (target) => element.contains(target) && (!doneOn || target.closest?.(doneOn))
+    const inStep = (target) => element.contains(target) ||
+      Boolean(step.target && target.closest?.(step.target)) || Boolean(step.open && target.closest?.(step.open))
+    const hits = (target) => inStep(target) && (!doneOn || target.closest?.(doneOn))
     document.addEventListener("pointerdown", (event) => {
       if (!hits(event.target)) return
       window.addEventListener("pointerup", () => this.gestureDone(gesture), { ...options, once: true })
@@ -462,7 +475,7 @@ export default class extends Controller {
     }, options)
     // Un message envoyé depuis l'élément éclairé (Entrée ou bouton d'envoi) : le geste est fait
     document.addEventListener("submit", (event) => {
-      if (element.contains(event.target)) this.gestureDone(gesture)
+      if (inStep(event.target)) this.gestureDone(gesture)
     }, options)
   }
 
