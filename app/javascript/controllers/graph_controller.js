@@ -142,8 +142,9 @@ export default class extends Controller {
     const enabled = new Set(this.types)
     const focusedNodes = focus.nodes.filter((node) => enabled.has(node.type))
     const nodes = new Map([...focusedNodes, ...data.nodes].map((node) => [node.id, node]))
+    // Une entité nouvelle n'a pas encore de position : elle sera posée directement sur son cercle (seed)
     nodes.forEach((node, id) => {
-      const { x = this.jitter(), y = this.jitter(), fx, fy } = previous.get(id) || {}
+      const { x, y, fx, fy } = previous.get(id) || {}
       this.nodes.set(id, { ...node, x, y, fx, fy })
     })
     focus.edges.forEach((edge) => this.links.set(edge.id, edge))
@@ -185,7 +186,7 @@ export default class extends Controller {
     const anchor = this.nodes.get(aroundId) || { x: 0, y: 0 }
     const added = nodes.filter((node) => !this.nodes.has(node.id))
     added.forEach((node) => {
-      this.nodes.set(node.id, { ...node, x: anchor.x + this.jitter(), y: anchor.y + this.jitter() })
+      this.nodes.set(node.id, { ...node, x: anchor.x + this.jitter(), y: anchor.y + this.jitter(), sprout: true })
     })
     edges.forEach((edge) => this.links.set(edge.id, { ...edge, pinned: true }))
     const linked = [...this.visibleLinks()].filter((link) => !before.has(link.id)).length
@@ -281,13 +282,28 @@ export default class extends Controller {
     const ranked = [...this.nodes.values()].sort((a, b) => (b.mentions || 0) - (a.mentions || 0) || a.id - b.id)
     let ring = 0
     let left = 1
+    let slot = 0
     ranked.forEach((node) => {
-      if (left === 0) { ring += 1; left = RING_FIRST * ring }
+      if (left === 0) { ring += 1; left = RING_FIRST * ring; slot = 0 }
       node.ring = ring
+      node.slot = slot++
       left -= 1
     })
     this.rings = ring
     this.drawRings()
+  }
+
+  // Entités sans position (premier chargement, filtres) : posées d'emblée à leur place sur leur cercle, réparties
+  // régulièrement. Partir toutes du centre les faisait exploser puis se rétracter, et le cadrage suivait ce rebond.
+  seed() {
+    const perRing = new Map()
+    this.nodes.forEach(({ ring }) => perRing.set(ring, (perRing.get(ring) || 0) + 1))
+    this.nodes.forEach((node) => {
+      if (node.x !== undefined) return
+      const angle = (2 * Math.PI * node.slot) / perRing.get(node.ring) + node.ring // décalage d'un cercle à l'autre
+      node.x = Math.cos(angle) * node.ring * RING_GAP
+      node.y = Math.sin(angle) * node.ring * RING_GAP
+    })
   }
 
   // Cercles très discrets sous la carte : ils donnent la clé de lecture (au centre, l'essentiel)
@@ -302,8 +318,14 @@ export default class extends Controller {
     const { forceSimulation, forceLink, forceManyBody, forceCollide, forceRadial } = this.d3
     this.simulation?.stop()
     this.assignRings()
+    this.seed()
+    // Entités ajoutées en grappe (« Afficher ses liens ») : elles s'écartent d'abord, le cadrage attend qu'elles se
+    // posent. Sinon les positions sont déjà proches de l'équilibre : le cadrage suit dès la première image, sans saut.
+    const nodes = [...this.nodes.values()]
+    this.frameBelow = nodes.some((node) => node.sprout) ? 0.25 : Infinity
+    nodes.forEach((node) => delete node.sprout)
     const links = this.pairs.map(({ source, target }) => ({ source, target }))
-    this.simulation = forceSimulation([...this.nodes.values()])
+    this.simulation = forceSimulation(nodes)
       .force("link", forceLink(links).distance(RING_GAP).strength(0.05))
       .force("charge", forceManyBody().strength(-180).distanceMax(RING_GAP * 2))
       .force("radial", forceRadial((node) => node.ring * RING_GAP, 0, 0).strength((node) => node.ring === 0 ? 1 : 0.8))
@@ -332,7 +354,7 @@ export default class extends Controller {
       text.setAttribute("y", (source.y + target.y) / 2)
     })
     this.trailTarget.setAttribute("points", this.trail.map((node) => `${node.x},${node.y}`).join(" "))
-    if (this.autoFit && this.simulation.alpha() < 0.25) this.frameAll()
+    if (this.autoFit && this.simulation.alpha() < this.frameBelow) this.frameAll()
   }
 
   // Entité choisie : ses liens ressortent, les autres s'estompent.
