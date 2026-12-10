@@ -47,7 +47,7 @@ export default class extends Controller {
                     "search", "searchResults"]
   static values = {
     dataUrl: String, entityUrl: String, factUrl: String, storyUrl: String,
-    counts: { type: Object, default: { character: 10, location: 5 } }, // entités affichées par type
+    counts: { type: Object, default: { character: 16, location: 5 } }, // entités affichées par type
     edgeCount: { type: Number, default: 10 },
     minConfidence: { type: Number, default: 60 },
     expandLimit: { type: Number, default: 15 }, // voisins proposés par « Afficher ses liens » (la fiche en liste 6)
