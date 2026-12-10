@@ -20,7 +20,7 @@ class CharacterGreetingTest < ActionDispatch::IntegrationTest
     chat = @user.chats.order(:id).last
     greeting = chat.messages.sole
     assert_equal "assistant", greeting.role
-    assert_equal "Bonjour, je suis Passepartout. Tu veux me poser une question ?", greeting.content
+    assert_equal "Bonjour ! Tu veux me poser une question ?", greeting.content
     assert_equal ["character", "Passepartout", true], greeting.persona.values_at("kind", "label", "greeting")
 
     follow_redirect!

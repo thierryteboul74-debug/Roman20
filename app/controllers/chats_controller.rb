@@ -216,10 +216,10 @@ end
   def greet_character(chat)
     persona = Roman::Rag::Perspective.for(chat).snapshot.merge("greeting" => true)
     chat.messages.create!(role: "assistant", persona: persona,
-                          content: "Bonjour, je suis #{persona['label']}. Tu veux me poser une question ?")
+                          content: "Bonjour ! Tu veux me poser une question ?")
     chat.touch
   end
-  
+
   # La conversation classique du livre (onglet « Discuter ») : celle d'où l'on vient, sinon la plus récente, sinon une nouvelle
   def discussion_chat_for(book, chat)
     return chat if chat && !chat.alternative?
