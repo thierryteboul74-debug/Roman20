@@ -1,0 +1,139 @@
+// Suggestions de questions d'une fiche (entities/show) : même présentation que celles du chat
+// (chats/_suggestions, components/_chat_layout.scss) : titre et ampoule, puis un volet de questions avec
+// pictogramme et flèche. Les questions gardent la classe .graph-question (liens et boutons existants).
+.entity-suggest {
+  &__head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    margin-bottom: 0.6rem;
+    cursor: pointer;
+    list-style: none;
+    &::-webkit-details-marker {
+      display: none;
+    }
+    &::marker {
+      content: "";
+    }
+    @include focus-ring;
+    h3 {
+      margin: 0;
+    }
+  }
+  // Ampoule : s'ouvre et se ferme avec le titre
+  &__toggle {
+    position: relative;
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.4rem;
+    width: 52px;
+    height: 36px;
+    border: 1px solid rgba($prune, 0.2);
+    border-radius: 12px;
+    background: $peach;
+    color: $prune;
+    transition:
+      background 0.2s ease,
+      border-color 0.2s ease;
+  }
+  &__head:hover .entity-suggest__toggle,
+  &__box[open] .entity-suggest__toggle {
+    border-color: $prune;
+  }
+  &__bulb {
+    font-size: 1.1rem;
+  }
+  // Infobulle « Suggestion » (comme celle du chat), seulement quand le volet est fermé
+  &__toggle[data-tooltip] {
+    &::after {
+      content: attr(data-tooltip);
+      position: absolute;
+      right: 0;
+      bottom: calc(100% + 10px);
+      padding: 0.45rem 0.85rem;
+      border-radius: 10px;
+      background: $prune;
+      color: $cream;
+      box-shadow: 0 4px 12px rgba($ink, 0.12);
+      font-family: $body-font;
+      font-size: 0.8rem;
+      font-weight: 500;
+      white-space: nowrap;
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+      transition: opacity 0.2s ease;
+      z-index: 31;
+    }
+  }
+  &__box:not([open]) .entity-suggest__head:hover .entity-suggest__toggle::after,
+  &__box:not([open]) .entity-suggest__head:focus-visible .entity-suggest__toggle::after {
+    opacity: 1;
+    visibility: visible;
+  }
+  // Volet des questions
+  &__panel {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    padding: 0.65rem;
+    border: 1px solid $line;
+    border-radius: 16px;
+    background: $surface;
+    form {
+      margin: 0;
+    }
+  }
+  // Une question : picto, texte, flèche (comme .chat-suggest__question)
+  .graph-question {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    width: 100%;
+    margin: 0;
+    padding: 0.75rem 0.85rem;
+    border: 1px solid $line;
+    border-radius: 12px;
+    background: $cream;
+    box-shadow: none;
+    font-size: 0.88rem;
+    transition:
+      background 0.2s ease,
+      border-color 0.2s ease;
+    &:hover {
+      border-color: $prune;
+      background: $sand;
+    }
+    &:hover .entity-suggest__arrow {
+      opacity: 1;
+    }
+  }
+  &__icon {
+    flex: 0 0 1.5rem;
+    width: 1.5rem;
+    color: $prune;
+    font-size: 1.1rem;
+    line-height: 1;
+    text-align: center;
+  }
+  &__text {
+    flex: 1;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  &__arrow {
+    flex: none;
+    opacity: 0.5;
+    font-size: 0.75rem;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .entity-suggest__toggle,
+  .entity-suggest__toggle[data-tooltip]::after,
+  .entity-suggest .graph-question {
+    transition: none;
+  }
+}
