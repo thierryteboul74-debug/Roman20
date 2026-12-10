@@ -64,4 +64,12 @@ class LaunchChecklistTest < ActionDispatch::IntegrationTest
     end
     assert File.exist?(Rails.public_path.join("roman-logo.png"))
   end
+  test "image de partage : 1200 x 630 pixels, déclarée dans la page" do
+    # Un PNG commence par 8 octets de signature, puis la largeur et la hauteur (4 octets chacune) à partir de l'octet 16
+    width, height = File.binread(Rails.public_path.join("og-image.png"), 24)[16, 8].unpack("NN")
+    assert_equal [1200, 630], [width, height]
+    get new_user_session_path
+    assert_select "meta[property='og:image'][content$='/og-image.png']"
+    assert_select "meta[name='twitter:image'][content$='/og-image.png']"
+  end
 end
