@@ -77,6 +77,8 @@
   &[hidden] { display: none; }
 }
 .roman-guide {
+  &__variant { display: flex; flex-direction: column; gap: 0.8rem; }
+  &__variant[hidden] { display: none; }
   &__title { margin: 0; font-family: $headers-font; font-size: 1.2rem; font-weight: 800; }
   &__intro { margin: 0; font-size: 0.92rem; line-height: 1.5; }
   &__lead { margin: 0; color: $muted; font-size: 0.85rem; font-weight: 600; }

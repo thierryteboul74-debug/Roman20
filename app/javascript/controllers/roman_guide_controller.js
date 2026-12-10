@@ -34,9 +34,7 @@ const VISIT = [
   { selector: "#app-sidebar [title='Discussion']", title: "La discussion",
     text: "Pose une question sur un personnage, une scène ou un dénouement. Je réponds avec les mots du livre, sources à l'appui." },
   { selector: "#app-sidebar [title='Explorer']", title: "L'univers du livre",
-    text: "Parcours la carte des personnages et des lieux : qui est qui, et ce qui les relie." },
-  { selector: "#app-sidebar [title='Et si...?']", title: "Et si… ?",
-    text: "Change un élément de l'histoire : j'écris la suite avec toi." },
+    text: "Parcours la carte des personnages et des lieux, discute à côté, et imagine avec « Et si… ? » une autre trajectoire." },
   { selector: "#app-sidebar [title='Historique']", title: "Ton historique",
     text: "Reprends tes discussions et tes histoires là où tu les as laissées." },
   { selector: "#app-sidebar [title='Notifications']", title: "Les nouvelles",
@@ -181,7 +179,7 @@ function installAnimations() {
 }
 
 export default class extends Controller {
-  static targets = ["bubble", "tuto", "step", "count", "prev", "next"]
+  static targets = ["bubble", "variant", "tuto", "step", "count", "prev", "next"]
   static values = { page: String, tour: Object }
 
   connect() {
@@ -262,9 +260,19 @@ export default class extends Controller {
     this.bubbleTarget.hidden ? this.open() : this.close()
   }
 
+  // L'aide qui correspond à l'écran : sur l'Explorer, l'onglet « Et si… ? » du chat oriente l'aide vers l'histoire
+  // alternative (variante whatif, RomanGuideHelper#roman_page_variants)
+  get variant() {
+    const whatIf = document.querySelector(".explorer-chat__tab.is-active[data-explorer-tab='whatif']")
+    return whatIf && this.tourValue.whatif ? "whatif" : "default"
+  }
+
   open() {
     this.markHelpSeen()
     this.trigger?.classList.remove("is-calling")
+    const variant = this.variant
+    this.variantTargets.forEach((block) => { block.hidden = block.dataset.variant !== variant })
+    this.bubbleTarget.setAttribute("aria-labelledby", `roman_guide_title_${variant}`)
     this.bubbleTarget.hidden = false
     this.place()
     this.trigger?.setAttribute("aria-expanded", "true")
@@ -372,7 +380,7 @@ export default class extends Controller {
   // ---------- « Montre-moi » : la bulle d'aide, élément par élément, sur la page elle-même
   async showMe() {
     this.close()
-    const { title, steps = [] } = this.tourValue
+    const { title, steps = [] } = this.tourValue[this.variant] || {}
     if (!steps.length) return
     // Sur la carte : le héros du livre est recentré avant la visite, pour qu'il soit toujours visible
     const hero = steps.some((step) => step.pick === "main_character") ? await this.centerHero() : null
@@ -383,14 +391,16 @@ export default class extends Controller {
       if (step.align) popover.align = step.align
       let tourStep
       let name = ""
-      if (step.open) {
+      const toggle = step.open ? document.querySelector(step.open) : null
+      if (isVisible(toggle)) {
         // Un menu : « Montre-moi » l'ouvre et l'éclaire, pour qu'on choisisse directement dans la liste
-        const toggle = document.querySelector(step.open)
-        if (!isVisible(toggle)) return { popover }
         tourStep = { element: () => this.openMenu(step), popover }
+      } else if (step.open && !step.opened) {
+        // Le menu n'existe pas sur cet écran (ex. aucune suggestion pour l'instant)
+        return step.optional ? null : { popover }
       } else {
         let element = step.pick === "main_character" && hero ? hero : (step.target ? findTarget(step) : null)
-        if (!element) return { popover }
+        if (!element) return step.optional ? null : { popover } // étape facultative : absente de cet écran
         name = nameOf(element)
         // L'élément est retrouvé au moment de l'étape : un clic précédent a pu redessiner la page (Turbo Stream)
         tourStep = { element: () => (element.isConnected ? element : (element = findTarget(step))), popover }
@@ -407,7 +417,8 @@ export default class extends Controller {
       }
       tourStep.onDeselected = () => this.stopGesture()
       return tourStep
-    })
+    }).filter(Boolean)
+    if (!tourSteps.length) return
     this.tour = startTour(tourSteps, { doneText: "Compris", onDone: () => { this.stopGesture(); this.tour = null } })
   }
 
@@ -425,10 +436,9 @@ export default class extends Controller {
     return hero.element
   }
 
-  // Ouvre le menu de l'étape (clic sur son bouton, comme le lecteur) et renvoie le menu ouvert, à éclairer
+  // Ouvre le menu de l'étape (clic sur son bouton, comme le lecteur) s'il est fermé, et renvoie l'élément à éclairer
   openMenu(step) {
-    const menu = document.querySelector(step.target)
-    if (!menu?.classList.contains("show")) document.querySelector(step.open)?.click()
+    if (!isVisible(document.querySelector(step.opened || step.target))) document.querySelector(step.open)?.click()
     return document.querySelector(step.target)
   }
 
@@ -449,6 +459,10 @@ export default class extends Controller {
     }, options)
     document.addEventListener("keydown", (event) => {
       if ((event.key === "Enter" || event.key === " ") && hits(event.target)) this.gestureDone(gesture)
+    }, options)
+    // Un message envoyé depuis l'élément éclairé (Entrée ou bouton d'envoi) : le geste est fait
+    document.addEventListener("submit", (event) => {
+      if (element.contains(event.target)) this.gestureDone(gesture)
     }, options)
   }
 

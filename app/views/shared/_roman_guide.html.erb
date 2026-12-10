@@ -5,22 +5,27 @@
     - au premier passage, le Prologue (Roman se présente, puis ses trois promesses, « Plus tard » toujours visible), puis la visite
       guidée du menu, chapitre par chapitre ; on les revoit depuis la bulle (« Revoir la visite »).
     Le texte de chaque page est dans RomanGuideHelper. Rendu par le layout pour les lecteurs connectés. %>
-<% help = roman_page_help %>
+<%# Une page peut avoir plusieurs aides (variantes) : la bulle montre celle qui correspond à l'écran au moment du clic
+    (ex. Explorer : onglet « Discuter » ou « Et si… ? »), choisie par roman_guide_controller.js %>
 <div class="roman-guide" data-controller="roman-guide" data-roman-guide-page-value="<%= roman_page_key %>"
      data-roman-guide-tour-value="<%= roman_page_tour_json %>">
-  <div class="roman-guide__bubble" data-roman-guide-target="bubble" role="dialog" aria-labelledby="roman_guide_title"
+  <div class="roman-guide__bubble" data-roman-guide-target="bubble" role="dialog" aria-labelledby="roman_guide_title_default"
        tabindex="-1" hidden>
-    <p id="roman_guide_title" class="roman-guide__title"><%= help[:title] %></p>
-    <p class="roman-guide__intro"><%= help[:intro] %></p>
-    <p class="roman-guide__lead">Sur cette page, tu peux :</p>
-    <ol class="roman-guide__list">
-      <% help[:items].each do |item| %>
-        <li class="roman-guide__item">
-          <span class="roman-guide__what"><%= item[:what] %></span>
-          <span class="roman-guide__how"><%= item[:how] %></span>
-        </li>
-      <% end %>
-    </ol>
+    <% roman_page_variants.each do |variant, help| %>
+      <div class="roman-guide__variant" data-roman-guide-target="variant" data-variant="<%= variant %>"<%= " hidden" unless variant == "default" %>>
+        <p id="roman_guide_title_<%= variant %>" class="roman-guide__title"><%= help[:title] %></p>
+        <p class="roman-guide__intro"><%= help[:intro] %></p>
+        <p class="roman-guide__lead">Sur cette page, tu peux :</p>
+        <ol class="roman-guide__list">
+          <% help[:items].each do |item| %>
+            <li class="roman-guide__item">
+              <span class="roman-guide__what"><%= item[:what] %></span>
+              <span class="roman-guide__how"><%= item[:how] %></span>
+            </li>
+          <% end %>
+        </ol>
+      </div>
+    <% end %>
     <div class="roman-guide__footer">
       <button type="button" class="roman-guide__link" data-action="roman-guide#openTuto">Revoir la visite</button>
       <button type="button" class="btn btn-outline-primary roman-guide__show" data-action="roman-guide#showMe">

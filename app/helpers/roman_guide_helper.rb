@@ -10,9 +10,12 @@
 #     pick (facultatif) : "largest", parmi les éléments trouvés, éclairer le plus grand ; "main_character", sur la
 #       carte : le personnage le plus cité du livre (le héros, quel que soit le livre), recentré à l'écran ;
 #     open (facultatif) : bouton qui ouvre un menu ; « Montre-moi » l'ouvre lui-même et éclaire le menu (target),
-#       pour qu'on voie et choisisse directement (liste des personnages, anti-spoiler) ;
+#       pour qu'on voie et choisisse directement (liste des personnages, anti-spoiler, points de départ) ;
+#       opened (facultatif) : l'élément dont la visibilité dit si le menu est déjà ouvert (par défaut : target) ;
+#     un envoi de formulaire dans l'élément éclairé (Entrée, bouton d'envoi) compte aussi comme geste réussi ;
 #     done_on (facultatif) : le geste n'est réussi qu'en appuyant sur ce sous-élément (ex. un personnage dans la
 #     liste qui s'ouvre), pour laisser le temps de choisir avant de passer à l'étape suivante.
+#     optional: true (facultatif) : l'étape n'apparaît que si son élément est à l'écran (ex. selon l'onglet ouvert) ;
 #     side / align (facultatifs) : où poser la bulle autour de l'élément (top, right, bottom, left / start, center,
 #     end), pour qu'elle laisse voir ce qui s'ouvre après le geste et les boutons des étapes suivantes.
 #   how dit ce que l'on y gagne, try dit le geste : les deux ne se répètent pas.
@@ -77,7 +80,7 @@ module RomanGuideHelper
           target: ".door--chat", side: "top", align: "start" },
         { what: "Découvrir les personnages et les lieux", how: "« Explorer l'univers » ouvre une carte : qui est qui, où ça se passe, et ce qui relie chacun.",
           target: ".door--explorer", side: "top", align: "start" },
-        { what: "Réécrire l'histoire", how: "« Imaginer une autre trajectoire » : tu changes un élément du livre et Roman écrit la suite avec toi.",
+        { what: "Réécrire l'histoire", how: "« Imaginer une autre trajectoire » ouvre l'Explorer sur l'onglet « Et si… ? » : tu changes un événement ou une personnalité, et Roman écrit la suite avec toi.",
           target: ".door--what-if", side: "top", align: "start" }
       ]
     },
@@ -125,8 +128,12 @@ module RomanGuideHelper
       title: "Changer l'histoire",
       intro: "Tu réécris le livre : Roman invente la suite avec les vrais personnages.",
       items: [
-        { what: "Écrire ton « et si… »", how: "Décris en bas de l'écran ce qui change : un choix, un événement, un caractère." },
-        { what: "Choisir la suite", how: "Le bouton « Suggestions » propose plusieurs suites possibles : clique sur celle qui te tente." },
+        { what: "Changer un événement", how: "L'issue d'un moment précis bascule, et tu découvres ses conséquences.",
+          target: ".persona-switch__option[title*='un moment précis']", side: "bottom", align: "start", optional: true },
+        { what: "Changer une personnalité", how: "Un trait de caractère change, et tout le récit se réorganise autour.",
+          target: ".persona-switch__option[title*='trait de caractère']", side: "bottom", align: "start", optional: true },
+        { what: "Écrire ton « et si… »", how: "Décris en bas de l'écran ce qui change : un choix, une rencontre, un caractère. « Suggestions » propose des suites possibles.",
+          target: "#message_form", side: "top", align: "center" },
         { what: "Comparer avec le vrai livre", how: "Demande « Que se passe-t-il dans le vrai livre ? » : Roman le précise à part, pour ne pas mélanger." }
       ]
     },
@@ -163,7 +170,7 @@ module RomanGuideHelper
       title: "Explorer l'univers",
       intro: "La carte du livre : chaque point est un personnage, un lieu ou un objet, chaque trait un lien entre eux.",
       items: [
-        { what: "Découvrir un personnage ou un lieu", how: "Sa fiche rassemble son portrait, ses liens avec les autres et les passages du livre qui le racontent.",
+        { what: "Découvrir un personnage ou un lieu", how: "Sa fiche rassemble son portrait, ses liens et les passages du livre qui le racontent. Elle propose aussi « Parler avec… » et « Et si… ? », pour partir de ce personnage.",
           target: ".graph-node", pick: "main_character", side: "right", align: "center", try: "Clique sur « {name} », éclairé sur la carte." },
         { what: "Choisir ce que montre la carte", how: "Garde sur la carte seulement ce qui t'intéresse : les personnages, les lieux ou les objets.",
           target: ".graph-filter-drawer__toggle", side: "right", align: "start", try: "Clique sur « Filtres » pour ouvrir le panneau." },
@@ -182,7 +189,37 @@ module RomanGuideHelper
           side: "left", align: "start", done_on: ".dropdown-item", try: "Choisis qui te répond dans la liste." },
         { what: "Activer l'anti-spoiler", how: "Indique le dernier chapitre lu : le Narrateur et les personnages gardent le secret de la suite. L'Auteur, lui, parle de toute son œuvre.",
           target: ".explorer-chat__perspective .spoiler-menu", open: ".explorer-chat__perspective .spoiler-guard [data-bs-toggle='dropdown']",
-          side: "left", align: "start", done_on: ".spoiler-menu__form button, .spoiler-menu__switch", try: "Choisis ton dernier chapitre lu, puis valide." }
+          side: "left", align: "start", done_on: ".spoiler-menu__form button, .spoiler-menu__switch", try: "Choisis ton dernier chapitre lu, puis valide." },
+        { what: "Imaginer une autre histoire", how: "L'onglet « Et si… ? » ouvre une histoire alternative : tu changes un événement ou une personnalité, et Roman écrit la suite. Mon aide s'adapte alors à ce mode.",
+          target: ".explorer-chat__tab[data-explorer-tab='whatif']", side: "left", align: "start" }
+      ]
+    },
+    # Explorer, onglet « Et si… ? » du chat : l'aide s'oriente vers l'histoire alternative (choisie à l'ouverture de la
+    # bulle, selon l'onglet actif ; voir roman_page_variants)
+    "graphs#show:what_if" => {
+      title: "Et si… ? dans l'Explorer",
+      intro: "Tu réécris le livre à côté de la carte : choisis ce qui change, et Roman écrit la suite avec les vrais personnages.",
+      items: [
+        { what: "Changer un événement", how: "L'issue d'un moment précis bascule, et tu découvres ses conséquences.",
+          target: ".explorer-chat__perspective .persona-switch__option[title*='un moment précis']", side: "left", align: "start",
+          optional: true, try: "Clique sur « Un événement »." },
+        { what: "Changer une personnalité", how: "Un trait de caractère change, et tout le récit se réorganise autour.",
+          target: ".explorer-chat__perspective .persona-switch__option[title*='trait de caractère']", side: "left", align: "start",
+          optional: true, try: "Clique sur « Une personnalité »." },
+        { what: "Partir d'un point de départ", how: "L'ampoule réunit des points de départ tirés du livre : chacun lance aussitôt une histoire réinventée.",
+          target: ".explorer-chat__composer .chat-suggest__panel", open: ".explorer-chat__composer .chat-suggest__toggle",
+          side: "left", align: "end", done_on: ".chat-suggest__question", try: "Clique sur le point de départ qui t'inspire." },
+        { what: "Écrire ton « et si… »", how: "Décris ce qui change : un choix, une rencontre, un caractère. L'ampoule propose ensuite des suites possibles.",
+          target: ".explorer-chat__composer", open: ".explorer-chat__composer .chat-suggest__toggle",
+          opened: ".explorer-chat__composer .chat-suggest__panel", side: "left", align: "end", done_on: ".chat-suggest__question",
+          try: "Écris ton idée puis appuie sur Entrée, ou choisis une suite proposée." },
+        { what: "Activer l'anti-spoiler", how: "Indique le dernier chapitre lu : l'histoire réinventée part de là, sans dévoiler la suite du livre.",
+          target: ".explorer-chat__perspective .spoiler-menu", open: ".explorer-chat__perspective .spoiler-guard [data-bs-toggle='dropdown']",
+          side: "left", align: "start", optional: true, done_on: ".spoiler-menu__form button, .spoiler-menu__switch",
+          try: "Choisis ton dernier chapitre lu, puis valide." },
+        { what: "Revenir à la discussion", how: "L'onglet « Discuter » te ramène aux questions fidèles au livre ; ton histoire réinventée t'attend dans « Historique ». Mon aide reprend alors le mode discussion.",
+          target: ".explorer-chat__tab[data-explorer-tab='discuss']", side: "left", align: "start",
+          try: "Clique sur « Discuter » quand tu veux revenir au livre." }
       ]
     },
     "entities#show" => {
@@ -338,9 +375,20 @@ module RomanGuideHelper
     PAGES.fetch(roman_page_key, DEFAULT)
   end
 
-  # « Montre-moi » (driver.js), en JSON pour roman_guide_controller.js : le nom de la page et une étape par action
+  # Variantes d'aide d'une même page, choisies par roman_guide_controller.js à l'ouverture de la bulle :
+  #   default : l'aide de la page ; whatif : sur l'Explorer, quand l'onglet « Et si… ? » du chat est actif
+  def roman_page_variants
+    variants = { "default" => roman_page_help }
+    variants["whatif"] = PAGES["graphs#show:what_if"] if roman_page_key == "graphs#show"
+    variants
+  end
+
+  # « Montre-moi » (driver.js), en JSON pour roman_guide_controller.js : pour chaque variante, le nom de la page et
+  # une étape par action
   def roman_page_tour_json
-    help = roman_page_help
-    { title: help[:title], steps: help[:items].map { |item| item.slice(:what, :how, :target, :pick, :open, :side, :align, :try, :done_on) } }.to_json
+    roman_page_variants.transform_values do |help|
+      { title: help[:title],
+        steps: help[:items].map { |item| item.slice(:what, :how, :target, :pick, :open, :side, :align, :try, :done_on, :optional) } }
+    end.to_json
   end
 end
