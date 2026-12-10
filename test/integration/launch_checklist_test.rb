@@ -53,4 +53,15 @@ class LaunchChecklistTest < ActionDispatch::IntegrationTest
     assert_select "meta[property='og:url'][content]"
     assert_select "meta[name='twitter:card'][content='summary_large_image']"
   end
+   test "les pages 404 et 500 sont personnalisées, avec un titre de plus de 20 caractères" do
+    %w[404 500].each do |code|
+      html = File.read(Rails.public_path.join("#{code}.html"))
+      title = html[%r{<title>(.*?)</title>}m, 1]
+      assert_operator title.length, :>, 20
+      assert_includes html, "Retourner à la bibliothèque"
+      assert_includes html, %(lang="fr")
+      assert_includes html, "/roman-logo.png"
+    end
+    assert File.exist?(Rails.public_path.join("roman-logo.png"))
+  end
 end
