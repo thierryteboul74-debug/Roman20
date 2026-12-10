@@ -54,6 +54,21 @@ class Roman::GraphsTest < ActionDispatch::IntegrationTest
     assert_select ".graph-question", text: /Qui est/, count: 0
   end
 
+  test "fiche : suggestions de questions présentées comme dans le chat (fermées par défaut, titre, ampoule, pictos, flèche)" do
+    get book_entity_path(@book, @fogg)
+    assert_select ".entity-suggest details:not([open]) > summary h3", "Suggestions de questions"
+    assert_select ".entity-suggest__chevron", count: 0
+    # Au dépliage, la fiche défile jusqu'aux questions (entity_suggest_controller.js)
+    assert_select ".entity-suggest details[data-controller='entity-suggest'][data-action='toggle->entity-suggest#reveal']"
+    assert_select ".entity-suggest__panel[data-entity-suggest-target='panel']"
+    assert_select ".entity-suggest__toggle[data-tooltip=?] .fa-lightbulb", "Suggestion"
+    assert_select ".entity-suggest__panel .graph-question .entity-suggest__arrow"
+    icons = css_select(".entity-suggest__panel .graph-question > i:first-child").map { |icon| icon["class"] }
+    assert_match(/fa-user/, icons[0])
+    assert_match(/fa-book-open/, icons[1])
+    assert_match(/fa-globe/, icons[2])
+  end
+
   test "question de la fiche : conversation du chat du livre, question pré-remplie mais pas envoyée" do
     question = "Qui est Phileas Fogg et quel est son rôle dans le roman ?"
     assert_no_difference -> { Message.count } do
@@ -163,14 +178,14 @@ class Roman::GraphsTest < ActionDispatch::IntegrationTest
     assert_select "turbo-frame#explorer_chat #messages", /Pourquoi ce pari/
   end
 
-  test "fiche : seulement son nom et les questions à poser, ni nombre de mentions ni présence au fil du roman" do
+  test "fiche : seulement son nom et les suggestions de questions, ni nombre de mentions ni présence au fil du roman" do
     get book_entity_path(@book, @fogg)
     assert_select ".entity-sheet__head .source-title", /Phileas Fogg/
     assert_select ".entity-sheet__head", text: /mention/, count: 0
     assert_select ".entity-sheet .presence", 0
     sections = css_select(".entity-sheet > .entity-sheet__section")
     assert_equal 1, sections.size
-    assert_match(/Questions à poser/, sections[0].text)
+    assert_match(/Suggestions de questions/, sections[0].text)
     assert_select ".entity-sheet__nature, .entity-sheet__actions, .entity-sheet__more, .entity-sheet__links", 0
   end
 

@@ -72,6 +72,7 @@ class ChatsController < ApplicationController
     prepare_starters if Roman::WhatIf::Starters.needed?(@chat)
 
     if @chat.save
+      greet_character(@chat) if character && @chat.messages.none?
       question = params[:question].to_s.strip.presence # pré-remplie dans le champ, jamais envoyée (« Et si… » compris)
       redirect_to book_chat_path(@book, @chat, question: question)
     else
@@ -91,6 +92,12 @@ class ChatsController < ApplicationController
     entity = graph&.entities&.find_by(id: params[:entity_id]) if params[:kind] == "character"
     value = Roman::Rag::Perspective.setup_value(params[:kind].to_s, entity)
     return head :unprocessable_entity if @chat.alternative? || value.nil?
+
+     # Chat de l'Explorer : changer d'interlocuteur ouvre SA conversation (page blanche, ou reprise là où on en était)
+    if turbo_frame_request_id == "explorer_chat"
+      chat = chat_for_persona(@chat, value, entity)
+      return redirect_to book_chat_path(chat.book, chat), status: :see_other
+    end
 
     @chat.update!(setup: @chat.setup.merge("persona" => value))
     render_perspective
@@ -180,6 +187,39 @@ end
                setup: { "persona" => Roman::Rag::Perspective.setup_value("character", character) })
   end
 
+  # Explorer : la conversation de l'interlocuteur choisi (Auteur, Narrateur ou un personnage).
+  # - on est déjà dans la sienne : on y reste ;
+  # - le lecteur lui a déjà parlé (au moins un message) : sa conversation la plus récente, reprise là où elle en était ;
+  # - sinon, une page blanche : la conversation d'ici si elle est encore vide, sinon une nouvelle.
+  # Sans persona enregistrée, une conversation est celle du Narrateur (Roman::Rag::Perspective::DEFAULT_KIND).
+  def chat_for_persona(current, value, entity)
+    chats = current_user.chats.discussions.where(book: current.book)
+    same = if entity
+      chats.where("setup -> 'persona' ->> 'entity_id' = ?", entity.id.to_s)
+           .or(chats.where("setup -> 'persona' ->> 'entity_key' = ?", entity.normalized_name))
+    else
+      chats.where("COALESCE(setup -> 'persona' ->> 'kind', ?) = ?", Roman::Rag::Perspective::DEFAULT_KIND, value["kind"])
+    end
+    return current if same.exists?(current.id)
+    found = same.where(id: Message.select(:chat_id)).order(updated_at: :desc).first
+    return found if found
+    chat = current.messages.exists? ? chats.new(title: Chat::DEFAULT_TITLE, mode: "discussion") : current
+    chat.setup = chat.setup.merge("persona" => value, "origin" => Chat::EXPLORER_ORIGIN)
+    # L'anti-spoiler choisi dans la conversation d'où l'on vient suit le lecteur
+    chat.setup = chat.setup.merge("spoiler_guard" => current.setup["spoiler_guard"]) unless current.setup["spoiler_guard"].nil?
+    chat.save!
+    chat
+  end
+
+  # Première fois avec ce personnage : il se présente. Le message est écrit tout de suite ; c'est l'affichage
+  # (messages/_message, components/_chat.scss) qui montre d'abord « … est en train d'écrire… » pendant 2 secondes.
+  def greet_character(chat)
+    persona = Roman::Rag::Perspective.for(chat).snapshot.merge("greeting" => true)
+    chat.messages.create!(role: "assistant", persona: persona,
+                          content: "Bonjour, je suis #{persona['label']}. Tu veux me poser une question ?")
+    chat.touch
+  end
+  
   # La conversation classique du livre (onglet « Discuter ») : celle d'où l'on vient, sinon la plus récente, sinon une nouvelle
   def discussion_chat_for(book, chat)
     return chat if chat && !chat.alternative?

@@ -1,0 +1,67 @@
+require "test_helper"
+
+# Checklist de lancement du Wagon : titres, meta tags, pages 404 et 500, image de partage.
+class LaunchChecklistTest < ActionDispatch::IntegrationTest
+  test "favicon : le fichier existe et la page le déclare" do
+    assert File.exist?(Rails.public_path.join("favicon.ico"))
+    include Devise::Test::IntegrationHelpers
+    setup do
+    @user = User.create!(email: "lancement-#{SecureRandom.hex(3)}@example.com", password: "password123")
+    @graph, = finalized_graph!
+    @graph.activate!
+    @book = @graph.book
+    @user.users_books.create!(book: @book)
+    @chat = Chat.create!(book: @book, user: @user, title: "Le pari")
+  end
+
+  def page_title = css_select("title").first.text
+  test "pages publiques : connexion et création de compte" do
+    get new_user_session_path
+    assert_equal "Roman 2.0 | Se connecter", page_title
+    get new_user_registration_path
+    assert_equal "Roman 2.0 | Créer un compte", page_title
+  end
+  test "parcours principal : un titre par page, préfixé par Roman 2.0" do
+    sign_in @user
+    {
+      books_path => "Ma bibliothèque",
+      catalogue_books_path => "Catalogue des livres",
+      new_book_path => "Importer un livre en PDF",
+      book_path(@book) => @book.title,
+      book_chats_path(@book) => "#{@book.title} : mes conversations",
+      new_book_chat_path(@book) => "#{@book.title} : changer l'histoire",
+      book_chat_path(@book, @chat) => "#{@book.title} : discussion"
+    }.each do |path, title|
+      get path
+      assert_response :success
+      assert_equal "Roman 2.0 | #{title}", page_title, path
+    end
+  end
+  test "page sans titre propre : titre général de plus de 20 caractères" do
+    sign_in @user
+    get edit_user_registration_path
+    assert_equal "Roman 2.0 | Explore l'univers de tes livres", page_title
+    assert_operator page_title.length, :>, 20
+  end
+
+  test "page publique : description, Open Graph et carte Twitter" do
+    get new_user_session_path
+    assert_select "meta[name='description'][content]"
+    assert_select "meta[property='og:title'][content]"
+    assert_select "meta[property='og:description'][content]"
+    assert_select "meta[property='og:type'][content='website']"
+    assert_select "meta[property='og:url'][content]"
+    assert_select "meta[name='twitter:card'][content='summary_large_image']"
+  end
+   test "les pages 404 et 500 sont personnalisées, avec un titre de plus de 20 caractères" do
+    %w[404 500].each do |code|
+      html = File.read(Rails.public_path.join("#{code}.html"))
+      title = html[%r{<title>(.*?)</title>}m, 1]
+      assert_operator title.length, :>, 20
+      assert_includes html, "Retourner à la bibliothèque"
+      assert_includes html, %(lang="fr")
+      assert_includes html, "/roman-logo.png"
+    end
+    assert File.exist?(Rails.public_path.join("roman-logo.png"))
+  end
+end

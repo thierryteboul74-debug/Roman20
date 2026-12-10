@@ -3,7 +3,9 @@
     <%= message.content %>
   </div>
 <% else %>
-  <div id="<%= dom_id(message) %>" class="message message--assistant message-content">
+  <%# Mot de bienvenue d'un personnage, tout juste écrit : « … est en train d'écrire… » 2 secondes, puis le texte (_chat.scss) %>
+  <% greeting_live = message.persona.to_h["greeting"] && message.content.present? && message.created_at > 10.seconds.ago %>
+  <div id="<%= dom_id(message) %>" class="<%= class_names("message message--assistant message-content", "message--greeting-live": greeting_live) %>">
     <%# Qui a répondu (Narrateur, Auteur ou personnage), et jusqu'où s'il y avait un marque-page %>
     <% if message.persona.present? %>
       <p class="message__persona">
@@ -19,18 +21,26 @@
         <%= thinking_label(message) %>
       </span>
     <% else %>
-      <%= format_message(reader_text(message.content)) %>
-      <%# Actions discrètes sous la réponse %>
-      <div class="message-actions" data-controller="clipboard" data-clipboard-content-value="<%= reader_text(message.content) %>">
-        <button type="button" data-action="clipboard#copy">
-          <i class="fa-regular fa-copy" aria-hidden="true"></i> <span data-clipboard-target="label">Copier</span>
-        </button>
-        <%# Sources de la réponse, en références dans le livre (tiroir de droite) %>
-        <% if Roman::Rag::ReaderSources.new(message).any? %>
-          <%= link_to_source sources_chat_message_path(message.chat_id, message), title: "Les passages du livre sur lesquels s'appuie cette réponse" do %>
-            <i class="fa-solid fa-circle-info" aria-hidden="true"></i> Sources
+      <% if greeting_live %>
+        <span class="message__typing">
+          <span class="spinner-grow spinner-grow-sm" role="status"></span>
+          <%= thinking_label(message) %>
+        </span>
+      <% end %>
+      <div class="message__body">
+        <%= format_message(reader_text(message.content)) %>
+        <%# Actions discrètes sous la réponse %>
+        <div class="message-actions" data-controller="clipboard" data-clipboard-content-value="<%= reader_text(message.content) %>">
+          <button type="button" data-action="clipboard#copy">
+            <i class="fa-regular fa-copy" aria-hidden="true"></i> <span data-clipboard-target="label">Copier</span>
+          </button>
+          <%# Sources de la réponse, en références dans le livre (tiroir de droite) %>
+          <% if Roman::Rag::ReaderSources.new(message).any? %>
+            <%= link_to_source sources_chat_message_path(message.chat_id, message), title: "Les passages du livre sur lesquels s'appuie cette réponse" do %>
+              <i class="fa-solid fa-circle-info" aria-hidden="true"></i> Sources
+            <% end %>Sources
           <% end %>
-        <% end %>
+          </div>
       </div>
     <% end %>
   </div>

@@ -44,19 +44,38 @@
         </button>
       </div>
 
-      <%# Questions à poser : posées aussitôt dans le chat de l'Explorer (explorer_chat_controller.js) %>
-      <section class="entity-sheet__section">
-        <h3>Questions à poser</h3>
-        <%# Questions déjà résolues d'abord : leur réponse est conservée, donc gratuite %>
-        <% resolved = @details[:questions].pluck(:question) %>
-        <% @details[:questions].each do |question| %>
-          <%= render "explorations/question", book: @book, question: question[:question],
-                     chat_id: (question[:chat_id] if question[:chat_id].in?(@chat_ids)) %>
-        <% end %>
-        <% (entity_questions(@entity, partner) - resolved).each do |question| %>
-          <%= button_to question, book_chats_path(@book), params: { question: question },
-                        class: "graph-question", form: { data: { turbo_frame: "_top", explorer_ask: true } } %>
-        <% end %>
+      <%# Suggestions de questions : même présentation que dans le chat (chats/_suggestions, components/_entity_suggest.scss).
+          Posées aussitôt dans le chat de l'Explorer (explorer_chat_controller.js) %>
+      <section class="entity-sheet__section entity-suggest">
+        <details class="entity-suggest__box"
+                 data-controller="entity-suggest" data-action="toggle->entity-suggest#reveal">
+          <summary class="entity-suggest__head">
+            <h3>Suggestions de questions</h3>
+            <span class="entity-suggest__toggle" data-tooltip="Suggestion">
+              <i class="fa-regular fa-lightbulb entity-suggest__bulb" aria-hidden="true"></i
+            </span>
+          </summary>
+          <div class="entity-suggest__panel" data-entity-suggest-target="panel">
+            <%# Questions déjà résolues d'abord : leur réponse est conservée, donc gratuite %>
+            <% resolved = @details[:questions].pluck(:question) %>
+            <%# Pictos comme dans le chat (chats/_suggestions) : personnage, histoire, univers, selon la position %>
+            <% icons = ["fa-solid fa-user", "fa-solid fa-book-open", "fa-solid fa-globe"] %>
+            <% position = -1 %>
+            <% @details[:questions].each do |question| %>
+              <%= render "explorations/question", book: @book, question: question[:question],
+                         chat_id: (question[:chat_id] if question[:chat_id].in?(@chat_ids)),
+                         icon: icons[(position += 1) % icons.size] %>
+            <% end %>
+            <% (entity_questions(@entity, partner) - resolved).each do |question| %>
+              <%= button_to book_chats_path(@book), params: { question: question },
+                            class: "graph-question", form: { data: { turbo_frame: "_top", explorer_ask: true } } do %>
+                 <i class="<%= icons[(position += 1) % icons.size] %> entity-suggest__icon" aria-hidden="true"></i>
+                <span class="entity-suggest__text"><%= question %></span>
+                <i class="fa-solid fa-arrow-right entity-suggest__arrow" aria-hidden="true"></i>
+              <% end %>
+            <% end %>
+          </div>
+        </details>
       </section>
     </article>
   <% end %>

@@ -5,10 +5,13 @@
 // « Le récit » n'a plus sa zone : il s'ouvre en fenêtre (components/_story_modal.scss).
 // Ces règles passent après _graph.scss : elles remplacent sa grille à trois colonnes sans la modifier.
 
-$dock-width: 458px;
+// Largeur du chat : 420px sur grand écran (1 cm de moins qu'avant), qui rétrécit avec la fenêtre sans passer sous 340px.
+// Le calcul est écrit une seule fois, dans --dock-width, plus bas : la carte et la fiche s'en servent aussi.
+$dock-width: var(--dock-width);
 $dock-gap: 0.75rem;
 @media (min-width: 992px) {
   .explorer.explorer--dock:not(.has-max) {
+    --dock-width: #{"clamp(340px, 29vw, 420px)"};
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: auto minmax(0, 1fr);
     grid-template-areas:

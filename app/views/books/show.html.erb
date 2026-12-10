@@ -1,5 +1,6 @@
 <%# Page de détail d'un livre : GET /books/:id %>
 <%# @book vient de BooksController#show (rempli par set_book) %>
+<% content_for :title, @book.title %>
 <div class="page">
   <%= render "books/topbar", book: @book, pending: @pending_deletion_request %>
 

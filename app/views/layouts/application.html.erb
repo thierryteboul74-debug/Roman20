@@ -1,11 +1,27 @@
 <!DOCTYPE html>
 <html>
   <head>
-    <title><%= content_for(:title) || "Roman20" %></title>
+    <%# Titre de la page : « Roman 2.0 | Titre de la page ». Sans titre propre : un titre général (plus de 20 caractères) %>
+    <% page_title = content_for?(:title) ? "Roman 2.0 | #{content_for(:title)}" : "Roman 2.0 | Explore l'univers de tes livres" %>
+    <% page_description = "Roman 2.0 : choisis un livre, discute avec lui et explore son univers (personnages, lieux, événements)." %>
+    <title><%= page_title %></title>
+    <meta name="description" content="<%= page_description %>">
     <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="application-name" content="Roman20">
     <meta name="mobile-web-app-capable" content="yes">
+
+<%# Aperçu quand on partage un lien (Facebook, LinkedIn, WhatsApp…) %>
+    <meta property="og:site_name" content="Roman 2.0">
+    <meta property="og:type" content="website">
+    <meta property="og:locale" content="fr_FR">
+    <meta property="og:title" content="<%= page_title %>">
+    <meta property="og:description" content="<%= page_description %>">
+    <meta property="og:url" content="<%= request.base_url + request.path %>">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="<%= page_title %>">
+    <meta name="twitter:description" content="<%= page_description %>">
+
     <%= csrf_meta_tags %>
     <%= csp_meta_tag %>
 
