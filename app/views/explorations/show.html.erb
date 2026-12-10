@@ -4,6 +4,5 @@
 
 <%= turbo_frame_tag "exploration", target: "_top" do %>
   <div data-exploration-target="map"
-       data-map="<%= @map.slice(:visited, :frontier, :traversed, :trail, :chapters).to_json %>">
-  </div>
+       data-map="<%= @map.slice(:visited, :frontier, :traversed, :trail, :chapters, :talked).to_json %>">
 <% end %>

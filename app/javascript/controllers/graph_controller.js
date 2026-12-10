@@ -431,8 +431,8 @@ export default class extends Controller {
     }
   }
 
-  showMap({ detail: { map } }) {
-    this.talked = new Set(map?.talked || []) // personnages à qui le lecteur a déjà parlé : ils ont leur bulle de chat
+   showMap({ detail: { map, talked } }) {
+    this.talked = new Set(talked || []) // personnages à qui le lecteur a déjà parlé : ils ont leur bulle de chat, même sans « Mon parcours »
     this.map = map && map.visited.length > 0 ? map : null // rien à montrer tant que rien n'est exploré
     this.paintMap()
   }

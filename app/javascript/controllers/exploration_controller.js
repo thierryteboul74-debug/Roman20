@@ -53,7 +53,10 @@ export default class extends Controller {
   // Aussi appelé quand le graphe ou la frise sont prêts après la carte
   share() {
     if (!this.hasMapTarget) return
-    this.dispatch("map", { detail: { map: this.shown ? JSON.parse(this.mapTarget.dataset.map) : null } })
+    const map = JSON.parse(this.mapTarget.dataset.map)
+    // « Mon parcours » éteint : pas de parcours sur la carte (map nul), mais les bulles de chat des personnages
+    // déjà abordés (talked) restent toujours affichées
+    this.dispatch("map", { detail: { map: this.shown ? map : null, talked: map.talked || [] } })
   }
 
   // ---------- Gestes ----------

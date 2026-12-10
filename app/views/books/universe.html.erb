@@ -1,6 +1,5 @@
 <%# Roman 2.0 : présentation du livre et espace d'exploration unifiés %>
 <% content_for :title, @book.title %>
-
 <% author = @book.author.unknown? ? nil : @book.author.full_name %>
 
 <div class="page universe universe--merged">
