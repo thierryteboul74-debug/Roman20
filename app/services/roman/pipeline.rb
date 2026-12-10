@@ -1,12 +1,19 @@
 # Orchestrateur du parcours complet, SANS intervention manuelle :
 #   PDF -> version de corpus -> embeddings -> scellement -> résumés (chapitres + synopsis, étape 4.5)
-#   -> graphe (extraction, consolidation, finalisation) -> activation (si le livre n'a pas de graphe actif).
+#   -> graphe (extraction, consolidation, finalisation) -> activation (si le livre n'a pas de graphe actif)
+#   -> backbone narratif du graphe actif (Roman::BuildBackboneJob, en arrière-plan : le livre est déjà prêt).
 # Chaque étape est idempotente : relancer reprend là où le traitement s'était arrêté, sans
 # repayer ce qui a déjà été fait. `extraction_limit` permet un essai partiel (le graphe reste
 # alors en construction, et un nouvel appel le complète).
 module Roman
   class Pipeline
     Result = Struct.new(:corpus_version, :graph_version, :status, :remaining_extractions, keyword_init: true)
+
+    # PDF sans texte exploitable (scan, images seules) : aucun passage n'a pu être découpé.
+    # La version de corpus est marquée « failed » avec NO_TEXT_MESSAGE, que le lecteur voit sur la page d'analyse.
+    class NoText < StandardError; end
+    NO_TEXT_MESSAGE = "Ce PDF ne contient pas de texte exploitable : c'est probablement un scan (des images de pages). " \
+                      "Roman 2.0 a besoin d'un PDF dont le texte peut être sélectionné."
 
     # activate: :auto (le graphe n'est activé que si le livre n'en a aucun d'actif)
     #           :always (le nouveau graphe remplace le graphe actif, qui est archivé)
@@ -65,6 +72,12 @@ module Roman
       @log.call("Corpus v#{corpus.version} (#{corpus.status}) : #{corpus.chunks.micro.count} micro-chunks")
       return corpus if corpus.status == "sealed"
 
+      # Sans micro-chunk, la base refuserait le scellement : on s'arrête avant, proprement, sans appel IA.
+      if corpus.chunks.micro.none?
+        corpus.fail!(NO_TEXT_MESSAGE)
+        raise NoText, NO_TEXT_MESSAGE
+      end
+
       count = Ingestion::Embedder.call(corpus) { |done, total| @log.call("Embeddings : lot #{done}/#{total}") }
       @log.call("Embeddings calculés : #{count}")
       corpus.seal!
@@ -118,6 +131,11 @@ module Roman
       graph.activate! if graph.activation_state == "candidate" && (no_active || @activate == :always)
       @book.association(:active_graph_version).reset
       @log.call("Graphe #{graph.id} : #{graph.reload.activation_state}")
+      # Étape complémentaire, en arrière-plan : Narrative Backbone (fiches personnages…) du graphe en service.
+      if graph.activation_state == "active"
+        Roman::BuildBackboneJob.perform_later(graph.id)
+        @log.call("Backbone narratif : construction programmée")
+      end
       Result.new(corpus_version: corpus, graph_version: graph, status: :ready, remaining_extractions: 0)
     end
   end

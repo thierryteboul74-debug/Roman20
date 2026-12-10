@@ -1,9 +1,26 @@
-# Prompts et schémas JSON des résumés (version summary-v1). Toute modification change prompt_sha256 :
-# de nouveaux résumés sont alors produits (les anciens restent, insertion seule).
+# Prompts et schémas JSON des résumés (summary-v2, summary-macro-v2). Toute modification change prompt_sha256 :
+# de nouveaux résumés sont alors produits (les anciens restent, insertion seule, et restent servis tant que la
+# nouvelle série n'est pas complète : Roman::Rag::Retriever.served_prompt_sha).
+#
+# v2 (déc. 2026, audit du Narrative Backbone) : règles de FIDÉLITÉ ajoutées après deux erreurs relevées sur le
+# roman pilote. Ch. X : « Fix décide de suivre Fogg dans le train » alors que Fix renonce à monter (intention prise
+# pour un acte). Ch. XIII : le sauvetage d'Aouda attribué à un « rajah qui se redresse » alors que le texte révèle
+# que c'est Passepartout, substitué au mort (apparence prise pour la réalité).
 module Roman
   module Summaries
     module Prompt
       module_function
+
+      # Règles communes aux résumés rédigés à partir du TEXTE (chapitre, épisode).
+      FIDELITY_RULES = <<~TEXT.freeze
+        Fidélité au texte (règles prioritaires) :
+        - Un événement est une action ACCOMPLIE. Une intention, un projet, une hésitation ou un geste interrompu
+          (« il allait… quand », « il voulut… », « il songea à… ») n'est pas un événement accompli : si le personnage
+          renonce, l'événement est sa renonciation.
+        - Attribue chaque action à celui qui l'accomplit RÉELLEMENT. Quand le texte révèle plus loin qui a agi
+          (déguisement, substitution, quiproquo, révélation), retiens ce que le texte révèle, pas l'apparence.
+        - "summary" et "events" racontent la même chose : aucune contradiction entre eux.
+      TEXT
 
       CHAPTER_SYSTEM = <<~TEXT.freeze
         Tu résumes UN chapitre d'un roman en français, pour un assistant de lecture qui devra répondre à des
@@ -18,8 +35,8 @@ module Roman
         - "time_markers" : repères de temps explicites (date, jour, heure, retard ou avance sur le programme).
         - "characters" : personnages présents. Utilise leur nom le plus complet.
         N'invente rien : uniquement ce que dit le texte. Liste vide si une rubrique ne s'applique pas.
+        #{FIDELITY_RULES}
       TEXT
-
       BOOK_SYSTEM = <<~TEXT.freeze
         À partir des résumés de TOUS les chapitres d'un roman, dans l'ordre, rédige une synthèse fiable pour un
         assistant de lecture. Règles :
@@ -52,6 +69,7 @@ module Roman
         - "events" : 2 à 6 événements dans l'ordre, avec le lieu où ils se DÉROULENT, les personnages et le transport.
         - "places_in_order", "transports", "time_markers", "characters" : comme dans le texte, dans l'ordre.
         N'invente rien. Liste vide si une rubrique ne s'applique pas.
+        #{FIDELITY_RULES}
       TEXT
 
       def string_list = { type: "array", items: { type: "string" } }

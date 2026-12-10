@@ -1,21 +1,40 @@
-<%# Question déjà posée sur ce livre.
-      - Sa conversation existe encore (chat_id) : elle se rouvre dans le chat de l'Explorer (data-explorer-chat-link),
-        ou dans le Chat si l'Explorer n'est pas à l'écran.
-      - Sinon : la question est pré-remplie dans le chat de l'Explorer (data-explorer-ask), ou dans une nouvelle
-        conversation du Chat ; envoyée seulement si le lecteur le décide (une réponse conservée est gratuite).
-    compact : présentation de la barre latérale (« Mes questions »). %>
-<% compact = local_assigns.fetch(:compact, false) %>
+<%# Roman 2.0 : question déjà posée sur ce livre, présentée comme une suggestion du chat (picto, texte, flèche).
+    - Si sa conversation existe encore, elle se rouvre dans le chat
+      de l'Explorer ou dans le Chat classique.
+    - Sinon, la question est posée de nouveau dans le chat intégré
+      ou dans une nouvelle conversation.
+    Variables : book, question, chat_id, icon (classes Font Awesome du picto). %>
+
 <% if chat_id %>
-  <%= link_to book_chat_path(book, chat_id), class: (compact ? "nav-history__link" : "graph-question"),
-                                             data: { turbo_frame: "explorer_chat", explorer_chat_link: true } do %>
-    <span class="<%= "nav-history__item-title" if compact %>"><%= question %></span>
-    <span class="<%= compact ? "nav-history__preview" : "text-muted" %>"><%= compact ? "Rouvrir la conversation" : "· rouvrir" %></span>
+  <%= link_to book_chat_path(book, chat_id),
+        class: "graph-question",
+        data: {
+          turbo_frame: "explorer_chat",
+          explorer_chat_link: true
+        } do %>
+
+    <span><%= question %></span>
+    <span class="text-muted">· rouvrir</span>
+
   <% end %>
 <% else %>
-  <%= button_to book_chats_path(book), params: { question: question },
-                class: (compact ? "nav-history__link nav-history__button" : "graph-question"),
-                form: { data: { turbo_frame: "_top", explorer_ask: true } } do %>
-    <span class="<%= "nav-history__item-title" if compact %>"><%= question %></span>
-    <span class="<%= compact ? "nav-history__preview" : "text-muted" %>"><%= compact ? "Réponse conservée · la redemander" : "· déjà résolue" %></span>
+  <%= button_to book_chats_path(book),
+        params: { question: question },
+        class: "graph-question",
+        form: {
+          data: {
+            turbo_frame: "_top",
+            explorer_ask: true
+          }
+        } do %>
+
+    <i class="<%= icon %> entity-suggest__icon" aria-hidden="true"></i>
+    <span class="entity-suggest__text">
+      <span><%= question %></span>
+      <span class="text-muted">· rouvrir</span>
+    </span>
+    <i class="fa-solid fa-arrow-right entity-suggest__arrow" aria-hidden="true"></i>
+
+
   <% end %>
 <% end %>

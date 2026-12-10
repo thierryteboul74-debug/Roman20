@@ -2,9 +2,12 @@
     Rendu une seule fois par le layout et conservé d'une page à l'autre (data-turbo-permanent).
     Sa place suit l'activité (companion_controller.js) :
       - Chat : à côté de la dernière réponse (marge gauche ; sur petit écran, devant le nom de qui répond) ;
-      - ailleurs : en haut à droite (en bas à droite sur téléphone), toujours visible quel que soit le défilement.
+      - Explorer : dans l'en-tête du chat ; ailleurs : caché (l'aide est dans la barre latérale, « Besoin d'aide ? »).
     États (components/_companion.scss) : neutral, thinking (une réponse se prépare), confused (pas d'éléments
     dans le texte), joy (clic dans le graphe), surprise (une suite What If arrive), sleepy (longue inactivité).
+    Dessin « ligne claire » (V4 de la maquette) : un seul trait, comme une plume dans la marge, avec antenne
+    et oreilles. Les traits (classe companion__line, pathLength="1") se dessinent à la première apparition
+    de la session (classe is-drawing, posée par roman_guide_controller.js). L'antenne s'allume quand il réfléchit.
     Décoratif : ce qu'il exprime est déjà dit en toutes lettres à l'écran. %>
 <div id="companion" class="companion" data-turbo-permanent data-controller="companion"
      data-companion-no-answer-value="<%= Roman::Rag::Answerer::NO_ANSWER %>" aria-hidden="true">
@@ -39,21 +42,29 @@
       </radialGradient>
     </defs>
 
-    <ellipse class="companion__glow" cx="95" cy="83" rx="88" ry="70" fill="url(#avatar-glow)"/>
-    <%# Halo de réflexion : seulement pendant qu'une réponse se prépare %>
+    <ellipse class="companion__glow" cx="95" cy="86" rx="88" ry="70" fill="url(#avatar-glow)"/>
+    <%# Halo de réflexion : autour de la boule de l'antenne, seulement pendant qu'une réponse se prépare %>
     <g class="companion__halo">
-      <ellipse class="companion__halo-outer" cx="95" cy="-14" rx="42" ry="23" fill="url(#avatar-neural-outer)" filter="url(#avatar-blur-outer)"/>
-      <ellipse class="companion__halo-core" cx="95" cy="-14" rx="18" ry="10.5" fill="url(#avatar-neural-core)" filter="url(#avatar-blur-core)"/>
+      <ellipse class="companion__halo-outer" cx="95" cy="-6" rx="30" ry="22" fill="url(#avatar-neural-outer)" filter="url(#avatar-blur-outer)"/>
+      <ellipse class="companion__halo-core" cx="95" cy="-6" rx="13" ry="10" fill="url(#avatar-neural-core)" filter="url(#avatar-blur-core)"/>
     </g>
     <g class="companion__head">
-      <rect class="companion__shell" x="28" y="30" width="134" height="106" rx="44" ry="44"/>
-      <g class="companion__eyes">
-        <rect class="companion__eye companion__eye--left" x="69" y="63" width="16" height="34" rx="8"/>
-        <rect class="companion__eye companion__eye--right" x="105" y="63" width="16" height="34" rx="8"/>
-        <%# Yeux rieurs : seulement dans la joie %>
-        <path class="companion__arc" d="M 67 84 Q 77 66 87 84"/>
-        <path class="companion__arc" d="M 103 84 Q 113 66 123 84"/>
+      <%# Antenne : elle frétille quand Roman a quelque chose à montrer, sa boule s'allume quand il réfléchit %>
+      <g class="companion__antenna">
+        <line class="companion__line" x1="95" y1="36" x2="95" y2="6" pathLength="1"/>
+        <circle class="companion__bulb companion__line" cx="95" cy="-6" r="10" pathLength="1"/>
       </g>
+      <line class="companion__line" x1="12" y1="84" x2="30" y2="84" pathLength="1"/>
+      <line class="companion__line" x1="160" y1="84" x2="178" y2="84" pathLength="1"/>
+      <rect class="companion__shell companion__line" x="30" y="36" width="130" height="104" rx="32" ry="32" pathLength="1"/>
+      <g class="companion__eyes">
+        <circle class="companion__eye companion__eye--left" cx="70" cy="86" r="9"/>
+        <circle class="companion__eye companion__eye--right" cx="120" cy="86" r="9"/>
+        <%# Yeux rieurs : seulement dans la joie %>
+        <path class="companion__arc" d="M 58 90 Q 70 72 82 90"/>
+        <path class="companion__arc" d="M 108 90 Q 120 72 132 90"/>
+      </g>
+      <path class="companion__mouth companion__line" d="M 78 112 Q 95 124 112 112" pathLength="1"/>
     </g>
   </svg>
 </div>

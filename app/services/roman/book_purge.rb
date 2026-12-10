@@ -39,6 +39,8 @@ module Roman
         chunks: Chunk.where(corpus_version_id: corpus_version_ids).count,
         graph_versions: graph_versions.count,
         entities: Entity.where(graph_version_id: graph_version_ids).count,
+        character_profiles: CharacterProfile.where(graph_version_id: graph_version_ids).count,
+        narrative_events: NarrativeEvent.where(narrative_backbone_id: narrative_backbone_ids).count,
         pipeline_runs: pipeline_runs.count,
         llm_calls: llm_calls.count,
         pipeline_cost_usd: pipeline_spend_entries.where(status: "settled").sum(:actual_usd)
@@ -76,6 +78,7 @@ module Roman
     def corpus_version_ids = corpus_versions.select(:id)
     def graph_versions = GraphVersion.where(book_id: book.id)
     def graph_version_ids = graph_versions.select(:id)
+    def narrative_backbone_ids = NarrativeBackbone.where(book_id: book.id).select(:id)
     def pipeline_runs = PipelineRun.where(book_id: book.id)
     def llm_calls = LlmCall.where(pipeline_run_id: pipeline_runs.select(:id))
 
@@ -98,6 +101,13 @@ module Roman
       ExplorationEvent.where(book_id: book.id).delete_all
       AnswerRecord.where(book_id: book.id).delete_all # leurs usages partent en cascade
       book.chats.destroy_all # messages, sources, artefacts
+
+      # Narrative Backbone : il référence le graphe (entités), le corpus (chapitres, chunks), ses runs et ses appels LLM.
+      [NarrativeBranchPoint, NarrativeEvidence, NarrativeParticipant, NarrativeEvent].each do |model|
+        model.where(narrative_backbone_id: narrative_backbone_ids).delete_all
+      end
+      CharacterProfile.where(graph_version_id: graph_version_ids).delete_all
+      NarrativeBackbone.where(book_id: book.id).delete_all
 
       [RelationEvidence, EntityMention, EntityAlias, Relation, Entity, ChunkExtraction].each do |model|
         model.where(graph_version_id: graph_version_ids).delete_all

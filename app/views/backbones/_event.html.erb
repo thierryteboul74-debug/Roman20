@@ -1,0 +1,60 @@
+<%# Un événement du registre. Variables : event, by_key (clé stable -> événement), order ("narrative" ou "story") %>
+<% sources = event.sources %>
+<% evidence = event.narrative_evidences.min_by(&:start_char) %>
+<% target = by_key[sources["flashback"]] if sources["flashback"] %>
+<% place = sources["place"] if sources["place"].present? && event.narrative_participants.none? { |p| p.role == "location" } %>
+<div class="border rounded p-2 mb-2 small" id="<%= event.stable_key %>">
+  <div class="d-flex justify-content-between align-items-start gap-2 flex-wrap">
+    <div>
+      <span class="text-muted" title="<%= order == 'story' ? "rang dans l'histoire" : 'rang dans le récit' %>">
+        <%= order == "story" ? event.story_order : event.narrative_order %>.
+      </span>
+      <strong><%= event.title %></strong>
+      <% if order == "story" %><span class="text-muted">· <%= chapter_heading(event.chapter) %></span><% end %>
+    </div>
+    <div class="d-flex gap-2 align-items-center">
+      <span class="text-muted"><%= event_type_label(event.event_type) %></span>
+      <%= event_importance(event) %>
+      <%= event_status_badge(event) %>
+    </div>
+  </div>
+
+  <% if event.description.squish.delete_suffix(".") != event.title.squish.delete_suffix(".") %>
+    <div class="mt-1"><%= event.description %></div>
+  <% end %>
+  <% details = [(["Acteurs", event_participants(event)] if event.narrative_participants.any?),
+                (["Lieu (résumés)", place] if place),
+                (["Repère", event.story_time_label] if event.story_time_label.present?),
+                (["Noms absents du graphe", sources["unresolved"].join(", ")] if sources["unresolved"].present?)].compact %>
+  <% if details.any? %>
+    <div class="mt-1 text-muted">
+      <%= safe_join(details.map { |label, value| safe_join([tag.strong(label), " : ", value]) }, " · ") %>
+    </div>
+  <% end %>
+
+  <% if evidence %>
+    <div class="rds-quote mt-1">
+      <%= "Le texte dit : " if evidence.verdict == "contradicted" %>« <%= evidence.quote %> »
+      <%= link_to_source passage_pages(evidence.chunk) || "passage",
+                         book_passage_path(@book, evidence.chunk, event_evidence: evidence.id),
+                         class: "citation citation--S", title: "Voir le passage" %>
+    </div>
+  <% end %>
+  <% if sources["correction"].present? %>
+    <div class="mt-1"><strong>Corrigé par le texte.</strong> Version des résumés : « <%= sources.dig("correction", "title") %> »</div>
+  <% end %>
+  <% if target %>
+    <div class="mt-1"><strong>Analepse :</strong> raconté après
+      <%= link_to "« #{target.title} »", "##{target.stable_key}" %>, mais se produit avant.</div>
+  <% end %>
+  <% if sources["duplicates"].present? %>
+    <div class="mt-1 text-muted"><strong>Doublons fusionnés :</strong>
+      <%= sources["duplicates"].map { |d| "« #{d['title']} » (ch. #{d['chapter']})" }.join(" ; ") %></div>
+  <% end %>
+  <div class="mt-1 text-muted"><code><%= event.stable_key %></code>
+    · <%= Array(sources["origins"]).map { |o| { "macro" => "événement structurant", "episode" => "épisodes" }.fetch(o, o) }.join(" + ") %>
+    <% if sources["macro_title"].present? && sources["macro_title"] != event.title %>
+      · titre structurant : « <%= sources["macro_title"] %> »
+    <% end %>
+  </div>
+</div>

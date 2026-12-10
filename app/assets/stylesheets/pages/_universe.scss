@@ -338,11 +338,12 @@
     &__toggle {
       display: flex;
       flex-direction: column;
-      align-items: center;
+      align-items: flex-start;
       justify-content: center;
       gap: 0.25rem;
       width: fit-content;
-      margin: 0.75rem auto 0;
+      // Marge gauche négative = le padding : le texte « Lire la suite » démarre au bord du résumé, le fond du survol dépasse un peu
+      margin: 0.75rem 0 0 -1rem;
       padding: 0.35rem 1rem;
       border: none;
       border-radius: 8px;
@@ -493,6 +494,127 @@
     .universe-summary__toggle,
     .universe-summary__toggle i {
       transition: none;
+    }
+  }
+}
+
+// Historique : identification visuelle des catégories
+
+// ==================================================
+// Roman 2.0 — Historique des activités
+// ==================================================
+
+// Couleurs propres à chaque catégorie
+
+.activity-card {
+  &__kind {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    padding: 0.25rem 0.6rem;
+    border-radius: 6px;
+    font-weight: 600;
+
+    i {
+      margin-right: 0;
+    }
+  }
+
+  // Discussion
+  &--chat {
+    .activity-card__kind {
+      color: #63374e;
+      background: #eee0e7;
+    }
+
+    &:hover,
+    &:focus-within {
+      border-left-color: #63374e;
+    }
+  }
+
+  // Explorer
+  &--explorer {
+    .activity-card__kind {
+      color: #386b59;
+      background: #e1ede3;
+    }
+
+    &:hover,
+    &:focus-within {
+      border-left-color: #386b59;
+    }
+  }
+
+  // Et si...?
+  &--what-if {
+    .activity-card__kind {
+      color: #986327;
+      background: #f4e7cf;
+    }
+
+    &:hover,
+    &:focus-within {
+      border-left-color: #986327;
+    }
+  }
+
+  &__meta {
+    align-items: center;
+  }
+}
+
+// Aucun séparateur sous la dernière activité
+
+.activity-list {
+  border-bottom: none;
+
+  > .activity-card:last-child {
+    border-bottom: none;
+  }
+}
+
+
+// Historique : suppression des conversations
+
+.activity-card {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+
+  &__content {
+    flex: 1;
+    min-width: 0;
+  }
+
+  &__delete-form {
+    position: relative;
+    z-index: 2;
+    flex: none;
+    margin: 0;
+  }
+
+  &__delete {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 36px;
+    height: 36px;
+    padding: 0;
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+    color: $muted;
+    font-size: 0.9rem;
+    cursor: pointer;
+    transition: background 0.15s, color 0.15s;
+
+    @include focus-ring;
+
+    &:hover,
+    &:focus-visible {
+      background: rgba($danger-ink, 0.08);
+      color: $danger-ink;
     }
   }
 }

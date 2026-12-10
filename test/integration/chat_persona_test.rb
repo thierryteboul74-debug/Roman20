@@ -22,7 +22,7 @@ class ChatPersonaTest < ActionDispatch::IntegrationTest
   test "sélection persona : rangée titrée sous le titre du chat ; plus de thèmes « auteur » ni « personnage »" do
     get book_chat_path(@book, @chat)
     assert_select ".chat-app__header #chat_perspective", 0
-    assert_select ".chat-app__header + .chat-app__persona .persona-title", "Sélection persona"
+    assert_select ".chat-app__header + .chat-app__persona .persona-title", "Qui vous répond ?"
     assert_select ".chat-app__persona #chat_perspective .persona-switch"
     assert_select ".chat-suggest__themes", text: /Échanger avec/, count: 0
     assert_select ".chat-suggest__themes", /Découvrir l'histoire/
@@ -58,6 +58,37 @@ class ChatPersonaTest < ActionDispatch::IntegrationTest
     assert_equal({ "kind" => "author" }, @chat.reload.setup["persona"])
   end
 
+  # --- Explorer : chaque interlocuteur a sa conversation ------------------------------------------------------
+  def explorer_headers = turbo_stream_headers.merge("Turbo-Frame" => "explorer_chat")
+  test "explorer : changer d'interlocuteur ouvre une page blanche, puis reprend la conversation là où elle en était" do
+    @chat.messages.create!(role: "user", content: "Bonjour, narrateur")
+    patch persona_chat_path(@chat), params: { kind: "author" }, headers: explorer_headers
+    author_chat = @user.chats.find_by!("setup -> 'persona' ->> 'kind' = 'author'")
+    assert_redirected_to book_chat_path(@book, author_chat)
+    assert_not_equal @chat.id, author_chat.id
+    assert_empty author_chat.messages
+    assert_equal Chat::EXPLORER_ORIGIN, author_chat.setup["origin"]
+    assert_nil @chat.reload.setup["persona"]
+    author_chat.messages.create!(role: "user", content: "Pourquoi ce livre ?")
+    patch persona_chat_path(author_chat), params: { kind: "narrator" }, headers: explorer_headers
+    assert_redirected_to book_chat_path(@book, @chat)
+    patch persona_chat_path(@chat), params: { kind: "author" }, headers: explorer_headers
+    assert_redirected_to book_chat_path(@book, author_chat)
+  end
+  test "explorer : chaque personnage a sa conversation, et une page blanche est réutilisée" do
+    assert_no_difference -> { Chat.count } do
+      patch persona_chat_path(@chat), params: { kind: "character", entity_id: @data[:passepartout].id }, headers: explorer_headers
+    end
+    assert_redirected_to book_chat_path(@book, @chat)
+    assert_equal "Passepartout", @chat.reload.setup.dig("persona", "name")
+    @chat.messages.create!(role: "user", content: "Bonjour")
+    patch persona_chat_path(@chat), params: { kind: "character", entity_id: @data[:fogg].id }, headers: explorer_headers
+    fogg_chat = @user.chats.find_by!("setup -> 'persona' ->> 'entity_id' = ?", @data[:fogg].id.to_s)
+    assert_not_equal @chat.id, fogg_chat.id
+    patch persona_chat_path(fogg_chat), params: { kind: "character", entity_id: @data[:passepartout].id }, headers: explorer_headers
+    assert_redirected_to book_chat_path(@book, @chat)
+  end
+
   test "persona invalide ou histoire alternative : refusé" do
     patch persona_chat_path(@chat), params: { kind: "assistant" }, headers: turbo_stream_headers
     assert_response :unprocessable_entity
@@ -68,8 +99,12 @@ class ChatPersonaTest < ActionDispatch::IntegrationTest
     alternative = Chat.create!(book: @book, user: @user, title: "Et si", mode: "alternative", alteration_type: "evenement")
     patch persona_chat_path(alternative), params: { kind: "author" }, headers: turbo_stream_headers
     assert_response :unprocessable_entity
+    # Histoire alternative : pas de persona, mais ce qui change (mêmes boutons) et l'anti-spoiler
     get book_chat_path(@book, alternative)
-    assert_select "#chat_perspective", count: 0
+    assert_select ".chat-app__persona .persona-title", "Qu'est-ce qui change ?"
+    assert_select "#chat_perspective form[action=?]", persona_chat_path(alternative), count: 0
+    assert_select "#chat_perspective .persona-switch__option.is-active", text: /Un événement/
+    assert_select "#chat_perspective .spoiler-guard"
   end
 
   test "marque-page depuis le chat : paramètre lecteur/livre, anti-spoiler activé pour la conversation" do

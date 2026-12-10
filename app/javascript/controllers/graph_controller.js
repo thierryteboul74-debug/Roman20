@@ -1,8 +1,10 @@
 import { Controller } from "@hotwired/stimulus"
 
-// Roman 2.0 : dessin et navigation du graphe d'un livre (SVG, disposition calculée par d3-force).
+// Roman 2.0 : dessin et navigation du graphe d'un livre (SVG, disposition concentrique calculée par d3-force :
+// les entités les plus mentionnées au centre, les autres en périphérie).
 //  - vue initiale : entités les plus mentionnées, liens les plus sûrs entre elles (API JSON) ;
-//  - clic : fiche de l'entité, rendue par Rails dans le turbo-frame « entity_sheet » ;
+//  - clic : fiche de l'entité, rendue par Rails dans le turbo-frame « entity_sheet », sous la carte (classe has-entity) ;
+//  - « Le récit » (résumé des chapitres choisis) : turbo-frame « story_sheet », dans la zone d'information ;
 //  - « Développer » ou double-clic : ajoute les voisins contenus dans la fiche (data-neighbours) ;
 //  - types, nombre d'entités et chapitres (book_strip_controller.js) : le graphe est rechargé ;
 //  - carte du lecteur (exploration_controller.js) : entités visitées, à découvrir, liens parcourus, fil d'Ariane ;
@@ -19,9 +21,18 @@ const DENSE = 80
 const TRAIL_KEY = "roman.explorationShown" // « Mon parcours sur la carte » (exploration_controller.js)
 const MAX_PER_TYPE = 100  // entités d'un type sur la carte (Roman::GraphExplorer::MAX_PER_TYPE)         // au-delà, seuls les noms des grandes entités sont affichés
 
+const RING_GAP = 150      // px entre deux cercles de la disposition concentrique
+const RING_FIRST = 6      // places sur le premier cercle autour du centre ; chaque cercle suivant en offre autant de plus
+
 const radius = (node) => 6 + Math.sqrt(node.mentions || 1) * 1.1
+// Forme et taille de chaque type d'élément : un rond (personnage), un losange (lieu), un carré arrondi (organisation),
+// un triangle (objet), un hexagone (autre). Le facteur agrandit les formes qui paraissent plus petites qu'un rond.
+const SHAPE_SCALE = { location: 1.35, organization: 1.05, object: 1.25, other: 1.15 }
 const clamp = (value, min, max) => Math.min(max, Math.max(min, value))
 const plural = (count, word) => `${count} ${word}${count > 1 ? "s" : ""}`
+// Comparaison de noms sans accents ni casse : « eleonore » trouve « Éléonore »
+const normalize = (text) => text.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase()
+const SEARCH_RESULTS = 8  // entités proposées par la recherche sur la carte
 
 function svg(name, attributes = {}, parent = null) {
   const element = document.createElementNS(SVG, name)
@@ -31,12 +42,13 @@ function svg(name, attributes = {}, parent = null) {
 }
 
 export default class extends Controller {
-  static targets = ["svg", "world", "edges", "nodes", "status", "sheet", "entity", "story", "focus", "trail",
-                    "count", "range", "typeToggle", "linkCount", "expander", "trailSwitch"]
+  static targets = ["svg", "world", "edges", "nodes", "status", "sheet", "storySheet", "entity", "story", "focus", "trail",
+                    "count", "range", "typeToggle", "linkCount", "expander", "trailSwitch", "toast", "talkForm",
+                    "search", "searchResults"]
   static values = {
     dataUrl: String, entityUrl: String, factUrl: String, storyUrl: String,
-    counts: { type: Object, default: { character: 20, location: 15 } }, // entités affichées par type
-    edgeCount: { type: Number, default: 40 },
+    counts: { type: Object, default: { character: 10, location: 5 } }, // entités affichées par type
+    edgeCount: { type: Number, default: 10 },
     minConfidence: { type: Number, default: 60 },
     expandLimit: { type: Number, default: 15 }, // voisins proposés par « Afficher ses liens » (la fiche en liste 6)
     focus: Object // entités et relations d'une réponse du chat, mises en évidence
@@ -111,7 +123,7 @@ export default class extends Controller {
   // Types affichés sur la carte (au moins une entité demandée)
   get types() {
     return this.typeToggleTargets
-      .filter((toggle) => toggle.getAttribute("aria-pressed") === "true"
+      .filter((toggle) => toggle.checked
         && Number(this.countTargets.find((range) => range.dataset.type === toggle.dataset.type)?.value) > 0)
       .map((toggle) => toggle.dataset.type)
   }
@@ -207,18 +219,48 @@ export default class extends Controller {
     this.simulate(alpha)
   }
 
+  // La forme du nœud (classe graph-node__dot : les couleurs viennent de _explorer_node_shapes.scss)
+  buildShape(type, size, parent) {
+    const reach = size * (SHAPE_SCALE[type] || 1) // demi-largeur de la forme
+    const points = (list) => list.map(([x, y]) => `${x},${y}`).join(" ")
+    const attributes = { class: "graph-node__dot" }
+    switch (type) {
+      case "location":
+        return svg("polygon", { ...attributes, points: points([[0, -reach], [reach, 0], [0, reach], [-reach, 0]]) }, parent)
+      case "organization":
+        return svg("rect", { ...attributes, x: -reach, y: -reach, width: reach * 2, height: reach * 2, rx: reach * 0.3 }, parent)
+      case "object":
+        return svg("polygon", { ...attributes, points: points([[0, -reach], [reach, reach * 0.8], [-reach, reach * 0.8]]) }, parent)
+      case "other":
+        return svg("polygon", { ...attributes, points: points([0, 1, 2, 3, 4, 5].map((i) =>
+          [Math.cos(Math.PI / 3 * i) * reach, Math.sin(Math.PI / 3 * i) * reach])) }, parent)
+      default:
+        return svg("circle", { ...attributes, r: size }, parent)
+    }
+  }
+
   buildNode(node) {
     const size = radius(node)
+    const reach = size * (SHAPE_SCALE[node.type] || 1)
     const group = svg("g", { class: `graph-node graph-node--${node.type}`, tabindex: 0, role: "button",
                              "aria-label": node.name, "data-id": node.id }, this.nodesTarget)
     group.classList.toggle("is-large", size > 14)
-    svg("circle", { class: "graph-node__ring", r: size + 5 }, group)
-    svg("circle", { class: "graph-node__dot", r: size }, group)
-    svg("text", { y: size + 13, "text-anchor": "middle" }, group).textContent = node.name
-    svg("text", { class: "graph-node__step", x: -size - 3, y: -size + 2, "text-anchor": "end" }, group)
-    const pin = svg("g", { class: "graph-node__pin", transform: `translate(${size * 0.8},${-size * 0.8})` }, group)
+    svg("circle", { class: "graph-node__ring", r: reach + 5 }, group)
+    this.buildShape(node.type, size, group)
+    svg("text", { y: reach + 13, "text-anchor": "middle" }, group).textContent = node.name
+    svg("text", { class: "graph-node__step", x: -reach - 3, y: -reach + 2, "text-anchor": "end" }, group)
+    const pin = svg("g", { class: "graph-node__pin", transform: `translate(${reach * 0.8},${-reach * 0.8})` }, group)
     svg("circle", { r: 8 }, pin)
-    svg("text", { y: 4, "text-anchor": "middle" }, pin).textContent = "?"
+    if (node.type === "character") {
+      // Bulle de chat, visible seulement si le lecteur a déjà parlé à ce personnage (classe is-talked) : elle ouvre
+      // sa conversation (talkTo)
+      pin.classList.add("graph-node__pin--talk")
+      svg("circle", { r: 10 }, pin)
+      svg("text", { y: 0, "text-anchor": "middle" }, pin).textContent = "\uf4ad"
+      svg("title", {}, pin).textContent = `Parler avec ${node.name}`
+    } else {
+      svg("text", { y: 4, "text-anchor": "middle" }, pin).textContent = "?"
+    }
     return group
   }
 
@@ -232,16 +274,39 @@ export default class extends Controller {
     pair.text.textContent = [...pair.labels].join(" · ")
   }
 
+  // Disposition concentrique : l'entité la plus mentionnée au centre, puis des cercles de moins en moins
+  // importants vers la périphérie (premier cercle : RING_FIRST places, chaque cercle suivant RING_FIRST de plus).
+  // Les liens rapprochent doucement les entités liées sur leur cercle, sans les en faire sortir.
+  assignRings() {
+    const ranked = [...this.nodes.values()].sort((a, b) => (b.mentions || 0) - (a.mentions || 0) || a.id - b.id)
+    let ring = 0
+    let left = 1
+    ranked.forEach((node) => {
+      if (left === 0) { ring += 1; left = RING_FIRST * ring }
+      node.ring = ring
+      left -= 1
+    })
+    this.rings = ring
+    this.drawRings()
+  }
+
+  // Cercles très discrets sous la carte : ils donnent la clé de lecture (au centre, l'essentiel)
+  drawRings() {
+    this.ringsGroup ||= svg("g", { class: "graph-rings", "aria-hidden": "true" })
+    if (!this.ringsGroup.isConnected) this.worldTarget.prepend(this.ringsGroup)
+    this.ringsGroup.replaceChildren()
+    for (let ring = 1; ring <= this.rings; ring++) svg("circle", { r: ring * RING_GAP }, this.ringsGroup)
+  }
+
   simulate(alpha) {
-    const { forceSimulation, forceLink, forceManyBody, forceCollide, forceX, forceY } = this.d3
+    const { forceSimulation, forceLink, forceManyBody, forceCollide, forceRadial } = this.d3
     this.simulation?.stop()
+    this.assignRings()
     const links = this.pairs.map(({ source, target }) => ({ source, target }))
     this.simulation = forceSimulation([...this.nodes.values()])
-      .force("link", forceLink(links).distance(140).strength(0.25))
-      .force("charge", forceManyBody().strength(-320))
-      // Rappel doux vers le centre : les entités sans lien ne s'éloignent pas hors de l'écran
-      .force("x", forceX(0).strength(0.07))
-      .force("y", forceY(0).strength(0.07))
+      .force("link", forceLink(links).distance(RING_GAP).strength(0.05))
+      .force("charge", forceManyBody().strength(-180).distanceMax(RING_GAP * 2))
+      .force("radial", forceRadial((node) => node.ring * RING_GAP, 0, 0).strength((node) => node.ring === 0 ? 1 : 0.8))
       .force("collide", forceCollide((node) => radius(node) + 22))
       .alpha(alpha)
       .alphaDecay(0.045)
@@ -288,18 +353,95 @@ export default class extends Controller {
 
   // ---------- Carte du lecteur ----------
 
-  // Interrupteur « Mon parcours » posé sur la carte : même choix que celui retenu par exploration_controller.js
-  trailSwitchTargetConnected(input) {
-    try { input.checked = localStorage.getItem(TRAIL_KEY) === "1" } catch (_) { input.checked = false }
+  // Bouton « Mon parcours » posé sur la carte : même choix que celui retenu par exploration_controller.js ;
+  // enfoncé (aria-pressed) quand le parcours est montré
+  trailSwitchTargetConnected(button) {
+    let shown = false
+    try { shown = localStorage.getItem(TRAIL_KEY) === "1" } catch (_) { /* stockage indisponible */ }
+    button.setAttribute("aria-pressed", shown)
   }
 
-  toggleTrail({ target }) {
-    try { localStorage.setItem(TRAIL_KEY, target.checked ? "1" : "0") } catch (_) { /* stockage indisponible */ }
-    this.dispatch("trail", { detail: { shown: target.checked } })
+  toggleTrail({ currentTarget }) {
+    const shown = currentTarget.getAttribute("aria-pressed") !== "true"
+    currentTarget.setAttribute("aria-pressed", shown)
+    try { localStorage.setItem(TRAIL_KEY, shown ? "1" : "0") } catch (_) { /* stockage indisponible */ }
+    this.dispatch("trail", { detail: { shown } })
+    this.announce(shown ? "Mon parcours : les éléments déjà consultés sont entourés" : "Mon parcours masqué")
   }
 
-  showMap({ detail: { map } }) {
+  // Message discret au bas de la carte : il apparaît en glissant, reste 2,2 secondes, puis s'efface
+  announce(text) {
+    if (!this.hasToastTarget) return
+    this.toastTarget.textContent = text
+    this.toastTarget.classList.add("is-shown")
+    clearTimeout(this.toastTimer)
+    this.toastTimer = setTimeout(() => this.toastTarget.classList.remove("is-shown"), 2200)
+  }
+
+  // Bulle de chat d'un nœud : sa fiche s'ouvre, puis le personnage répond dans le chat
+  talkTo(id) {
+    this.open(id)
+    this.talk()
+  }
+
+  // « Parler avec… » (fiche d'un personnage, ou bulle du nœud) : chaque personnage a sa propre conversation. Elle
+  // s'ouvre dans le chat (ChatsController#create la retrouve ou la crée), puis le chat s'allume
+  talk() {
+    window.dispatchEvent(new Event("explorer-chat:open"))
+    const chat = document.querySelector(".explorer__chat")
+    const node = this.nodes.get(Number(this.selected))
+    if (!chat || !node || node.type !== "character" || !this.hasTalkFormTarget) return
+    // Sa conversation est déjà ouverte : rien à recharger
+    if (chat.querySelector("#message_form")?.dataset.personaEntityId === String(node.id)) return this.callChat(chat)
+    const frame = chat.querySelector("turbo-frame#explorer_chat")
+    frame?.addEventListener("turbo:frame-load", () => this.callChat(document.querySelector(".explorer__chat")), { once: true })
+    this.talkFormTarget.querySelector('input[name="entity_id"]').value = node.id
+    this.talkFormTarget.requestSubmit()
+  }
+
+  // Le chat s'allume un court instant et le curseur se place dans le champ
+  callChat(chat) {
+    if (!chat) return
+    chat.classList.remove("is-called")
+    void chat.offsetWidth // relance l'animation si elle tournait encore
+    chat.classList.add("is-called")
+    clearTimeout(this.calling)
+    this.calling = setTimeout(() => chat.classList.remove("is-called"), 1800)
+    setTimeout(() => chat.querySelector("#message_form textarea:not([disabled])")?.focus(), 50)
+  }
+
+  // « Et si… ? » (fiche, en-tête) : le chat s'ouvre sur son onglet « Et si… ? », l'élément choisi en point de départ
+  // (le champ s'ouvre pré-rempli : « Et si Phileas Fogg »)
+  whatIf() {
+    window.dispatchEvent(new Event("explorer-chat:open"))
+    const chat = document.querySelector(".explorer__chat")
+    if (!chat) return
+    const node = this.nodes.get(Number(this.selected))
+    const text = node ? `Et si ${node.name} ` : ""
+    const form = chat.querySelector("form.explorer-chat__tab-form") // onglet « Et si… ? » pas encore ouvert
+    if (form) {
+      form.querySelector('input[name="question"]')?.remove()
+      if (text) form.insertAdjacentHTML("beforeend", '<input type="hidden" name="question">')
+      if (text) form.querySelector('input[name="question"]').value = text
+      form.requestSubmit()
+    } else {
+      const field = chat.querySelector("#message_form textarea:not([disabled])")
+      if (field && text) field.value = text
+      field?.focus()
+    }
+  }
+
+   showMap({ detail: { map, talked } }) {
+    this.talked = new Set(talked || []) // personnages à qui le lecteur a déjà parlé : ils ont leur bulle de chat, même sans « Mon parcours »
     this.map = map && map.visited.length > 0 ? map : null // rien à montrer tant que rien n'est exploré
+    this.paintMap()
+  }
+
+  // Une réponse vient de se terminer : le personnage de cette conversation reçoit sa bulle de chat
+  markTalked() {
+    const id = Number(document.querySelector(".explorer__chat #message_form")?.dataset.personaEntityId)
+    if (!id) return
+    this.talked = (this.talked || new Set()).add(id)
     this.paintMap()
   }
 
@@ -315,6 +457,7 @@ export default class extends Controller {
       element.classList.toggle("is-frontier", frontier.has(id))
       element.classList.toggle("is-unseen", this.map !== null && !visited.has(id))
       element.classList.toggle("is-asked", visited.get(id)?.questions > 0)
+      element.classList.toggle("is-talked", Boolean(this.talked?.has(id)))
       element.querySelector(".graph-node__step").textContent =
         steps.filter((step) => step.id === id).map((step) => step.step).slice(-2).join(", ")
     })
@@ -323,7 +466,8 @@ export default class extends Controller {
       const count = Math.max(0, ...ids.map((id) => passes.get(id) || 0))
       element.classList.toggle("is-trod", count > 0)
       element.classList.toggle("is-unseen", this.map !== null && count === 0)
-      lines[0].setAttribute("stroke-width", count > 0 ? Math.min(4, 1.8 + 0.6 * count) : Math.min(2.2, 0.45 + 0.35 * ids.length))
+      // Épaisseur = taille des points du pointillé : assez pour les voir, sans alourdir
+      lines[0].setAttribute("stroke-width", count > 0 ? Math.min(3.5, 2 + 0.5 * count) : Math.min(2.4, 1.6 + 0.3 * (ids.length - 1)))
     })
     this.trail = steps.length > 1 ? steps.map((step) => this.nodes.get(step.id)) : []
     this.trailTarget.setAttribute("points", this.trail.map((node) => `${node.x},${node.y}`).join(" "))
@@ -366,9 +510,8 @@ export default class extends Controller {
     })
     this.typeToggleTargets.forEach((toggle) => {
       if (toggle.dataset.initialized === "true") return
-      const enabled = Number(this.countsValue[toggle.dataset.type] || 0) > 0
-      toggle.setAttribute("aria-pressed", String(enabled))
-      toggle.closest(".graph-filters__type").dataset.enabled = String(enabled)
+      toggle.checked = Number(this.countsValue[toggle.dataset.type] || 0) > 0
+      toggle.closest(".graph-filters__type").dataset.enabled = String(toggle.checked)
       toggle.dataset.initialized = "true"
     })
     this.rangeTargets.forEach((range) => {
@@ -381,10 +524,9 @@ export default class extends Controller {
     const counts = new Map()
     this.nodes.forEach(({ type }) => counts.set(type, (counts.get(type) || 0) + 1))
     this.typeToggleTargets.forEach((toggle) => {
-      const active = toggle.getAttribute("aria-pressed") === "true"
-      const count = active ? counts.get(toggle.dataset.type) || 0 : 0
-      toggle.querySelector("[data-active-count]").textContent = count
-      toggle.setAttribute("aria-label", `${active ? "Masquer" : "Afficher"} les ${toggle.dataset.label.toLowerCase()} (${count} nœuds visibles)`)
+      const count = toggle.checked ? counts.get(toggle.dataset.type) || 0 : 0
+      toggle.closest(".graph-filters__type").querySelector("[data-active-count]").textContent = count
+      toggle.setAttribute("aria-label", `Afficher les ${toggle.dataset.label.toLowerCase()} (${count} nœuds visibles)`)
     })
   }
 
@@ -409,10 +551,9 @@ export default class extends Controller {
     this.reloadSoon()
   }
 
+  // Case à cocher d'un type : seule commande qui l'active ou le masque
   filterType({ currentTarget: toggle }) {
-    const enabled = toggle.getAttribute("aria-pressed") !== "true"
-    toggle.setAttribute("aria-pressed", String(enabled))
-    toggle.closest(".graph-filters__type").dataset.enabled = String(enabled)
+    toggle.closest(".graph-filters__type").dataset.enabled = String(toggle.checked)
     this.showActiveCounts()
     this.reloadSoon()
   }
@@ -427,32 +568,28 @@ export default class extends Controller {
   }
 
   // Chapitres choisis sur la frise (ou sur la présence d'une fiche) : la carte se recharge, la zone d'information
-  // montre leur résumé
+  // montre leur résumé ; la fiche ouverte reste, rechargée pour ces chapitres si l'entité y figure (load)
   changeChapters({ detail }) {
     this.chapters = detail
     this.reloadSoon()
-    if (this.selected !== null) {
-      this.selected = null
-      this.expandWhenLoaded = false
-      this.highlight()
-    }
     this.showStory()
   }
 
   // « Le récit » : synopsis (livre entier), résumé du chapitre ou des chapitres choisis. Marque-page actif : jamais
   // au-delà du dernier chapitre lu (StoriesController)
   showStory() {
-    if (this.selected !== null) return
     const query = new URLSearchParams()
     if (this.chapters) {
       query.set("from", this.chapters.from)
       query.set("to", this.chapters.to)
     }
-    if (this.element.querySelector("[data-book-strip-target=bookmark]")?.getAttribute("aria-pressed") === "true") {
-      query.set("bookmark", "1")
-    }
+    if (this.bookmarkActive()) query.set("bookmark", "1")
     const url = `${this.storyUrlValue}?${query}`
-    if (this.sheetTarget.getAttribute("src") !== url) this.sheetTarget.src = url
+    if (this.storySheetTarget.getAttribute("src") !== url) this.storySheetTarget.src = url
+  }
+
+  bookmarkActive() {
+    return this.element.querySelector("[data-book-strip-target=bookmark]")?.getAttribute("aria-pressed") === "true"
   }
 
   reloadSoon() {
@@ -479,6 +616,101 @@ export default class extends Controller {
     this.load()
   }
 
+  // ---------- Recherche sur la carte ----------
+
+  // Entités dessinées dont le nom contient la saisie (sans tenir compte des accents ni de la casse) : les noms qui
+  // commencent par la saisie d'abord, puis les plus mentionnées. Seules les entités de la carte sont cherchées :
+  // elle respecte déjà les filtres, les chapitres choisis et le marque-page.
+  search() {
+    const query = normalize(this.searchTarget.value.trim())
+    if (!query) return this.closeSearch()
+    this.searchMatches = [...this.nodes.values()]
+      .map((node) => ({ node, name: normalize(node.name) }))
+      .filter(({ name }) => name.includes(query))
+      .sort((a, b) => (b.name.startsWith(query) - a.name.startsWith(query)) || (b.node.mentions || 0) - (a.node.mentions || 0))
+      .slice(0, SEARCH_RESULTS)
+      .map(({ node }) => node)
+    this.searchIndex = 0
+    this.showSearchResults()
+  }
+
+  showSearchResults() {
+    const list = this.searchResultsTarget
+    list.replaceChildren(...this.searchMatches.map((node, index) => {
+      const item = document.createElement("li")
+      item.id = `graph_search_option_${index}`
+      item.className = "graph-search__option"
+      item.setAttribute("role", "option")
+      item.setAttribute("aria-selected", String(index === this.searchIndex))
+      const dot = document.createElement("span")
+      dot.className = `entity-dot entity-dot--${node.type}`
+      dot.setAttribute("aria-hidden", "true")
+      item.append(dot, node.name)
+      // mousedown : le champ garde le focus (pas de blur qui fermerait la liste avant le clic)
+      item.addEventListener("mousedown", (event) => event.preventDefault())
+      item.addEventListener("click", () => this.chooseSearch(node))
+      return item
+    }))
+    if (this.searchMatches.length === 0) {
+      const empty = document.createElement("li")
+      empty.className = "graph-search__empty"
+      empty.textContent = "Aucune entité de ce nom sur la carte"
+      list.append(empty)
+    }
+    list.hidden = false
+    this.searchTarget.setAttribute("aria-expanded", "true")
+    if (this.searchMatches.length) this.searchTarget.setAttribute("aria-activedescendant", `graph_search_option_${this.searchIndex}`)
+    else this.searchTarget.removeAttribute("aria-activedescendant")
+  }
+
+  searchKey(event) {
+    const count = this.searchMatches?.length || 0
+    if (event.key === "Escape") {
+      this.searchTarget.value = ""
+      return this.closeSearch()
+    }
+    if (count === 0 || this.searchResultsTarget.hidden) return
+    if (["ArrowDown", "ArrowUp"].includes(event.key)) {
+      event.preventDefault()
+      this.searchIndex = (this.searchIndex + (event.key === "ArrowDown" ? 1 : count - 1)) % count
+      this.showSearchResults()
+    } else if (event.key === "Enter") {
+      event.preventDefault()
+      this.chooseSearch(this.searchMatches[this.searchIndex])
+    }
+  }
+
+  closeSearchSoon() {
+    setTimeout(() => this.closeSearch(), 150)
+  }
+
+  closeSearch() {
+    this.searchMatches = []
+    this.searchResultsTarget.hidden = true
+    this.searchResultsTarget.replaceChildren()
+    this.searchTarget.setAttribute("aria-expanded", "false")
+    this.searchTarget.removeAttribute("aria-activedescendant")
+  }
+
+  // Entité choisie : sa fiche s'ouvre (geste enregistré dans le parcours), la carte se centre sur elle et la signale
+  chooseSearch(node) {
+    if (!this.nodes.has(node.id)) return this.closeSearch() // carte rechargée entre-temps
+    this.closeSearch()
+    this.searchTarget.value = ""
+    this.searchTarget.blur()
+    this.open(node.id)
+    this.centerOn(node)
+  }
+
+  centerOn(node) {
+    const k = clamp(Math.max(this.view.k, 1.1), MIN_ZOOM, 3)
+    this.autoFit = false
+    this.view = { k, x: -node.x * k, y: -node.y * k }
+    this.applyView()
+    node.element.classList.add("is-new")
+    setTimeout(() => node.element.classList.remove("is-new"), 2000)
+  }
+
   // ---------- Fiche de l'entité ----------
 
   // Geste du lecteur : enregistré dans son parcours (un double-clic l'est par expand)
@@ -497,6 +729,9 @@ export default class extends Controller {
     // Voisins de tous types : « Afficher ses liens » peut faire apparaître un lieu ou une organisation masqués
     const query = new URLSearchParams({ min_confidence: this.minConfidenceValue,
                                         limit: this.expandLimitValue, ...this.chapterParams })
+    // Marque-page actif : la fiche d'un personnage ne dévoile rien au-delà du dernier chapitre lu (EntitiesController)
+    if (this.bookmarkActive()) query.set("bookmark", "1")
+    this.element.classList.add("has-entity")
     this.sheetTarget.src = `${this.entityUrlValue.replace("ENTITY_ID", id)}?${query}`
   }
 
@@ -505,9 +740,18 @@ export default class extends Controller {
     if (this.selected === null) return this.close() // fermée entre-temps
     this.sheetTarget.scrollTop = 0
     this.showExpander()
+    this.scrollToSheet()
     if (!this.expandWhenLoaded || Number(sheet.dataset.entityId) !== this.selected) return
     this.expandWhenLoaded = false
     this.expand()
+  }
+
+  // Téléphone et tablette : la fiche s'ouvre sous la carte, hors de l'écran ; la page défile jusqu'à elle
+  scrollToSheet() {
+    if (this.expandWhenLoaded) return // « Afficher ses liens » : on reste sur la carte
+    if (!window.matchMedia("(max-width: 991.98px)").matches) return
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    this.sheetTarget.closest(".explorer__entity")?.scrollIntoView({ behavior: reduced ? "auto" : "smooth", block: "start" })
   }
 
   // Ce que « Afficher ses liens » ajouterait : entités absentes de la carte, liens pas encore dessinés
@@ -573,15 +817,17 @@ export default class extends Controller {
   }
 
   storyTargetConnected() {
-    this.sheetTarget.scrollTop = 0
+    this.storySheetTarget.scrollTop = 0
   }
 
-  // Fiche fermée : la zone d'information revient au récit
+  // Fiche fermée : sa zone, sous la carte, se libère
   close() {
     this.selected = null
     this.expandWhenLoaded = false
     this.highlight()
-    this.showStory()
+    this.element.classList.remove("has-entity")
+    this.sheetTarget.removeAttribute("src")
+    this.sheetTarget.replaceChildren()
   }
 
   // Réponse sans la fiche attendue (session expirée, graphe retiré) : on affiche la page reçue
@@ -606,11 +852,21 @@ export default class extends Controller {
   grab(event) {
     if (event.button !== 0) return
     this.svgTarget.setPointerCapture(event.pointerId)
-    this.pointer = { node: this.nodeAt(event), relationId: event.target.closest(".graph-edge")?.dataset.relationId, startX: event.clientX, startY: event.clientY,
+    // Deux doigts : pincer pour zoomer (pinchMove) ; le geste à un doigt est abandonné
+    this.touches ||= new Map()
+    this.touches.set(event.pointerId, { x: event.clientX, y: event.clientY })
+    if (this.touches.size === 2) {
+      this.pointer = null
+      this.pinchDistance = this.touchesDistance()
+      return
+    }
+    this.pointer = { node: this.nodeAt(event), talk: Boolean(event.target.closest(".graph-node__pin--talk")), relationId: event.target.closest(".graph-edge")?.dataset.relationId, startX: event.clientX, startY: event.clientY,
                      viewX: this.view.x, viewY: this.view.y, moved: false }
   }
 
   drag(event) {
+    if (this.touches?.has(event.pointerId)) this.touches.set(event.pointerId, { x: event.clientX, y: event.clientY })
+    if (this.pinchDistance) return this.pinchMove()
     const pointer = this.pointer
     if (!pointer) return
     const dx = event.clientX - pointer.startX
@@ -630,7 +886,28 @@ export default class extends Controller {
     }
   }
 
+  // Pincer : l'écart entre les deux doigts donne le zoom, autour du milieu des deux doigts
+  pinchMove() {
+    if (this.touches.size !== 2) return
+    const [a, b] = [...this.touches.values()]
+    const distance = this.touchesDistance()
+    const box = this.svgTarget.getBoundingClientRect()
+    this.zoomBy(distance / this.pinchDistance, (a.x + b.x) / 2 - box.left - box.width / 2, (a.y + b.y) / 2 - box.top - box.height / 2)
+    this.pinchDistance = distance
+  }
+
+  touchesDistance() {
+    const [a, b] = [...this.touches.values()]
+    return Math.max(1, Math.hypot(a.x - b.x, a.y - b.y))
+  }
+
   release(event) {
+    this.touches?.delete(event.pointerId)
+    if (this.pinchDistance) { // fin d'un pincement : aucun clic sur un nœud
+      if (this.touches.size < 2) this.pinchDistance = 0
+      this.pointer = null
+      return
+    }
     const pointer = this.pointer
     this.pointer = null
     if (!pointer) return
@@ -640,6 +917,8 @@ export default class extends Controller {
       return // geste interrompu par le navigateur
     } else if (pointer.relationId) {
       this.openLink(Number(pointer.relationId))
+    } else if (pointer.node && pointer.talk) {
+      this.talkTo(pointer.node.id) // la bulle de chat du nœud
     } else if (pointer.node) {
       const again = this.lastClick?.id === pointer.node.id && event.timeStamp - this.lastClick.at < DOUBLE_CLICK_MS
       this.lastClick = again ? null : { id: pointer.node.id, at: event.timeStamp }
@@ -689,9 +968,15 @@ export default class extends Controller {
     const xs = nodes.map((node) => node.x)
     const ys = nodes.map((node) => node.y)
     const [left, right, top, bottom] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)]
+    // L'en-tête posé sur la carte (titre, « Mon parcours ») et les boutons de zoom en masquent le haut et le bas :
+    // on cadre entre les deux
+    const header = this.element.querySelector(".graph__overlay--start")
+    const zoom = this.element.querySelector(".graph__overlay--bottom")
+    const above = header ? header.offsetTop + header.offsetHeight : 0
+    const below = zoom ? this.svgTarget.clientHeight - zoom.offsetTop : 0
     const k = clamp(Math.min(this.svgTarget.clientWidth / (right - left + 160),
-                             this.svgTarget.clientHeight / (bottom - top + 120)), MIN_ZOOM, 1.6)
-    this.view = { k, x: -((left + right) / 2) * k, y: -((top + bottom) / 2) * k }
+                             (this.svgTarget.clientHeight - above - below) / (bottom - top + 60)), MIN_ZOOM, 1.6)
+    this.view = { k, x: -((left + right) / 2) * k, y: -((top + bottom) / 2) * k + (above - below) / 2 }
     this.applyView()
   }
 

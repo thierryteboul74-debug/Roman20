@@ -5,7 +5,8 @@ export default class extends Controller {
   static targets = [
     "item",
     "title",
-    "meta",
+    "author",
+    "themes",
     "previousButton",
     "nextButton"
   ]
@@ -195,7 +196,8 @@ export default class extends Controller {
     const current = this.itemTargets[this.index]
 
     this.titleTarget.textContent = current.dataset.title
-    this.metaTarget.textContent = current.dataset.meta
+    this.authorTarget.textContent = current.dataset.author
+    this.themesTarget.textContent = current.dataset.themes
 
     // Les flèches restent actives grâce à la rotation infinie
     this.previousButtonTarget.disabled = count <= 1

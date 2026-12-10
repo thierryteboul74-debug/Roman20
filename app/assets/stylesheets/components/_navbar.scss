@@ -1,23 +1,28 @@
-// Navigation : colonne latérale gauche quand on est connecté (barre du haut sur téléphone),
-// barre du haut avec le seul logo sinon.
-// Le HTML est dans app/views/shared/_navbar.html.erb, la mise en page dans layouts/application.html.erb
+// Navigation : colonne latérale gauche quand on est connecté,
+// tiroir latéral sur téléphone, barre du haut avec le seul logo sinon.
+// Le HTML est dans app/views/shared/_navbar.html.erb,
+// la mise en page dans layouts/application.html.erb
 
-$sidebar-width: var(--sidebar-width, 240px); // largeur réglable à la souris (nav_controller.js), 240px par défaut
+$sidebar-width: var(--sidebar-width, 240px);
 
 // ---------- Mise en page : navigation à gauche, contenu à droite
+
 .has-sidebar {
   display: flex;
   min-height: 100vh;
+
   .app-main {
     flex: 1;
-    min-width: 0; // évite qu'un contenu large ne déborde de la colonne
+    min-width: 0;
   }
+
   @include on-mobile {
     display: block;
   }
 }
 
 // ---------- Barre du haut (non connecté)
+
 .app-navbar {
   display: flex;
   align-items: center;
@@ -26,6 +31,7 @@ $sidebar-width: var(--sidebar-width, 240px); // largeur réglable à la souris (
   padding: 0 2rem;
   background: $surface;
   border-bottom: 1px solid $line;
+
   &__brand {
     font-family: $headers-font;
     font-size: 1.5rem;
@@ -33,15 +39,18 @@ $sidebar-width: var(--sidebar-width, 240px); // largeur réglable à la souris (
     line-height: 1;
     color: $prune;
     text-decoration: none;
+
     &:hover {
       color: $prune-dark;
     }
   }
+
   &__tabs {
     margin: 0;
     padding: 0;
     list-style: none;
   }
+
   &__tab {
     display: flex;
     align-items: center;
@@ -49,33 +58,40 @@ $sidebar-width: var(--sidebar-width, 240px); // largeur réglable à la souris (
     font-weight: 500;
     color: $muted;
     text-decoration: none;
+
     i {
       width: 1.1rem;
       text-align: center;
     }
+
     &:hover {
       color: $ink;
     }
+
     &.is-active {
       font-weight: 700;
       color: $ink;
     }
   }
+
   &__account {
     display: flex;
     align-items: center;
     gap: 0.75rem;
   }
+
   &__greeting {
     min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
     color: $muted;
+
     strong {
       color: $ink;
     }
   }
+
   &__avatar {
     display: inline-flex;
     align-items: center;
@@ -86,15 +102,18 @@ $sidebar-width: var(--sidebar-width, 240px); // largeur réglable à la souris (
     border-radius: 50%;
     background: $sand;
     color: $prune;
+
     @include focus-ring;
   }
 }
 
-// ---------- Analyses de PDF en cours (affichées uniquement pendant l'analyse)
+// ---------- Analyses de PDF en cours
+
 .nav-analyses {
   display: flex;
   flex-direction: column;
   gap: 0.5rem;
+
   &__title {
     padding: 0 0.75rem;
     font-size: 0.75rem;
@@ -115,10 +134,12 @@ $sidebar-width: var(--sidebar-width, 240px); // largeur réglable à la souris (
   background: $cream;
   color: $ink;
   text-decoration: none;
+
   &:hover {
     background: rgba($sand, 0.6);
     color: $ink;
   }
+
   &__head {
     display: flex;
     justify-content: space-between;
@@ -126,17 +147,23 @@ $sidebar-width: var(--sidebar-width, 240px); // largeur réglable à la souris (
     font-size: 0.85rem;
     font-weight: 700;
   }
+
   &__name {
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-    i { color: $prune; }
+
+    i {
+      color: $prune;
+    }
   }
+
   &__percent {
     flex-shrink: 0;
     color: $prune;
     font-variant-numeric: tabular-nums;
   }
+
   &__track {
     display: block;
     height: 6px;
@@ -144,6 +171,7 @@ $sidebar-width: var(--sidebar-width, 240px); // largeur réglable à la souris (
     background: $sand;
     overflow: hidden;
   }
+
   &__bar {
     display: block;
     height: 100%;
@@ -152,6 +180,7 @@ $sidebar-width: var(--sidebar-width, 240px); // largeur réglable à la souris (
     background: $prune;
     transition: width 0.8s ease;
   }
+
   &__step {
     font-size: 0.78rem;
     color: $muted;
@@ -159,6 +188,7 @@ $sidebar-width: var(--sidebar-width, 240px); // largeur réglable à la souris (
 }
 
 // ---------- Colonne latérale gauche (connecté)
+
 .app-navbar--side {
   position: sticky;
   top: 0;
@@ -173,7 +203,9 @@ $sidebar-width: var(--sidebar-width, 240px); // largeur réglable à la souris (
   border-bottom: 0;
   border-right: 1px solid $line;
   overflow-y: auto;
-  // Poignée de redimensionnement : bord droit de la colonne (ordinateur, colonne dépliée)
+
+  // Poignée de redimensionnement : ordinateur, colonne dépliée
+
   .app-navbar__resize {
     position: fixed;
     top: 0;
@@ -186,6 +218,7 @@ $sidebar-width: var(--sidebar-width, 240px); // largeur réglable à la souris (
     background: none;
     cursor: col-resize;
     touch-action: none;
+
     &::after {
       content: "";
       position: absolute;
@@ -196,77 +229,82 @@ $sidebar-width: var(--sidebar-width, 240px); // largeur réglable à la souris (
       background: transparent;
       transition: background 0.15s;
     }
+
     &:hover::after,
     &:focus-visible::after,
-    &.is-dragging::after { background: rgba($prune, 0.35); }
-    &:focus-visible { outline: none; }
-    @include on-mobile { display: none; }
+    &.is-dragging::after {
+      background: rgba($prune, 0.35);
+    }
+
+    &:focus-visible {
+      outline: none;
+    }
+
+    @include on-mobile {
+      display: none;
+    }
   }
+
   .app-navbar__brand {
     padding: 0 0.75rem;
   }
+
   .app-navbar__tabs {
     display: flex;
     flex-direction: column;
     gap: 0.25rem;
   }
+
   .app-navbar__tab {
     padding: 0.7rem 0.75rem;
     border-radius: 10px;
+
     &:hover {
       background: rgba($sand, 0.6);
     }
+
     &.is-active {
       background: $sand;
       color: $prune;
     }
   }
+
   .app-navbar__account {
     margin-top: auto;
     padding: 0 0.75rem;
   }
 
-  // Téléphone : la colonne redevient une barre en haut de page
-  @include on-mobile {
-    position: static;
-    flex-direction: row;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0.25rem 0.5rem;
-    width: auto;
-    height: auto;
-    min-height: 68px;
-    padding: 0.5rem 1rem;
-    border-right: 0;
+  // Besoin d'aide ? : en bas de la colonne, séparé de « Mon compte » par un filet
+  .app-navbar__help {
+    margin-top: auto;
+    padding-bottom: 1rem;
     border-bottom: 1px solid $line;
-    .app-navbar__brand {
-      padding: 0;
-      margin-right: 0.5rem;
+
+    + .app-navbar__account { margin-top: 0; }
+  }
+
+  .app-navbar__help-button {
+    width: 100%;
+    border: 0;
+    background: transparent;
+    color: $prune;
+    font: inherit;
+    font-weight: 500;
+    text-align: left;
+    cursor: pointer;
+
+    @include focus-ring;
+
+    &:hover,
+    &[aria-expanded="true"] {
+      background: rgba($sand, 0.6);
+      color: $prune-dark;
     }
-    .app-navbar__tabs {
-      flex-direction: row;
-      flex-wrap: wrap;
-    }
-    .app-navbar__tab {
-      padding: 0.5rem 0.6rem;
-      i { display: none; }
-    }
-    .app-navbar__account {
-      margin: 0 0 0 auto;
-      padding: 0;
-    }
-    // Sur téléphone, l'analyse en cours occupe une ligne sous les onglets
-    #nav_analyses {
-      order: 10;
-      width: 100%;
-      padding-bottom: 0.25rem;
-    }
-    .nav-analyses__title,
-    .nav-analysis__step { display: none; }
   }
 }
 
-// ---------- Mon univers : livre actif et ses trois portes (colonne latérale)
+// ---------- Mon univers : livre actif et ses trois portes
+
 .nav-section {
   margin: 0 0 0.4rem;
   padding: 0 0.75rem;
@@ -276,12 +314,19 @@ $sidebar-width: var(--sidebar-width, 240px); // largeur réglable à la souris (
   text-transform: uppercase;
   color: $muted;
 }
+
 .nav-universe {
   display: flex;
   flex-direction: column;
   gap: 0.35rem;
-  .nav-section + .app-navbar__tabs { margin-top: -0.1rem; }
-  .app-navbar__tabs { margin-bottom: 0.5rem; }
+
+  .nav-section + .app-navbar__tabs {
+    margin-top: -0.1rem;
+  }
+
+  .app-navbar__tabs {
+    margin-bottom: 0.5rem;
+  }
 
   &__book {
     display: flex;
@@ -290,7 +335,9 @@ $sidebar-width: var(--sidebar-width, 240px); // largeur réglable à la souris (
     margin-bottom: 1rem;
     padding: 0 0.25rem 0 0.75rem;
   }
-  // Couverture : ouvre la fiche du livre (accès volontaire)
+
+  // Couverture : ouvre la fiche du livre
+
   &__cover-link {
     flex: none;
     display: block;
@@ -301,12 +348,15 @@ $sidebar-width: var(--sidebar-width, 240px); // largeur réglable à la souris (
     outline: 1px solid rgba($ink, 0.08);
     outline-offset: -1px;
     transition: transform 0.15s ease, box-shadow 0.15s ease;
+
     @include focus-ring;
+
     &:hover {
       transform: translateY(-1px);
       box-shadow: 0 4px 10px rgba($ink, 0.12);
     }
   }
+
   &__cover {
     display: block;
     width: 100%;
@@ -314,6 +364,7 @@ $sidebar-width: var(--sidebar-width, 240px); // largeur réglable à la souris (
     object-fit: cover;
     color: transparent;
     font-size: 0;
+
     &--empty {
       display: flex;
       align-items: center;
@@ -322,7 +373,9 @@ $sidebar-width: var(--sidebar-width, 240px); // largeur réglable à la souris (
       font-size: 1.1rem;
     }
   }
+
   // Titre : retour à l'accueil de l'univers
+
   &__titles {
     display: flex;
     flex-direction: column;
@@ -332,10 +385,19 @@ $sidebar-width: var(--sidebar-width, 240px); // largeur réglable à la souris (
     border-radius: 8px;
     color: $ink;
     text-decoration: none;
-    &:hover { background: rgba($sand, 0.6); color: $ink; }
-    &.is-active { background: $sand; }
+
+    &:hover {
+      background: rgba($sand, 0.6);
+      color: $ink;
+    }
+
+    &.is-active {
+      background: $sand;
+    }
+
     @include focus-ring;
   }
+
   &__title {
     font-family: $headers-font;
     font-size: 0.98rem;
@@ -346,8 +408,13 @@ $sidebar-width: var(--sidebar-width, 240px); // largeur réglable à la souris (
     -webkit-box-orient: vertical;
     overflow: hidden;
   }
-  // Couverture du lien vers l'univers : seulement dans la mini-barre (à la place de la couverture → fiche)
-  &__mini { display: none; }
+
+  // Couverture du lien vers l'univers : seulement dans la mini-barre
+
+  &__mini {
+    display: none;
+  }
+
   &__author {
     font-size: 0.8rem;
     color: $muted;
@@ -356,9 +423,12 @@ $sidebar-width: var(--sidebar-width, 240px); // largeur réglable à la souris (
     text-overflow: ellipsis;
   }
 }
-// Entrée « Chat » sans conversation : un formulaire (POST) qui ressemble aux autres onglets
+
+// ---------- Entrée Chat sans conversation
+
 .app-navbar__tab-form {
   margin: 0;
+
   .app-navbar__tab {
     width: 100%;
     border: 0;
@@ -369,43 +439,27 @@ $sidebar-width: var(--sidebar-width, 240px); // largeur réglable à la souris (
     cursor: pointer;
   }
 }
-// Liens généraux (Bibliothèque, Pipeline) : séparés de l'univers par un filet
+
+// ---------- Liens généraux
+
 .app-navbar--side .nav-universe + .app-navbar__tabs--general {
   padding-top: 1rem;
   border-top: 1px solid $line;
 }
 
-@include on-mobile {
-  .app-navbar--side {
-    .nav-universe {
-      order: 5;
-      width: 100%;
-      flex-direction: row;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 0.25rem 0.5rem;
-      .nav-section { display: none; }
-      .app-navbar__tabs { margin: 0; }
-    }
-    .nav-universe__book {
-      margin: 0 0.5rem 0 0;
-      padding: 0;
-    }
-    .nav-universe__cover-link { width: 30px; }
-    .nav-universe__author { display: none; }
-    .nav-universe__title { font-size: 0.9rem; -webkit-line-clamp: 1; max-width: 9rem; }
-    .nav-universe + .app-navbar__tabs--general { padding-top: 0; border-top: 0; }
-  }
-}
-
 // ---------- En-tête de la colonne : logo + bouton pour replier
+
 .app-navbar__top {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 0.5rem;
 }
-.app-navbar__brand-mini { display: none; }
+
+.app-navbar__brand-mini {
+  display: none;
+}
+
 .app-navbar__collapse {
   display: inline-flex;
   align-items: center;
@@ -419,90 +473,21 @@ $sidebar-width: var(--sidebar-width, 240px); // largeur réglable à la souris (
   color: $muted;
   cursor: pointer;
   transition: background 0.15s, color 0.15s, transform 0.2s;
+
   @include focus-ring;
-  &:hover { background: rgba($sand, 0.7); color: $prune; }
-  @include on-mobile { display: none; }
-}
 
-// ---------- Historique des conversations : sous-menu de « Chat » / « What If » (page d'une conversation)
-.nav-history {
-  margin: 0.35rem 0 0.5rem 1.6rem;
-  padding-left: 0.6rem;
-  border-left: 1px solid $line;
+  &:hover {
+    background: rgba($sand, 0.7);
+    color: $prune;
+  }
 
-  &__head {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
+  @include on-mobile {
+    display: none;
   }
-  &__title {
-    font-size: 0.72rem;
-    font-weight: 700;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-    color: $muted;
-  }
-  &__close { display: none; }
-  &__period {
-    margin: 0.6rem 0 0.2rem;
-    color: $muted;
-    font-size: 0.7rem;
-    font-weight: 600;
-  }
-  &__list {
-    display: flex;
-    flex-direction: column;
-    gap: 0.1rem;
-    margin: 0;
-    padding: 0;
-    list-style: none;
-  }
-  &__item {
-    display: flex;
-    align-items: center;
-    gap: 0.25rem;
-    padding: 0.35rem 0.25rem 0.35rem 0.5rem;
-    border-radius: 8px;
-    &:hover, &.is-active { background: $sand; }
-    &:hover .nav-history__delete, &.is-active .nav-history__delete { opacity: 1; }
-  }
-  &__link {
-    flex: 1;
-    min-width: 0;
-    color: $ink;
-    text-decoration: none;
-    &:hover { color: $ink; }
-    @include focus-ring;
-  }
-  &__item-title, &__preview {
-    display: block;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-  &__item-title { font-size: 0.82rem; font-weight: 600; }
-  &__item.is-active &__item-title { color: $prune; }
-  &__preview { color: $muted; font-size: 0.74rem; }
-  &__delete {
-    flex: none;
-    width: 26px;
-    height: 26px;
-    border: 0;
-    border-radius: 6px;
-    background: none;
-    color: $muted;
-    font-size: 0.75rem;
-    opacity: 0; // apparaît au survol, au focus, et sur la conversation ouverte
-    transition: opacity 0.15s, color 0.15s;
-    @include focus-ring;
-    &:focus-visible { opacity: 1; }
-    &:hover { background: $surface; color: $danger-ink; }
-  }
-  form { margin: 0; }
-  &__empty { margin: 0.4rem 0 0; color: $muted; font-size: 0.78rem; }
 }
 
 // ---------- Ordinateur : colonne repliée en mini-barre d'icônes
+
 @media (min-width: 768px) {
   html.nav-collapsed {
     .app-navbar--side {
@@ -511,19 +496,26 @@ $sidebar-width: var(--sidebar-width, 240px); // largeur réglable à la souris (
       padding-inline: 0.75rem;
       gap: 1.5rem;
     }
+
     .app-navbar__top {
       flex-direction: column;
       gap: 0.75rem;
     }
-    .app-navbar--side .app-navbar__brand { padding: 0; }
+
+    .app-navbar--side .app-navbar__brand {
+      padding: 0;
+    }
+
     .app-navbar__brand-full,
     .nav-section,
     .nav-universe__cover-link,
     .app-navbar--side .app-navbar__tab > span,
     .app-navbar__greeting,
     .app-navbar__resize,
-    .nav-history,
-    #nav_analyses { display: none; }
+    #nav_analyses {
+      display: none;
+    }
+
     .app-navbar__brand-mini {
       display: inline-flex;
       align-items: center;
@@ -534,14 +526,21 @@ $sidebar-width: var(--sidebar-width, 240px); // largeur réglable à la souris (
       background: $sand;
       font-size: 1.25rem;
     }
-    .app-navbar__collapse i { transform: rotate(180deg); }
+
+    .app-navbar__collapse i {
+      transform: rotate(180deg);
+    }
+
     .nav-universe__book {
       justify-content: center;
       margin-bottom: 0.75rem;
       padding: 0;
     }
-    // La couverture ramène à l'accueil de l'univers (« Mon univers ») ; le titre reste lu par les lecteurs d'écran
-    .nav-universe__titles { padding: 3px; }
+
+    .nav-universe__titles {
+      padding: 3px;
+    }
+
     .nav-universe__mini {
       display: block;
       width: 40px;
@@ -551,6 +550,7 @@ $sidebar-width: var(--sidebar-width, 240px); // largeur réglable à la souris (
       outline: 1px solid rgba($ink, 0.08);
       outline-offset: -1px;
     }
+
     .nav-universe__title,
     .nav-universe__author {
       position: absolute;
@@ -560,52 +560,318 @@ $sidebar-width: var(--sidebar-width, 240px); // largeur réglable à la souris (
       clip: rect(0 0 0 0);
       white-space: nowrap;
     }
+
     .app-navbar--side .app-navbar__tab {
       justify-content: center;
       gap: 0;
       padding: 0.7rem 0;
-      i { width: auto; font-size: 1.05rem; }
+
+      i {
+        width: auto;
+        font-size: 1.05rem;
+      }
     }
-    .app-navbar--side .nav-universe + .app-navbar__tabs--general { padding-top: 0.75rem; }
+
+    .app-navbar--side .nav-universe + .app-navbar__tabs--general {
+      padding-top: 0.75rem;
+    }
+
     .app-navbar__account {
       justify-content: center;
       padding: 0;
     }
-    .toast-region { left: 76px; }
+
+    .toast-region {
+      left: 76px;
+    }
   }
 }
 
-// ---------- Téléphone : l'historique s'ouvre en tiroir par-dessus le chat
+// ---------- Navigation mobile : burger et tiroir latéral
+
+.app-navbar__mobile-bar,
+.app-navbar__burger,
+.app-navbar__mobile-close,
+.app-navbar__backdrop {
+  display: none;
+}
+
 @include on-mobile {
-  .nav-history {
+  // Barre supérieure lorsque le menu est fermé
+
+  .app-navbar__mobile-bar {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    min-height: 68px;
+    padding: 0.5rem 1rem;
+    background: $surface;
+    border-bottom: 1px solid $line;
+  }
+
+  // Boutons burger et fermeture
+
+  .app-navbar__burger,
+  .app-navbar__mobile-close {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: none;
+    width: 36px;
+    height: 36px;
+    padding: 0;
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+    color: $muted;
+    font-size: 1.25rem;
+    cursor: pointer;
+
+    @include focus-ring;
+
+    &:hover {
+      background: rgba($sand, 0.7);
+      color: $prune;
+    }
+  }
+
+  // Menu latéral mobile : 75 % de l'écran
+
+  .app-navbar--side {
     position: fixed;
     top: 0;
     bottom: 0;
     left: 0;
-    z-index: 3200;
-    width: 85%;
-    max-width: 320px;
-    margin: 0;
-    padding: 1.25rem 1rem;
-    border: 0;
-    background: $surface;
-    box-shadow: 0 0 40px rgba($ink, 0.18);
+    z-index: 3100;
+    width: 75%;
+    height: 100vh;
+    height: 100dvh;
+    box-sizing: border-box;
+    flex-direction: column;
+    align-items: stretch;
+    overflow-x: hidden;
     overflow-y: auto;
-    transform: translateX(-105%);
-    transition: transform 0.2s ease;
-    &__close {
-      display: inline-flex;
+    overscroll-behavior: contain;
+    visibility: hidden;
+    transform: translateX(-100%);
+
+    transition:
+      transform 0.25s ease,
+      visibility 0s linear 0.25s;
+  }
+
+  // Arrière-plan assombri et flouté
+
+  .app-navbar__backdrop {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 3090;
+    background: rgba($ink, 0.35);
+    backdrop-filter: blur(3px);
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+
+    transition:
+      opacity 0.25s ease,
+      visibility 0s linear 0.25s;
+  }
+
+  // Menu mobile ouvert
+
+  html.nav-mobile-open {
+    overflow: hidden;
+
+    .app-navbar--side {
+      visibility: visible;
+      transform: translateX(0);
+      transition-delay: 0s;
+    }
+
+    .app-navbar__backdrop {
+      opacity: 1;
+      visibility: visible;
+      pointer-events: auto;
+      transition-delay: 0s;
+    }
+  }
+
+  // Respect des préférences d'accessibilité
+
+  @media (prefers-reduced-motion: reduce) {
+    .app-navbar--side,
+    .app-navbar__backdrop {
+      transition: none;
+    }
+  }
+}
+// ---------- Mobile : présentation de l'univers du roman
+
+@include on-mobile {
+  .app-navbar--side {
+
+    // Couverture, titre et auteur dans un même cadre beige
+    .nav-universe__book {
+      background: $sand;
+      border-radius: 10px;
+      padding: 0.6rem;
+      gap: 0.75rem;
+    }
+
+    .nav-universe__titles {
+      flex: 1;
+      padding: 0;
+
+      &:hover,
+      &.is-active {
+        background: transparent;
+      }
+    }
+
+    // Léger retrait des trois fonctionnalités du roman
+    .nav-universe .app-navbar__tabs {
+      padding-left: 0.5rem;
+    }
+
+    // Séparation entre l'univers et l'espace personnel
+    .nav-universe + .app-navbar__tabs--general {
+      padding-top: 1.25rem;
+      border-top: 1px solid $line;
+    }
+
+    .nav-section--general {
+      margin-bottom: 0.5rem;
+    }
+  }
+}
+
+
+
+// Couverture, titre et auteur dans un même bloc beige
+// Mobile et desktop
+
+.app-navbar--side {
+  .nav-universe__book {
+    background: $sand;
+    border-radius: 10px;
+    padding: 0.6rem;
+    gap: 0.75rem;
+  }
+
+  .nav-universe__titles {
+    flex: 1;
+    min-width: 0;
+    padding: 0;
+
+    &:hover,
+    &.is-active {
+      background: transparent;
+    }
+  }
+}
+
+// Conservation de la présentation en mode replié
+
+@media (min-width: 768px) {
+  html.nav-collapsed {
+    .app-navbar--side {
+      .nav-universe__book {
+        padding: 0.25rem;
+        justify-content: center;
+      }
+
+      .nav-universe__titles {
+        flex: none;
+      }
+    }
+  }
+}
+// Pied de navigation : présentation du projet
+.app-navbar__about {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+
+  flex-shrink: 0;
+  width: 100%;
+  padding: 0.4rem 0;
+  margin: 0;
+
+  border: 0;
+  background: transparent;
+  color: $muted;
+
+  font-size: 0.75rem;
+  font-weight: 400;
+  cursor: pointer;
+
+  transition: color 0.2s ease;
+
+  &:hover {
+    color: $prune;
+  }
+
+  @include focus-ring;
+}
+
+// Navigation réduite : seule l'icône reste visible
+@media (min-width: 768px) {
+  html.nav-collapsed {
+    .app-navbar__about {
+      font-size: 1rem;
+
+      span {
+        display: none;
+      }
+    }
+  }
+}
+// Resserrement des éléments du pied de navbar
+.app-navbar--side {
+  .app-navbar__help {
+    margin-bottom: -1rem;
+  }
+
+  .app-navbar__about {
+    margin-top: -1.5rem;
+  }
+}
+
+// Logo Roman dans la barre supérieure sur mobile
+@include on-mobile {
+  .app-navbar--side {
+    .app-navbar__top {
+      justify-content: flex-end;
+      margin-bottom: -1.25rem;
+
+      .app-navbar__brand {
+        display: none;
+      }
+    }
+  }
+
+  .app-navbar__mobile-bar {
+    .app-navbar__brand {
+      display: flex;
       align-items: center;
-      justify-content: center;
+      padding: 0;
+    }
+
+    .brand-name {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+
+    .brand-name svg {
       width: 36px;
       height: 36px;
-      border: 1px solid $line;
-      border-radius: 10px;
-      background: $surface;
-      color: $muted;
     }
-    &__title { font-size: 0.85rem; }
-    &__delete { opacity: 0.55; }
+
+    .brand-name__text {
+      font-size: 1.5rem;
+    }
   }
-  html.history-open .nav-history { transform: none; }
 }

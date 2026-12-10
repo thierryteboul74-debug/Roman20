@@ -28,12 +28,14 @@ module Roman
         existing = @corpus.corpus_summaries.for_prompt(@sha)
         missing = @corpus.chapters.includes(:children).where.not(id: existing.where(level: "chapter").select(:chapter_id)).to_a
         missing_leaves, missing_parts = missing.partition { |ch| !ch.part? || ch.children.empty? }
+        unindexed, missing_leaves = missing_leaves.partition { |ch| ch.leaf? && !chunked_chapter_ids.include?(ch.id) }
         unless missing.empty? && existing.book.exists?
-          run = open_run
-          create_chapter_summaries(run, missing_leaves) if missing_leaves.any?
-          create_part_summaries(run, missing_parts) if missing_parts.any?
-          create_book_summary(run) unless existing.book.exists?
-          run.succeed!
+          within_run do |run|
+            store_unindexed_summaries(run, unindexed) if unindexed.any?
+            create_chapter_summaries(run, missing_leaves) if missing_leaves.any?
+            create_part_summaries(run, missing_parts) if missing_parts.any?
+            create_book_summary(run) unless existing.book.exists?
+          end
         end
         { chapters: existing.where(level: "chapter").count, book: existing.book.count }
       end
@@ -44,9 +46,24 @@ module Roman
 
       def item_key(item) = item.position
 
+      # Un échec met le run en pause (motif « error ») au lieu de le laisser « en cours » : il ne bloque plus rien
+      # (suppression du livre…) et la reprise suivante le relance, réponses déjà payées rejouées depuis le cache.
+      def within_run
+        run = open_run
+        yield run
+        run.succeed!
+      rescue StandardError => e
+        run&.reload
+        run.pause!("error", "#{e.class}: #{e.message}".truncate(1000)) if run&.status == "running"
+        raise
+      end
+
       def open_run
         open = @corpus.pipeline_runs.where(kind: "summarization", status: %w[running paused]).first
-        return open if open&.prompt_sha256 == @sha
+        if open&.prompt_sha256 == @sha
+          open.resume! if open.status == "paused"
+          return open
+        end
 
         open&.cancel!("remplacé : autre prompt de résumé")
         PipelineRun.create!(book: @corpus.book, corpus_version: @corpus, kind: "summarization",
@@ -66,6 +83,21 @@ module Roman
         vectors = @gateway.embed_for_pipeline(present.map { |i| texts[i] }, run: run,
                                               idempotency_key: "pipeline:#{label}_embedding:run#{run.id}:#{SecureRandom.hex(4)}")
         Array.new(texts.size).tap { |all| present.each_with_index { |i, j| all[i] = vectors[j] } }
+      end
+
+      def chunked_chapter_ids = (@chunked_chapter_ids ||= @corpus.chunks.distinct.pluck(:chapter_id).to_set)
+
+      # Chapitre sans chunk : paratexte d'édition que le découpage n'indexe pas (page de titre, table des matières,
+      # notice de l'éditeur : StructureParser#paratext?). Rien à résumer : un résumé vide (NO_CONTENT, sans
+      # vecteur) est enregistré SANS appel IA, pour que la série de résumés reste complète.
+      def store_unindexed_summaries(run, chapters)
+        CorpusSummary.transaction do
+          chapters.each do |chapter|
+            insert(run, level: "chapter", chapter: chapter, position: chapter.position, parsed: {}, content: NO_CONTENT,
+                        call: nil, embedding: nil)
+          end
+        end
+        @log.call("Résumés de chapitres : #{chapters.size} section(s) hors œuvre, sans appel IA")
       end
 
       def create_chapter_summaries(run, chapters)
@@ -101,33 +133,10 @@ module Roman
 
       # Appels parallèles (concurrency) ; la première erreur arrête les autres workers puis remonte.
       def summarize_in_parallel(run, items, &block)
-        queue = Queue.new
-        items.each { |item| queue << item }
-        results = []
-        errors = []
-        mutex = Mutex.new
-        workers = Array.new([@settings.concurrency, items.size].min) do
-          Thread.new do
-            ActiveRecord::Base.connection_pool.with_connection do
-              while errors.empty? && (item = next_item(queue))
-                result = block ? block.call(item) : summarize_item(run, item)
-                mutex.synchronize { results << result }
-              end
-            rescue StandardError => e
-              mutex.synchronize { errors << e }
-            end
-          end
+        results = Roman::Parallel.map(items, concurrency: @settings.concurrency) do |item|
+          block ? block.call(item) : summarize_item(run, item)
         end
-        workers.each(&:join)
-        raise errors.first if errors.any?
-
         results.sort_by { |r| item_key(r[:item]) }
-      end
-
-      def next_item(queue)
-        queue.pop(true)
-      rescue ThreadError
-        nil
       end
 
       def summarize_item(run, chapter)
@@ -145,15 +154,16 @@ module Roman
         parsed, call = @gateway.complete_json_for_pipeline(
           run: run, purpose: "summary", model: @settings.model, system: Prompt::PART_SYSTEM,
           prompt: Prompt.part_user(part, children), schema: Prompt.chapter_schema,
-          max_tokens: @settings.chapter_max_output_tokens,
+          max_tokens: @settings.part_max_output_tokens,
           idempotency_key: "pipeline:summary:cv#{@corpus.id}:part#{part.id}:#{@sha[0, 12]}:#{SecureRandom.hex(4)}"
         )
         { item: part, parsed: parsed, call: call, text: parsed["summary"].to_s }
       end
 
       def create_book_summary(run)
+        # Les résumés vides (pages hors récit) n'apportent rien au synopsis.
         chapters = @corpus.corpus_summaries.for_prompt(@sha).chapters.joins(:chapter).includes(:chapter)
-                          .where.not(chapters: { kind: "part" }).to_a
+                          .where.not(chapters: { kind: "part" }).where.not(content: NO_CONTENT).to_a
         chapters = @corpus.corpus_summaries.for_prompt(@sha).chapters.includes(:chapter).to_a if chapters.empty?
         parsed, call = @gateway.complete_json_for_pipeline(
           run: run, purpose: "summary", model: @settings.model, system: Prompt::BOOK_SYSTEM,

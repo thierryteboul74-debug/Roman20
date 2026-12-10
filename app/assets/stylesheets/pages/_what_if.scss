@@ -1,0 +1,302 @@
+// What If : 2/3 les embranchements (puis les conséquences d'un scénario), 1/3 le panneau de conversation
+// (app/views/what_ifs/*). L'arc narratif n'est jamais dessiné : il reste une ressource interne.
+// Palette et composants existants (config/_colors.scss) : aucun nouveau thème.
+// Trois registres toujours distincts : le roman (prune plein), la divergence et sa branche (orange, pointillés),
+// le récit (fil de conversation du chat).
+
+$wi-alt: darken($orange, 18%);
+
+.what-if {
+  padding: 2.75rem 2rem 3rem; // de l'air sous la bordure supérieure, comme les autres pages de l'univers
+
+  &__kicker {
+    margin: 0 0 0.25rem;
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: $prune;
+  }
+  &__title {
+    margin: 0;
+    font-family: $headers-font;
+    font-size: clamp(1.35rem, 2.2vw, 1.75rem);
+    font-weight: 700;
+    line-height: 1.2;
+  }
+  &__empty {
+    display: flex;
+    flex-direction: column;
+    gap: 0.9rem;
+    align-items: flex-start;
+    margin-top: 1.25rem;
+    padding: 1.25rem 1.4rem;
+    border: 1px dashed $line;
+    border-radius: 12px;
+    color: $muted;
+    p { margin: 0; }
+  }
+}
+
+// ---------- Mise en page : 2/3 contenu, 1/3 panneau ----------
+.wi-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(320px, 1fr);
+  gap: 2rem;
+  align-items: start;
+  @media (max-width: 1000px) { grid-template-columns: 1fr; }
+}
+
+.wi-stage {
+  min-width: 0;
+  &__head { margin-bottom: 1.75rem; }
+  &__lead { margin: 0.6rem 0 0; color: $muted; }
+  &__divergence { margin: 0.35rem 0 0.25rem; font-style: italic; }
+}
+
+// Étiquettes des trois registres
+.wi-tag {
+  display: inline-block;
+  margin: 0 0 0.5rem;
+  padding: 0.15rem 0.55rem;
+  border-radius: 999px;
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  &--canon { background: $sand; color: $prune; }
+  &--alt { border: 1px dashed $orange; color: $wi-alt; background: $surface; }
+}
+
+// ---------- Les embranchements proposés ----------
+.wi-suggestions {
+  display: flex;
+  flex-direction: column;
+  gap: 0.7rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+// Un embranchement par ligne, dans l'ordre des chapitres : le chapitre à gauche, la question puis le moment du roman
+.wi-suggestion {
+  display: grid;
+  grid-template-columns: 8.5rem minmax(0, 1fr);
+  gap: 0.2rem 1.25rem;
+  align-items: baseline;
+  padding: 1rem 1.25rem;
+  border: 1px solid $line;
+  border-radius: 14px;
+  background: $surface;
+  color: $ink;
+  text-decoration: none;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease, transform 0.15s ease;
+  &:hover, &:focus-visible { border-color: $orange; box-shadow: 0 4px 14px rgba($prune, 0.1); transform: translateY(-1px); color: $ink; }
+  &.is-selected { border: 1px dashed $orange; background: $cream; }
+  @media (prefers-reduced-motion: reduce) { transition: none; &:hover { transform: none; } }
+  @media (max-width: 640px) { grid-template-columns: 1fr; }
+
+  &__meta { grid-row: span 2; font-size: 0.8rem; font-weight: 600; line-height: 1.35; color: $muted; } // « Livre II · Chapitre quatre » passe sur deux lignes
+  &__question { font-family: $headers-font; font-size: 1.05rem; font-weight: 700; line-height: 1.3; color: $wi-alt; }
+  &__canon { font-size: 0.86rem; line-height: 1.45; color: $muted; }
+}
+
+// ---------- Le panneau (1/3) ----------
+.wi-panel {
+  position: sticky;
+  top: 2rem;
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100vh - 4rem);
+  border: 1px solid $line;
+  border-radius: 14px;
+  background: $surface;
+  overflow-y: auto;
+  @media (max-width: 1000px) { position: static; max-height: none; }
+
+  &__head {
+    flex: none;
+    padding: 1rem 1.2rem 0.8rem;
+    border-bottom: 1px dashed $line;
+  }
+  &__body { padding: 1.1rem 1.2rem 1.3rem; overflow-y: auto; }
+  &__back {
+    display: flex;
+    gap: 0.4rem;
+    align-items: center;
+    width: fit-content;
+    margin-bottom: 0.7rem;
+    color: $muted;
+    font-size: 0.85rem;
+    text-decoration: none;
+    &:hover { color: $prune; }
+  }
+  &__title { margin: 0 0 0.4rem; font-size: 1.15rem; font-weight: 700; line-height: 1.3; }
+  &__subtitle { margin: 1.4rem 0 0.6rem; font-size: 0.95rem; font-weight: 700; }
+  &__divergence { margin: 0 0 0.3rem; font-size: 1.05rem; font-style: italic; font-weight: 600; line-height: 1.35; }
+  &__note { margin: 0.4rem 0 0; font-size: 0.82rem; color: $muted; line-height: 1.45; }
+  &__waiting {
+    display: flex; flex-direction: column; gap: 0.6rem; align-items: center;
+    padding: 2.5rem 1.5rem; text-align: center; color: $muted;
+    i { font-size: 1.4rem; color: $orange; }
+    p { margin: 0; }
+  }
+}
+
+// Ton idée : un moment du livre, puis ce qui change
+.wi-idea {
+  &__label { margin-top: 0.7rem; }
+  .form-select { font-size: 0.86rem; }
+}
+
+.wi-howto {
+  margin: 0.6rem 0 0;
+  padding-left: 1.2rem;
+  line-height: 1.6;
+  li::marker { color: $prune; font-weight: 700; }
+}
+
+.wi-saved {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 0.5rem;
+  &__item {
+    display: block;
+    padding: 0.7rem 0.85rem;
+    border: 1px dashed $line;
+    border-radius: 10px;
+    color: $ink;
+    text-decoration: none;
+    background: $cream;
+    &:hover { border-color: $orange; }
+  }
+  &__divergence { display: block; font-style: italic; line-height: 1.35; }
+  &__meta { display: block; margin-top: 0.3rem; font-size: 0.76rem; color: $muted; }
+}
+
+// « Dans le roman »
+.wi-event {
+  &__meta { margin: 0 0 0.25rem; font-size: 0.84rem; color: $muted; }
+  &__text { margin: 0.8rem 0; line-height: 1.55; }
+  &__quote {
+    margin: 0 0 0.8rem;
+    padding: 0.35rem 0 0.35rem 0.85rem;
+    border-left: 3px solid $peach;
+    font-style: italic;
+    line-height: 1.5;
+  }
+  &__form { margin-top: 1rem; padding-top: 1rem; border-top: 1px dashed $line; }
+  &__label { display: block; margin-bottom: 0.4rem; font-weight: 700; color: $wi-alt; }
+  &__submit { margin-top: 0.7rem; }
+}
+
+// Conséquences, puis versions
+.wi-analysis {
+  &--pending, &--failed {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.8rem;
+    align-items: center;
+    color: $muted;
+    p { margin: 0; }
+  }
+}
+
+.wi-step {
+  margin-bottom: 1.4rem;
+  &__title { display: flex; gap: 0.55rem; align-items: center; margin: 0 0 0.6rem; font-size: 1rem; font-weight: 700; }
+  &__number {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 1.45rem;
+    height: 1.45rem;
+    border-radius: 50%;
+    background: $prune;
+    color: $cream;
+    font-size: 0.8rem;
+  }
+}
+
+.wi-compare {
+  display: grid;
+  gap: 0.6rem;
+  &__side {
+    padding: 0.8rem 0.9rem;
+    border-radius: 10px;
+    background: $sand;
+    p:last-child { margin: 0; line-height: 1.5; }
+    &--alt { background: $cream; border: 1px dashed $orange; }
+  }
+}
+
+.wi-effects {
+  margin: 0 0 0.8rem;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 0.4rem;
+  &__title {
+    margin: 0.6rem 0 0.4rem;
+    font-size: 0.74rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: $muted;
+    &--modified { color: $wi-alt; }
+  }
+  &__item {
+    padding: 0.5rem 0.7rem;
+    border-left: 3px solid $line;
+    background: $cream;
+    border-radius: 0 8px 8px 0;
+    strong { display: block; font-size: 0.86rem; line-height: 1.35; }
+    span { display: block; margin-top: 0.15rem; font-size: 0.84rem; color: $muted; line-height: 1.45; }
+  }
+  &--modified &__item { border-left-color: $orange; }
+  &__kept {
+    summary { cursor: pointer; color: $muted; font-size: 0.84rem; }
+    .wi-effects { margin-top: 0.5rem; }
+  }
+}
+
+.wi-hypotheses { display: grid; gap: 0.7rem; }
+
+.wi-hypothesis {
+  padding: 0.9rem 1rem;
+  border: 1px dashed $orange;
+  border-radius: 12px;
+  background: $cream;
+  &__plausibility { margin: 0 0 0.25rem; font-size: 0.7rem; color: $muted; text-transform: uppercase; letter-spacing: 0.04em; }
+  &__title { margin: 0 0 0.35rem; font-size: 0.98rem; font-weight: 700; }
+  &__summary { margin: 0 0 0.75rem; font-size: 0.9rem; line-height: 1.5; }
+  &__chosen { margin: 0; font-size: 0.84rem; font-weight: 600; color: $wi-alt; }
+  &--chosen { border-style: solid; border-width: 2px; }
+  &--other { opacity: 0.6; }
+}
+
+// Récit dans le panneau
+.wi-story {
+  &__version {
+    flex: none;
+    margin: 0;
+    padding: 0.7rem 1.2rem;
+    border-bottom: 1px dashed $line;
+    font-size: 0.86rem;
+    color: $muted;
+    strong { color: $ink; }
+  }
+  &__messages { overflow-y: auto; }
+  &__composer { flex: none; }
+}
+
+// Pistes « Et ensuite ? » sous le récit : compactes, pour laisser la place au texte
+.wi-story__composer {
+  .chat-suggest__question { padding: 0.35rem 0.6rem; font-size: 0.8rem; line-height: 1.3; }
+  .chat-suggest__panel { max-height: 8.5rem; overflow-y: auto; }
+}
+.wi-story__messages { flex: 1 0 auto; min-height: 12rem; }
+.wi-story__messages .message--assistant { max-width: 100%; }

@@ -2,6 +2,8 @@
 // Police de l'app : Libre Franklin (héritière de Franklin Gothic, 1902, la police des titres de journaux).
 // Titres très gras (800), texte en 400 : un clin d'œil à la presse d'époque, en restant moderne et lisible.
 @import url('https://fonts.googleapis.com/css2?family=Libre+Franklin:ital,wght@0,400;0,500;0,600;0,700;0,800;1,400&display=swap');
+// Nom « ROMAN » dans la navigation, et lui seul (components/_brand_logo)
+@import url('https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,700&display=swap');
 
 // Define fonts for body and headers
 $body-font: "Libre Franklin", "system-ui", "sans-serif";

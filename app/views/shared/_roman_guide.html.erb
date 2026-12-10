@@ -1,25 +1,36 @@
 <%# Roman, le guide (roman_guide_controller.js, components/_roman_guide.scss) :
-    - un clic sur le compagnon de lecture ouvre cette bulle : ce qu'on peut faire sur la page, et comment ;
-    - sur une page dont l'aide n'a pas encore été ouverte, Roman saute une fois et garde un petit point ;
-    - au premier passage, le tuto d'accueil (4 écrans, « Passer » toujours visible) ; on le revoit depuis la bulle.
+    - le bouton « Besoin d'aide ? » de la barre latérale ouvre cette bulle : ce qu'on peut faire sur la page, et comment ;
+    - sur une page dont l'aide n'a pas encore été ouverte, un petit point reste sur ce bouton ;
+    - « Montre-moi », dans la bulle : driver.js éclaire, un par un, les éléments décrits (RomanGuideHelper, target) ;
+    - au premier passage, le Prologue (Roman se présente, puis ses trois promesses, « Plus tard » toujours visible), puis la visite
+      guidée du menu, chapitre par chapitre ; on les revoit depuis la bulle (« Revoir la visite »).
     Le texte de chaque page est dans RomanGuideHelper. Rendu par le layout pour les lecteurs connectés. %>
-<% help = roman_page_help %>
-<div class="roman-guide" data-controller="roman-guide" data-roman-guide-page-value="<%= roman_page_key %>">
-  <div class="roman-guide__bubble" data-roman-guide-target="bubble" role="dialog" aria-labelledby="roman_guide_title"
+<%# Une page peut avoir plusieurs aides (variantes) : la bulle montre celle qui correspond à l'écran au moment du clic
+    (ex. Explorer : onglet « Discuter » ou « Et si… ? »), choisie par roman_guide_controller.js %>
+<div class="roman-guide" data-controller="roman-guide" data-roman-guide-page-value="<%= roman_page_key %>"
+     data-roman-guide-tour-value="<%= roman_page_tour_json %>">
+  <div class="roman-guide__bubble" data-roman-guide-target="bubble" role="dialog" aria-labelledby="roman_guide_title_default"
        tabindex="-1" hidden>
-    <p id="roman_guide_title" class="roman-guide__title"><%= help[:title] %></p>
-    <p class="roman-guide__intro"><%= help[:intro] %></p>
-    <p class="roman-guide__lead">Sur cette page, tu peux :</p>
-    <ol class="roman-guide__list">
-      <% help[:items].each do |item| %>
-        <li class="roman-guide__item">
-          <span class="roman-guide__what"><%= item[:what] %></span>
-          <span class="roman-guide__how"><%= item[:how] %></span>
-        </li>
-      <% end %>
-    </ol>
+    <% roman_page_variants.each do |variant, help| %>
+      <div class="roman-guide__variant" data-roman-guide-target="variant" data-variant="<%= variant %>"<%= " hidden" unless variant == "default" %>>
+        <p id="roman_guide_title_<%= variant %>" class="roman-guide__title"><%= help[:title] %></p>
+        <p class="roman-guide__intro"><%= help[:intro] %></p>
+        <p class="roman-guide__lead">Sur cette page, tu peux :</p>
+        <ol class="roman-guide__list">
+          <% help[:items].each do |item| %>
+            <li class="roman-guide__item">
+              <span class="roman-guide__what"><%= item[:what] %></span>
+              <span class="roman-guide__how"><%= item[:how] %></span>
+            </li>
+          <% end %>
+        </ol>
+      </div>
+    <% end %>
     <div class="roman-guide__footer">
-      <button type="button" class="roman-guide__link" data-action="roman-guide#openTuto">Revoir le tuto</button>
+      <button type="button" class="roman-guide__link" data-action="roman-guide#openTuto">Revoir la visite</button>
+      <button type="button" class="btn btn-outline-primary roman-guide__show" data-action="roman-guide#showMe">
+        <i class="fa-regular fa-eye" aria-hidden="true"></i> Montre-moi
+      </button>
       <button type="button" class="btn btn-primary roman-guide__ok" data-action="roman-guide#close">Compris</button>
     </div>
   </div>
@@ -27,59 +38,46 @@
   <dialog class="roman-tuto" data-roman-guide-target="tuto" aria-labelledby="roman_tuto_title"
           data-action="close->roman-guide#remember">
     <div class="roman-tuto__top">
-      <span class="roman-tuto__count" data-roman-guide-target="count">1 sur 5</span>
-      <button type="button" class="roman-tuto__skip" data-action="roman-guide#skip">Passer</button>
+      <span class="roman-tuto__count" data-roman-guide-target="count">1 sur 2</span>
+      <button type="button" class="roman-tuto__skip" data-action="roman-guide#skip">Plus tard</button>
     </div>
 
-    <svg class="roman-tuto__avatar" role="img" aria-label="Roman, ton guide" viewBox="0 0 64 54">
-      <rect x="4" y="4" width="56" height="46" rx="18" fill="#FFFBF5" stroke="#4C2535" stroke-width="3.5"></rect>
-      <rect x="21" y="17" width="7" height="16" rx="3.5" fill="#2E1A24"></rect>
-      <rect x="36" y="17" width="7" height="16" rx="3.5" fill="#2E1A24"></rect>
+    <%# Roman, ligne claire : son trait se redessine à chaque page du Prologue (classe is-drawing) %>
+    <svg class="roman-tuto__avatar" role="img" aria-label="Roman, ton guide" viewBox="0 -42 190 220">
+      <g fill="none" stroke="#2E1A24" stroke-width="7" stroke-linecap="round" stroke-linejoin="round">
+        <g class="roman-tuto__antenna">
+          <line class="roman-tuto__line" x1="95" y1="36" x2="95" y2="6" pathLength="1"/>
+          <circle class="roman-tuto__line" cx="95" cy="-6" r="10" fill="#FFFBF5" pathLength="1"/>
+        </g>
+        <line class="roman-tuto__line" x1="12" y1="84" x2="30" y2="84" pathLength="1"/>
+        <line class="roman-tuto__line" x1="160" y1="84" x2="178" y2="84" pathLength="1"/>
+        <rect class="roman-tuto__line" x="30" y="36" width="130" height="104" rx="32" fill="#FFFBF5" pathLength="1"/>
+        <path class="roman-tuto__line" d="M 78 112 Q 95 124 112 112" pathLength="1"/>
+      </g>
+      <circle class="roman-tuto__eye" cx="70" cy="86" r="9" fill="#2E1A24"/>
+      <circle class="roman-tuto__eye" cx="120" cy="86" r="9" fill="#2E1A24"/>
     </svg>
 
+    <%# Le Prologue : deux pages, puis la visite guidée du menu (roman_guide_controller.js, VISIT) %>
     <div class="roman-tuto__step" data-roman-guide-target="step">
-      <h2 id="roman_tuto_title" class="roman-tuto__title">Bienvenue, je suis Roman</h2>
-      <p class="roman-tuto__text">Roman 2.0 te permet de parler avec tes livres comme avec quelqu'un qui les connaît par cœur.</p>
+      <p class="roman-tuto__chapter">Prologue</p>
+      <h2 id="roman_tuto_title" class="roman-tuto__title">Bienvenue dans ROMAN</h2>
+      <p class="roman-tuto__text">Avec ROMAN, chaque livre devient un interlocuteur : pose-lui tes questions, explore son univers, imagine d'autres chemins.</p>
       <ul class="roman-tuto__points">
-        <li>Les réponses viennent du <strong>vrai texte du livre</strong>, pas d'Internet.</li>
-        <li>Chaque réponse montre ses <strong>sources</strong> : le chapitre et la page.</li>
+        <li>Mes réponses s'appuient sur <strong>le texte du livre</strong>.</li>
+        <li>Chaque réponse cite <strong>ses sources</strong> : le chapitre et la page.</li>
       </ul>
     </div>
     <div class="roman-tuto__step" data-roman-guide-target="step" hidden>
-      <h2 class="roman-tuto__title">1. Choisis un livre</h2>
-      <p class="roman-tuto__text">Tout commence dans ta <strong>Bibliothèque</strong>, dans le menu à gauche.</p>
-      <ul class="roman-tuto__points">
-        <li>Clique sur une couverture pour ouvrir un livre.</li>
-        <li>Le <strong>Catalogue</strong> propose d'autres livres, prêts à lire.</li>
-        <li>Tu peux aussi <strong>importer un PDF</strong> : Roman le lit en quelques minutes.</li>
-      </ul>
-    </div>
-    <div class="roman-tuto__step" data-roman-guide-target="step" hidden>
-      <h2 class="roman-tuto__title">2. Trois façons de vivre un livre</h2>
-      <p class="roman-tuto__text">Sur la page d'un livre, trois portes s'ouvrent :</p>
-      <ul class="roman-tuto__ways">
-        <li><i class="fa-regular fa-comments" aria-hidden="true"></i><span><strong>Poser une question</strong> : sur un personnage, un événement, une fin.</span></li>
-        <li><i class="fa-solid fa-diagram-project" aria-hidden="true"></i><span><strong>Explorer l'univers</strong> : une carte de qui est qui, et de ce qui les relie.</span></li>
-        <li><i class="fa-solid fa-wand-magic-sparkles" aria-hidden="true"></i><span><strong>Changer l'histoire</strong> : tu modifies un élément, Roman écrit la suite.</span></li>
-      </ul>
-    </div>
-    <div class="roman-tuto__step" data-roman-guide-target="step" hidden>
-      <h2 class="roman-tuto__title">3. Discuter sans te gâcher la lecture</h2>
-      <p class="roman-tuto__text">Dans une discussion, tu choisis comment Roman te répond :</p>
-      <ul class="roman-tuto__points">
-        <li><strong>Qui te répond</strong> : l'auteur, le narrateur ou un personnage.</li>
-        <li><strong>Anti-spoiler</strong> : indique ton chapitre, rien ne sera dévoilé au-delà.</li>
-        <li><strong>Suggestions</strong> : des idées de questions, si tu ne sais pas par où commencer.</li>
-      </ul>
-    </div>
-    <div class="roman-tuto__step" data-roman-guide-target="step" hidden>
-      <h2 class="roman-tuto__title">4. Je reste avec toi</h2>
-      <p class="roman-tuto__text">Je t'accompagne sur chaque page de l'application.</p>
-      <ul class="roman-tuto__points">
-        <li><strong>Clique sur moi</strong> : je t'explique la page et ce que tu peux y faire.</li>
-        <li>Quand je <strong>saute avec un petit point</strong>, j'ai quelque chose de nouveau à te montrer.</li>
-        <li>Tu peux revoir ce tuto à tout moment depuis ma bulle.</li>
-      </ul>
+      <p class="roman-tuto__chapter">Prologue</p>
+      <h2 class="roman-tuto__title">Mes trois promesses</h2>
+      <p class="roman-tuto__text">À chaque réponse, je tiens trois promesses :</p>
+      <ol class="roman-tuto__points">
+        <li><strong>Je préserve le plaisir de ta lecture</strong> : mes réponses s'arrêtent à ton marque-page.</li>
+        <li><strong>Je réponds à chacune de tes questions</strong>, avec les mots du livre et ses sources.</li>
+        <li><strong>Je reste fidèle au livre</strong>, et j'invente seulement quand tu m'invites à réécrire l'histoire.</li>
+      </ol>
+      <p class="roman-tuto__note">Suis-moi : je te fais visiter les lieux.</p>
     </div>
 
     <div class="roman-tuto__nav">

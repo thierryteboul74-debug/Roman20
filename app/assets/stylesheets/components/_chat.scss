@@ -90,7 +90,8 @@
     background: #FBE9E2;
     color: $danger-ink;
   }
-  &__thinking {
+  &__thinking,
+  &__typing {
     display: inline-flex;
     align-items: center;
     gap: 0.6rem;
@@ -98,6 +99,48 @@
     .spinner-grow {
       color: $prune;
     }
+  }
+  // Mot de bienvenue d'un personnage, tout juste écrit : « … est en train d'écrire… » pendant 2 secondes,
+  // puis le texte apparaît (messages/_message). Pas de JavaScript : deux animations CSS, la seconde retardée de 2 s.
+  &--greeting-live {
+    .message__typing {
+      max-height: 3rem;
+      overflow: hidden;
+      animation: greeting-typing-out 0.2s 2s forwards;
+    }
+    .message__body {
+      max-height: 0;
+      overflow: hidden;
+      opacity: 0;
+      animation: greeting-body-in 0.3s 2.1s forwards;
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .message__typing {
+        display: none;
+      }
+      .message__body {
+        max-height: none;
+        opacity: 1;
+        animation: none;
+      }
+    }
+  }
+}
+@keyframes greeting-typing-out {
+  to {
+    max-height: 0;
+    height: 0;
+    margin: 0;
+    padding: 0;
+    opacity: 0;
+    visibility: hidden;
+    display: none;
+  }
+}
+@keyframes greeting-body-in {
+  to {
+    max-height: 40rem;
+    opacity: 1;
   }
 }
 // Zone de saisie : champ + bouton Envoyer sur la même ligne
@@ -119,5 +162,20 @@
   }
   &__send {
     height: 64px;
+  }
+}
+// Uniformiser l'espacement entre le personnage et sa réponse
+.message--assistant {
+  .message__persona {
+    margin-bottom: 0.35rem;
+  }
+
+  .message__body {
+    margin-top: 0;
+    padding-top: 0;
+
+    > :first-child {
+      margin-top: 0;
+    }
   }
 }

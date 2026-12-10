@@ -1,48 +1,63 @@
-# Aides d'affichage pour la colonne « Mes conversations » de la page du chat
+# Roman 2.0 : aides d'affichage du chat et choix de l'interlocuteur.
 module ChatsHelper
-  PERIODS = ["Aujourd'hui", "Cette semaine", "Plus ancien"].freeze
-
-  # Regroupe les conversations par période d'activité, dans l'ordre Aujourd'hui → Plus ancien
-  def chats_by_period(chats)
-    groups = chats.group_by { |chat| chat_period(chat) }
-    PERIODS.filter_map { |period| [period, groups[period]] if groups[period] }
-  end
-
-  def chat_period(chat)
-    if chat.updated_at.to_date == Date.current
-      "Aujourd'hui"
-    elsif chat.updated_at >= 7.days.ago
-      "Cette semaine"
-    else
-      "Plus ancien"
-    end
-  end
-
-  # Aperçu : la dernière question posée dans la conversation
-  def chat_preview(chat)
-    chat.messages.where(role: "user").order(:id).last&.content.to_s.truncate(60)
-  end
-
-  # En-tête du chat : qui répond (persona) et jusqu'où (marque-page). nil si le livre n'a pas encore de graphe.
-  #  guard : l'anti-spoiler s'applique (activé pour la conversation ET marque-page défini)
+  # En-tête du chat : qui répond (persona) et jusqu'où (marque-page).
+  # nil si le livre n'a pas encore de graphe.
+  # guard : l'anti-spoiler s'applique si la conversation l'active
+  # et si un marque-page est défini.
   def chat_perspective(chat)
     graph = chat.book.active_graph_version
     return unless graph
 
-    bookmark = Roman::Rag::Perspective.reading_limit_for(chat.user, chat.book)
-    chapters = graph.corpus_version.chapters.leaves.where.not(title: Chapter::PREAMBLE_TITLE).order(:position).pluck(:position, :title)
-    { perspective: Roman::Rag::Perspective.for(chat, graph),
-      characters: Roman::Rag::PersonaCharacters.new(chat, graph).call,
-      bookmark: bookmark, bookmark_title: chapters.to_h[bookmark].to_s.sub(/\AChapitre\s+/i, ""),
-      guard: Roman::Rag::Perspective.guard_active?(chat) && !bookmark.nil?, chapters: chapters }
+    spoiler_guard_data(chat, graph).merge(
+      perspective: Roman::Rag::Perspective.for(chat, graph),
+      characters: Roman::Rag::PersonaCharacters.new(chat, graph).call
+    )
   end
 
-  PERSONA_OPTIONS = [
-    { kind: "author", label: "Auteur", icon: "fa-solid fa-feather-pointed", hint: "L'auteur parle de son œuvre, avec du recul" },
-    { kind: "narrator", label: "Narrateur", icon: "fa-solid fa-book-open", hint: "Le narrateur voit toute l'histoire" }
+  # Anti-spoiler seul (chats/_spoiler_guard) : marque-page, chapitres, et s'il s'applique à cette conversation.
+  # nil si le livre n'a pas encore de graphe.
+  def spoiler_guard_data(chat, graph = chat.book.active_graph_version)
+    return unless graph
+
+    bookmark = Roman::Rag::Perspective.reading_limit_for(chat.user, chat.book)
+    chapters = graph.corpus_version.chapters.leaves.in_story.pluck(:position, :title)
+    {
+      bookmark: bookmark,
+      bookmark_title: chapters.to_h[bookmark].to_s.sub(/\AChapitre\s+/i, ""),
+      guard: Roman::Rag::Perspective.guard_active?(chat) && !bookmark.nil?,
+      chapters: chapters
+    }
+  end
+
+  # En-tête du chat après un choix (persona, anti-spoiler, marque-page) ; histoire alternative : ses points de départ
+  # aussi, qui suivent la limite de lecture tant qu'elle n'a pas commencé (Roman::WhatIf::Starters.refresh!).
+  def perspective_streams(chat)
+    streams = [turbo_stream.replace("chat_perspective", partial: "chats/perspective", locals: { chat: chat })]
+    if chat.alternative? && !chat.messages.exists?
+      streams << turbo_stream.replace("suggestions", partial: "chats/suggestions",
+                                                     locals: { chat: chat, questions: chat.current_suggestions })
+    end
+    safe_join(streams)
+  end
+
+  # « Qu'est-ce qui change ? » dans une histoire alternative (chats/_what_if_perspective) : mêmes boutons que la persona
+  WHAT_IF_OPTIONS = [
+    { key: "evenement", icon: "fa-solid fa-bolt", summary: "un événement" },
+    { key: "personnalite", icon: "fa-solid fa-user-pen", summary: "une personnalité" }
   ].freeze
 
-  def sidebar_title(chat)
-    chat.untitled? ? Chat::DEFAULT_TITLE : chat.title
-  end
+  PERSONA_OPTIONS = [
+    {
+      kind: "author",
+      label: "Auteur",
+      icon: "fa-solid fa-feather-pointed",
+      hint: "L'auteur parle de son œuvre, avec du recul"
+    },
+    {
+      kind: "narrator",
+      label: "Narrateur",
+      icon: "fa-solid fa-book-open",
+      hint: "Le narrateur voit toute l'histoire"
+    }
+  ].freeze
 end

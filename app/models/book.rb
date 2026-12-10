@@ -6,8 +6,14 @@ class Book < ApplicationRecord
   has_many :corpus_versions, -> { order(:version) }, dependent: :restrict_with_error
   has_many :graph_versions
   has_one :active_graph_version, -> { where(activation_state: "active") }, class_name: "GraphVersion"
+  # Narrative Backbone (fiches personnages, puis structure narrative) : un seul actif par livre.
+  has_many :narrative_backbones
+  has_one :active_narrative_backbone, -> { where(activation_state: "active") }, class_name: "NarrativeBackbone"
 
   has_many :chats, dependent: :destroy
+
+  # Demandes de suppression : elles gardent le titre et l'auteur, et book_id passe à NULL quand le livre est supprimé.
+  has_many :deletion_requests, dependent: :nullify
 
   # Import automatique : illustration de la 1re page du PDF, couverture de repli si Open Library n'en a pas
   # (Roman::Catalog::PdfCover). Active Storage : aucune colonne ajoutée. Service « covers » : Cloudinary en

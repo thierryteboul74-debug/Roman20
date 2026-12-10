@@ -120,35 +120,77 @@ réponses) est dans `config/roman_ai.yml`.
 ```bash
 bin/rails db:drop db:create db:schema:load
 bin/rails db:seed
-bin/rails roman:import FILE=db/roman_exports/le-tour-du-monde-en-quatre-vingts-jours.roman.json.gz ACTIVATE=1
 ```
 
-- `db:schema:load` charge `db/structure.sql`, y compris les 34 gardes PostgreSQL.
+- `db:schema:load` charge `db/structure.sql`, y compris les 46 gardes PostgreSQL.
 - `db:seed` crée les comptes de démo, les livres et les prédicats du graphe.
-- `roman:import` copie le livre déjà traité : 0 $, quelques secondes.
 
-Résultat attendu à la fin de l'import :
+**Les livres traités ne sont pas dans le dépôt.** Celui-ci est public, et certaines traductions (par exemple
+*Alice au pays des merveilles*) peuvent être protégées par le droit d'auteur. Thierry vous partage les
+fichiers `*.roman.json.gz` en privé. Importez-les ensuite avec le **module d'import** (page Transferts) :
 
-```
-Import terminé : {… :graph=>"finalized/active", :entities=>523, :relations=>507 …}
-```
+1. Lancez `bin/rails server`.
+2. Connectez-vous sur http://localhost:3000 avec le compte administrateur local `emma@example.com` /
+   `password456`. Il est créé par `db:seed` et ne vaut qu'en local.
+3. Ouvrez **Transferts** dans la barre latérale (`/transfers`).
+4. Dans « Importer », déposez un fichier, puis recommencez pour chacun des autres.
+
+L'import se fait en arrière-plan, avec un suivi en direct sur la page. Il copie un livre déjà traité, sans
+appel IA : 0 $, de quelques secondes à une minute par livre. Le bilan s'affiche dans l'historique des imports,
+par exemple « Import complet : 523 entités, 507 relations, 30 fiches personnages ».
+
+Sans navigateur, la même chose en ligne de commande : déposez les fichiers dans `tmp/roman_exports/` (ignoré
+par git), puis lancez `bin/rails roman:import_all`. Pour un seul fichier :
+`bin/rails roman:import FILE=chemin/du/fichier.roman.json.gz ACTIVATE=1`.
+
+**Purger sa base et recharger les livres.** Deux façons, selon ce que vous voulez garder :
+
+- **Garder les comptes, ne vider que les livres** (conversations, explorations et scénarios de ces livres
+  compris) : `bin/rails roman:purge_all_books` affiche le bilan sans rien supprimer ; ajoutez `CONFIRM=1` pour
+  supprimer, et `EXCEPT=2,8` pour garder certains livres. Relancez ensuite `bin/rails roman:import_all`.
+- **Tout remettre à zéro** (comptes de démo recréés) : les deux commandes du début de cette étape
+  (`db:drop db:create db:schema:load`, puis `db:seed`), puis `bin/rails roman:import_all`.
+
+Ne lancez jamais l'une ou l'autre sur Heroku sans l'accord de Thierry : la production a sa propre procédure.
+
+**Mettre à jour un livre déjà importé.** Déposez le nouveau fichier dans `tmp/roman_exports/` et relancez
+`bin/rails roman:import_all` : seul ce qui manque est ajouté. Par exemple, le registre des événements et les
+embranchements de *Le Tour du monde* (nécessaires au What If) arrivent avec l'export au format 4 du 9 décembre
+2026 ; avec un fichier antérieur, « Et si… ? » reste vide ou ne propose que des questions génériques.
+
+**Construire le Backbone d'un livre sans le retraiter.** Le Backbone (fiches personnages, registre des
+événements, embranchements du What If) se construit à partir du graphe déjà en base, sans relancer l'ingestion :
+bouton « Construire le Backbone » sur la page du registre (`/books/ID/backbone`, administrateur), ou
+`bin/rails roman:narrative BOOK_ID=ID`. Seules les couches manquantes sont construites ; les appels déjà faits
+sont rejoués gratuitement. Payant pour un livre jamais traité (de quelques centimes à 1 $ selon sa longueur).
 
 **Contenu importé :**
-- texte, chapitres, chunks et embeddings, résumés, graphe actif ;
+- texte, chapitres, chunks et embeddings, résumés en service, graphe actif ;
+- le Narrative Backbone actif : fiches personnages (format 2), et registre des événements avec leurs
+  participants et leurs citations (format 3, phase WI-1b), embranchements proposés par « Et si… ? » (format 4,
+  depuis le 9 décembre 2026). Les anciens fichiers (formats 1 à 3) restent importables. Une base dont le code
+  est plus ancien refuse un fichier plus récent : mettez d'abord votre code à jour (`git pull`, puis
+  `bin/rails db:migrate`) ;
 - la trace des appels IA d'origine. Ces appels servent de cache : un traitement identique ne sera jamais
   repayé.
 
 **Ce qui n'est pas importé :**
 - les dépenses (chaque base a son propre budget) ;
 - les conversations ;
+- les versions remplacées (anciens graphes, anciennes séries de résumés) ;
 - le PDF source.
 
-**Alice au pays des merveilles** n'est **pas** dans le dépôt : celui-ci est public, et cette traduction
-peut être protégée par le droit d'auteur. Thierry vous transmet le fichier en privé. Ensuite :
+**Livre déjà présent dans la base d'arrivée.** L'import ne supprime ni ne modifie rien :
+- même traitement : il ajoute seulement ce qui manque (résumés, backbone narratif), ou répond « déjà à jour » ;
+- traitement plus récent (livre retraité depuis) : il importe la nouvelle version et la met en service ;
+  l'ancienne reste en base, archivée, et les conversations des lecteurs sont conservées ;
+- traitement plus ancien : il refuse.
 
-```bash
-bin/rails roman:import FILE=~/Downloads/alice-au-pays-des-merveilles.roman.json.gz ACTIVATE=1
-```
+**Page Transferts (administrateur, `/transfers`), autres fonctions,** en local comme sur Heroku :
+- « Exporter » télécharge le fichier d'un livre traité : c'est ainsi que les fichiers à partager sont
+  produits ;
+- le volume de la base est comparé au plafond Heroku (1 Go ; variable `ROMAN_DATABASE_CAP_MB` pour un autre
+  plan), avec pour chaque livre ce qui est en service et ce qui a été remplacé.
 
 > **Les PDF sources (facultatif).** Ils ne servent qu'à reprendre ou retraiter un livre. Pour en
 > rattacher un, déposez **le même fichier PDF** sur `/pipeline`. L'application le reconnaît (empreinte
@@ -159,7 +201,7 @@ bin/rails roman:import FILE=~/Downloads/alice-au-pays-des-merveilles.roman.json.
 ## 6. Vérifier
 
 ```bash
-bin/rails roman:integrity     # « OK : 34 triggers d'immutabilité actifs (ENABLE ALWAYS). »
+bin/rails roman:integrity     # « OK : 46 triggers d'immutabilité actifs (ENABLE ALWAYS). »
 bin/rails test                # 152 tests, 0 échec ; aucun appel IA (faux client)
 bin/rails server
 ```
@@ -169,7 +211,8 @@ valent qu'en local : ils sont différents en production. Ouvrez ensuite :
 - la **Bibliothèque** ;
 - **/pipeline** : livres, état de chaque étape, import d'un PDF ;
 - la page d'un livre déjà traité : « Discuter avec Roman 2.0 » (chat RAG + KG), et pour un administrateur
-  « Explorer le graphe » (avec la carte d'exploration) et « Chapitres et résumés ».
+  « Explorer le graphe » (avec la carte d'exploration), « Chapitres et résumés » et « Registre des
+  événements » (relecture interne du Narrative Backbone, jamais montrée aux lecteurs).
 
 Toute l'interface est en Rails (Hotwire, importmap) : Node n'est pas nécessaire.
 
@@ -189,8 +232,8 @@ Toute l'interface est en Rails (Hotwire, importmap) : Node n'est pas nécessaire
 - **Seeds :** `bin/rails db:seed` ne se lance que sur une base vide. Sur une base contenant un livre
   traité, il s'arrête volontairement.
 - **Données immuables :**
-  - les corpus scellés, graphes, résumés et réponses conservées sont protégés par 34 triggers
-    PostgreSQL ;
+  - les corpus scellés, graphes, résumés, backbones narratifs et réponses conservées sont protégés par
+    46 triggers PostgreSQL ;
   - une erreur `roman: … interdit` est voulue : ne contournez pas ces protections ;
   - pour abandonner un graphe : `GraphVersion#discard!`.
 - **Coûts :**
@@ -199,6 +242,10 @@ Toute l'interface est en Rails (Hotwire, importmap) : Node n'est pas nécessaire
   - ne lancez jamais de retraitement de PDF sans en parler ;
   - estimez toujours d'abord : `bin/rails roman:estimate PDF="chemin.pdf"` (gratuit) ;
   - budget plafond en base : `bin/rails roman:budget:status`.
+- **Narrative Backbone (payant, petit) :** `bin/rails roman:narrative BOOK_ID=…` construit les fiches
+  personnages ; ajoutez `LAYERS=profiles,events` pour le registre des événements (0,10 à 0,20 $ pour le roman
+  pilote). Rien n'est refait ni repayé si rien n'a changé. Contrôle gratuit du registre du pilote contre
+  le jeu de référence relu à la main : `bin/rails roman:narrative_check BOOK_ID=…`.
 - **Bandeau « corpus antérieur au pipeline actuel » sur le *Tour du monde* :** sans conséquence. **Ne
   lancez pas** de retraitement (payant) pour le faire disparaître.
 - **Redémarrage :** après une modification de `config/roman_ai.yml` ou d'un initializer, lancez

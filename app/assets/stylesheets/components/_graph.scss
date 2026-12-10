@@ -6,21 +6,19 @@ $entity-colors: (
   "object": #C9A27A,
   "other": #B8AAA2
 );
-// Écran Explorer : quatre zones isolées, séparées par du vide (app/views/graphs/show.html.erb).
-// Ordinateur : la frise et la carte à gauche ; la fiche puis le chat à droite. L'écran tient dans la fenêtre ;
-// seules la fiche et la conversation défilent. Tablette et téléphone : les zones s'empilent.
+// Écran Explorer : zones isolées, séparées par du vide (app/views/graphs/show.html.erb).
+// Ordinateur : la frise en tête sur toute la largeur, sur une ligne ; dessous, la zone d'information, le chat,
+// puis la carte, qui peut être masquée entièrement (is-map-hidden). L'écran tient dans la fenêtre ; seules la fiche et la conversation défilent.
+// Tablette et téléphone : les zones s'empilent.
 $explorer-gap: 1.5rem;
 .explorer {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(320px, 400px);
-  // --chat-rows : hauteur du chat, posée par explorer_layout_controller.js quand la conversation s'allonge
-  grid-template-rows: auto minmax(0, 1.1fr) var(--chat-rows, minmax(0, 1fr));
+  grid-template-columns: minmax(280px, 1.25fr) minmax(340px, 1.45fr) minmax(0, 1.05fr);
+  grid-template-rows: auto minmax(0, 1fr) minmax(0, 1fr);
   grid-template-areas:
-    "story sheet"
-    "map   sheet"
-    "map   chat";
-  transition: grid-template-rows 0.35s ease;
-  @media (prefers-reduced-motion: reduce) { transition: none; }
+    "story story story"
+    "sheet chat  map"
+    "sheet chat  entity";
   gap: $explorer-gap;
   height: 100vh;
   height: 100dvh;
@@ -32,12 +30,36 @@ $explorer-gap: 1.5rem;
   }
   &__story { grid-area: story; }
   &__map { grid-area: map; }
-  &__sheet { grid-area: sheet; }
+  &__sheet {
+    grid-area: sheet;
+    background: $sand;
+  }
+  // Fiche de l'élément choisi, sous la carte ; sans élément choisi, la place reste libre
+  &__entity {
+    grid-area: entity;
+    background: $sand;
+  }
+  &:not(.has-entity) > &__entity { display: none; }
   &__chat {
     grid-area: chat;
     display: flex;
     overflow: hidden;
+    background: $sand;
     border: 2px solid #A0562B; // cuivre des chapitres choisis sur la frise
+  }
+  // Carte masquée : toute la place revient à la zone d'information et au chat
+  &.is-map-hidden {
+    grid-template-columns: minmax(280px, 1fr) minmax(340px, 1.3fr);
+    grid-template-areas:
+      "story story"
+      "sheet chat"
+      "sheet chat";
+    > .explorer__map,
+    > .explorer__entity { display: none; }
+  }
+  @media (max-width: 1199.98px) {
+    gap: 1rem;
+    grid-template-columns: minmax(240px, 1.2fr) minmax(300px, 1.3fr) minmax(0, 1fr);
   }
   &__title {
     margin: 0;
@@ -46,15 +68,13 @@ $explorer-gap: 1.5rem;
     font-weight: 600;
     color: $prune;
   }
-  @media (max-width: 1199.98px) {
-    grid-template-columns: minmax(0, 1fr) minmax(280px, 340px);
-  }
   // Tablette et téléphone : une colonne, la page défile
   @media (max-width: 991.98px) {
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: none;
-    grid-template-areas: "story" "map" "sheet" "chat";
+    grid-template-areas: "story" "sheet" "chat" "map" "entity";
     height: auto;
+    &.is-map-hidden { grid-template-columns: minmax(0, 1fr); grid-template-areas: "story" "sheet" "chat"; }
     &__chat { height: 70vh; height: 70dvh; }
 
     .graph__svg { flex: none; height: 60vh; }
@@ -70,11 +90,27 @@ $explorer-gap: 1.5rem;
     flex-direction: column;
     padding: 1.25rem;
     overflow: hidden;
-    > #entity_sheet {
+    // Défilement discret : barre fine, invisible tant que le pointeur n'est pas sur la zone ; un fondu en bas
+    // signale la suite du texte sans casser la page
+    > turbo-frame {
       display: block;
       flex: 1;
       min-height: 0;
       overflow-y: auto;
+      padding-bottom: 2rem;
+      scrollbar-width: thin;
+      scrollbar-color: transparent transparent;
+      transition: scrollbar-color 0.2s ease;
+      -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 1.75rem), transparent);
+      mask-image: linear-gradient(to bottom, #000 calc(100% - 1.75rem), transparent);
+      &::-webkit-scrollbar { width: 6px; }
+      &::-webkit-scrollbar-track { background: transparent; }
+      &::-webkit-scrollbar-thumb { border-radius: 3px; background: transparent; }
+    }
+    &:hover > turbo-frame,
+    &:focus-within > turbo-frame {
+      scrollbar-color: rgba($prune, 0.22) transparent;
+      &::-webkit-scrollbar-thumb { background: rgba($prune, 0.22); }
     }
   }
   &__pane {
@@ -82,11 +118,8 @@ $explorer-gap: 1.5rem;
     flex-direction: column;
     overflow: hidden;
   }
-  // Titre et filtres repliables à gauche ; légende et aide à droite.
-  &__pane {
-    position: relative;
-    --graph-filter-space: 240px;
-  }
+  // Titre et « Mon parcours » à gauche ; filtres, plein écran et masquage à droite.
+  &__pane { position: relative; }
   &__overlay {
     position: absolute;
     z-index: 5;
@@ -103,13 +136,7 @@ $explorer-gap: 1.5rem;
       align-items: flex-start;
       gap: 0.3rem;
     }
-    &--end { top: 0.75rem; right: 0.75rem; }
-    &--filters {
-      top: 3.75rem;
-      left: 0.75rem;
-      display: block;
-      width: 220px;
-    }
+    &--end { top: 0.75rem; right: 0.75rem; z-index: 6; } // le panneau des filtres passe devant le zoom
     &--bottom {
       right: 0.75rem;
       bottom: 0.75rem;
@@ -159,7 +186,6 @@ $explorer-gap: 1.5rem;
     list-style: none;
     &::-webkit-details-marker { display: none; }
   }
-  &__open-sidebar { display: none; }
   &__heading {
     display: flex;
     align-items: center;
@@ -187,19 +213,10 @@ $explorer-gap: 1.5rem;
       pointer-events: none;
     }
   }
-  &__pane:has(.graph__overlay--filters[open]) &__svg {
-    width: calc(100% - var(--graph-filter-space, 240px));
-    margin-left: var(--graph-filter-space, 240px);
-  }
   @include on-mobile {
-    &__open-sidebar { display: inline-flex; }
     &__status { display: none; }
     &__heading { flex-wrap: wrap; padding-right: 0; }
   }
-}
-@media (max-width: 575px) {
-  .graph__pane { --graph-filter-space: 180px; }
-  .graph__overlay--filters { width: 160px; }
 }
 .graph-filter-drawer {
   &__toggle {
@@ -218,13 +235,14 @@ $explorer-gap: 1.5rem;
     cursor: pointer;
     &::-webkit-details-marker { display: none; }
   }
+  position: relative;
   &[open] > &__toggle { color: $prune; }
   &__panel {
     @include surface-card;
     position: absolute;
     top: calc(100% + 0.35rem);
-    left: 0;
-    width: 100%;
+    right: 0;
+    width: 220px;
     max-height: 65vh;
     overflow: visible;
     padding: 0.55rem;
@@ -241,11 +259,10 @@ $explorer-gap: 1.5rem;
     width: 100%;
   }
   .graph-filters__type {
-    display: block;
     width: 100%;
+    min-height: 38px;
   }
   .graph-filters__item { width: 100%; }
-  .graph-filters__toggle { min-height: 38px; }
   .graph-filters__slider {
     position: absolute;
     top: 50%;
@@ -286,42 +303,6 @@ $explorer-gap: 1.5rem;
     width: 100%;
     > summary { width: 100%; }
   }
-}
-// Consignes et filtres : ouverts à la demande depuis l'en-tête de la carte
-.graph-popover {
-  position: relative;
-  &[open] > summary { background: $sand; color: $prune; }
-  &__body {
-    @include surface-card;
-    position: absolute;
-    top: calc(100% + 0.5rem);
-    right: 0;
-    z-index: 30;
-    width: 340px;
-    max-width: 80vw;
-    padding: 1rem 1.1rem;
-    box-shadow: 0 12px 32px rgba($ink, 0.12);
-    font-size: 0.875rem;
-    ul { margin: 0.5rem 0; padding-left: 1.1rem; }
-    li { margin-bottom: 0.2rem; }
-    p { margin: 0.5rem 0; }
-  }
-  &__title {
-    margin: 0 0 0.5rem !important;
-    color: $prune;
-    font-weight: 700;
-  }
-  &__subtitle {
-    margin: 0.9rem 0 0.4rem !important;
-    font-weight: 600;
-  }
-}
-.graph-legend__list {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0.3rem 1rem;
-  padding: 0 !important;
-  list-style: none;
 }
 .graph-node {
   cursor: pointer;
@@ -386,6 +367,15 @@ $explorer-gap: 1.5rem;
     }
   }
 }
+// Cercles de la disposition concentrique (graph_controller.js) : au centre l'essentiel, en périphérie le reste
+.graph-rings circle {
+  fill: none;
+  stroke: rgba(#7A5A35, 0.22);
+  stroke-width: 1;
+  stroke-dasharray: 2 7;
+  vector-effect: non-scaling-stroke;
+  pointer-events: none;
+}
 .graph-trail {
   fill: none;
   stroke: #A0562B;
@@ -401,31 +391,35 @@ $explorer-gap: 1.5rem;
 }
 .graph-edge {
   cursor: pointer;
+  // Liens en pointillés clairs : la carte reste lisible, les entités passent au premier plan.
+  // Survol, entité choisie, parcours : plus foncés, toujours pointillés ; réponse du chat : tirets cuivre.
   line {
-    stroke: #8C7B76;
-    stroke-opacity: 0.6;
+    stroke: #7A5A35;
+    stroke-opacity: 0.35;
+    stroke-linecap: round;
+    stroke-dasharray: 0.1 5;
     vector-effect: non-scaling-stroke;
   }
   text {
     display: none;
   }
   &.is-unseen line {
-    stroke-opacity: 0.3;
+    stroke-opacity: 0.2;
   }
   &.is-trod line {
     stroke: $prune-dark;
-    stroke-opacity: 0.9;
+    stroke-opacity: 0.7;
   }
   &.is-near line {
     stroke: $prune;
-    stroke-opacity: 0.95;
+    stroke-opacity: 0.8;
   }
   &.is-dim line {
-    stroke-opacity: 0.15;
+    stroke-opacity: 0.12;
   }
   &.is-focus line {
     stroke: #A0562B;
-    stroke-opacity: 1;
+    stroke-opacity: 0.9;
     stroke-dasharray: 5 4;
   }
   &.is-focus:not(.is-dim) text {
@@ -433,7 +427,7 @@ $explorer-gap: 1.5rem;
   }
   &:hover line {
     stroke: $ink;
-    stroke-opacity: 0.9;
+    stroke-opacity: 0.8;
   }
   &:hover text {
     display: block;
@@ -443,59 +437,7 @@ $explorer-gap: 1.5rem;
     stroke-width: 12px;
   }
 }
-// « Mon exploration » : sous-menu de la barre latérale (explorations/show). Progression en %, interrupteur du
-// parcours, « Mes questions » repliées.
-.exploration {
-  font-size: 0.8125rem;
-  &__progress {
-    margin: 0.5rem 0 0.6rem;
-    color: $muted;
-    strong { color: $prune; font-size: 1rem; }
-  }
-  &__questions {
-    margin-top: 0.9rem;
-    > summary {
-      display: flex;
-      align-items: center;
-      gap: 0.4rem;
-      cursor: pointer;
-      list-style: none;
-      &::-webkit-details-marker { display: none; }
-      &::after { // chevron
-        content: "";
-        width: 6px;
-        height: 6px;
-        margin: 0 0.3rem 0.2rem auto;
-        border-right: 1.5px solid $muted;
-        border-bottom: 1.5px solid $muted;
-        transform: rotate(45deg);
-        transition: transform 0.15s;
-      }
-      @include focus-ring;
-    }
-    &[open] > summary::after { margin-bottom: -0.15rem; transform: rotate(225deg); }
-    .nav-history__list { margin-top: 0.4rem; }
-  }
-  &__count {
-    min-width: 1.4rem;
-    padding: 0 0.4rem;
-    border-radius: 999px;
-    background: $sand;
-    color: $prune;
-    font-size: 0.7rem;
-    font-weight: 700;
-    text-align: center;
-  }
-  .nav-history__button {
-    display: block;
-    width: 100%;
-    padding: 0;
-    border: 0;
-    background: none;
-    text-align: left;
-  }
-  form:has(.nav-history__button) { flex: 1; min-width: 0; }
-}
+
 // Interrupteur (barre latérale) : piste et curseur aux couleurs de la charte
 .nav-switch {
   display: flex;
@@ -531,37 +473,6 @@ $explorer-gap: 1.5rem;
   input:checked + &__track { background: $prune; }
   input:checked + &__track &__thumb { transform: translateX(12px); }
   input:focus-visible + &__track { outline: 3px solid rgba($prune, 0.35); outline-offset: 2px; }
-}
-.map-mark {
-  display: inline-block;
-  width: 0.8rem;
-  height: 0.8rem;
-  border-radius: 50%;
-  font-style: normal;
-  vertical-align: -1px;
-  &--visited {
-    background: $prune;
-  }
-  &--frontier {
-    border: 2px dashed #A0562B;
-  }
-  &--unseen {
-    background: rgba($prune, 0.6);
-  }
-  &--trod {
-    height: 3px;
-    border-radius: 2px;
-    background: $prune-dark;
-    vertical-align: middle;
-  }
-  &--asked {
-    background: #A0562B;
-    color: #FFF;
-    font-size: 0.65rem;
-    font-weight: 700;
-    line-height: 0.8rem;
-    text-align: center;
-  }
 }
 .entity-dot {
   display: inline-block;
@@ -605,7 +516,7 @@ $explorer-gap: 1.5rem;
     list-style: none;
     &::-webkit-details-marker { display: none; }
     h3 { margin: 0; }
-    // Chevron, comme « Mes questions »
+    // Chevron d'ouverture et de fermeture
     &::after {
       content: "";
       width: 7px;
@@ -662,7 +573,7 @@ $explorer-gap: 1.5rem;
   flex: 1;
   min-width: 1px;
 }
-// Chaque filtre est un seul bouton coloré, avec son curseur de quantité intégré.
+// Chaque filtre est une pastille colorée : sa case à cocher l'active, son chevron règle la quantité.
 .graph-filters {
   display: flex;
   flex-wrap: wrap;
@@ -678,27 +589,26 @@ $explorer-gap: 1.5rem;
     position: relative;
     display: flex;
     align-items: center;
-    gap: 0.2rem;
+    gap: 0.5rem;
     min-height: 34px;
-    padding: 0.2rem 0.5rem;
+    padding: 0.2rem 2.4rem 0.2rem 0.55rem;
     border: 1px solid;
     border-radius: 16px;
   }
-  &__toggle {
-    @include focus-ring;
-    display: inline-flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.5rem;
-    width: 100%;
-    min-height: 30px;
-    padding: 0.15rem 2rem 0.15rem 0.25rem;
-    border: 0;
-    border-radius: 6px;
-    background: transparent;
-    font: inherit;
-    white-space: nowrap;
+  // Seule cible du clic : la pastille autour n'active plus rien (elle basculait au moindre effleurement)
+  &__check {
+    flex: 0 0 auto;
+    width: 1rem;
+    height: 1rem;
+    margin: 0;
+    accent-color: $prune;
     cursor: pointer;
+    &:focus-visible { outline: 3px solid rgba($prune, 0.35); outline-offset: 2px; }
+  }
+  &__name {
+    flex: 1;
+    min-width: 0;
+    white-space: nowrap;
   }
   &__active-count {
     min-width: 1.65rem;
@@ -781,11 +691,11 @@ $explorer-gap: 1.5rem;
   .graph-filters__type--#{$type} {
     border-color: $color;
     background-color: $color;
-    .graph-filters__toggle { color: if(lightness($color) < 52%, $surface, $ink); }
+    .graph-filters__name { color: if(lightness($color) < 52%, $surface, $ink); }
     &[data-enabled="false"] {
       border-color: rgba($color, 0.1);
       background-color: rgba($color, 0.1);
-      .graph-filters__toggle { color: $muted; }
+      .graph-filters__name { color: $muted; }
     }
   }
   .graph-filters__slider--#{$type} .graph-filters__slider-toggle {
@@ -802,15 +712,19 @@ $explorer-gap: 1.5rem;
 .book-strip {
   padding: 0.75rem 1rem 0.6rem;
   font-size: 0.875rem;
+  // Une seule ligne : titre, barres des chapitres (toute la place restante), commandes
   &__head {
     display: flex;
-    flex-wrap: wrap;
     align-items: center;
-    justify-content: space-between;
-    gap: 0.5rem 1rem;
+    gap: 0.5rem 1.25rem;
     min-height: 36px;
   }
-  &__intro { flex: 1; min-width: 0; }
+  &__intro { flex: none; max-width: 15rem; }
+  // Téléphone : les barres passent sous le titre, sur toute la largeur
+  @include on-mobile {
+    &__head { flex-wrap: wrap; }
+    &__bars { flex-basis: 100%; order: 3; }
+  }
   &__actions {
     display: flex;
     flex: none;
@@ -826,29 +740,24 @@ $explorer-gap: 1.5rem;
     font-size: 1rem;
     font-weight: 600;
   }
-  &__description {
-    margin: 0.1rem 0 0;
-    color: $muted;
-    font-size: 0.75rem;
-    line-height: 1.25;
-  }
   &__bookmark {
     color: rgba($muted, 0.55);
     &:hover { color: #A0562B; }
     &[aria-pressed="true"] {
-      background: #F44336;
-      color: #A0562B;
+      background: rgba(#E8A33D, 0.14);
+      color: #D98A1F;
     }
   }
-  &__orientation { flex: none; }
   // Les barres ont les mêmes proportions et la même hauteur que .presence.
   &__bars {
     display: flex;
     align-items: flex-end;
     position: relative;
     gap: 2px;
+    flex: 1;
+    min-width: 0;
     height: 32px;
-    margin-top: 0.35rem;
+    margin-top: 0;
     padding: 0;
     overflow: clip;
     background: none;
@@ -904,7 +813,7 @@ $explorer-gap: 1.5rem;
       top: -6px;
       left: 50%;
       transform: translateX(-50%);
-      color: #C1794B;
+      color: #F0A532;
       font-size: 0.8rem;
       -webkit-text-stroke: 0.7px $prune-dark;
       filter: drop-shadow(0 1px 1px rgba($ink, 0.35));
@@ -920,7 +829,52 @@ $explorer-gap: 1.5rem;
   }
 }
 
-// Question proposée sur une fiche ou dans « Mon exploration » : ouvre le chat du livre
+// Mise en forme des résumés (StoriesHelper#story_prose) : paragraphes, intertitres, noms en gras ; présentation sobre
+.story-prose {
+  max-width: 64ch;
+  color: $ink;
+  font-family: "Lora", Georgia, serif;
+  font-size: 1rem;
+  line-height: 1.75;
+  hyphens: auto;
+  p { margin: 0 0 1em; }
+  &__name { font-weight: 600; }
+}
+.story-prose__heading {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin: 1.4rem 0 0.7rem;
+  color: #A0562B;
+  font-family: inherit;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  &::after { content: ""; flex: 1; height: 1px; background: rgba($line, 0.9); }
+}
+.story-cast {
+  margin: 0 0 1rem;
+  padding: 0;
+  list-style: none;
+  li { margin-bottom: 0.45rem; line-height: 1.5; }
+  strong { color: $prune; }
+}
+.story-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  margin: 0 0 1rem;
+  span {
+    padding: 0.15rem 0.6rem;
+    border: 1px solid rgba($prune, 0.18);
+    border-radius: 999px;
+    background: rgba($prune, 0.04);
+    color: $prune;
+    font-size: 0.8125rem;
+  }
+}
+// Question proposée sur une fiche : ouvre le chat du livre
 .graph-question {
   @include surface-card;
   @include focus-ring;
@@ -1027,7 +981,7 @@ $explorer-gap: 1.5rem;
   }
 }
 
-// Fiche : ce qu'elle est (rôle ou nature, puis une phrase tirée des résumés du livre)
+// Fiche d'un personnage : son rôle, puis sa présentation (fiche du pipeline narratif, CharacterProfile)
 .entity-sheet__lead {
   margin: 0;
   line-height: 1.55;
@@ -1081,7 +1035,6 @@ $explorer-gap: 1.5rem;
     text-transform: uppercase;
   }
   .source-title { margin: 0; }
-  .summary-body { line-height: 1.55; }
   &__nav {
     display: grid;
     grid-template-columns: 34px minmax(0, 1fr) auto 34px;
@@ -1105,156 +1058,58 @@ $explorer-gap: 1.5rem;
     font-variant-numeric: tabular-nums;
   }
   &__chapter[hidden] { display: none; }
-  &__hint {
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-    margin: 1.25rem 0 0;
-    padding-top: 0.75rem;
-    border-top: 1px dashed $line;
-    color: $muted;
-    font-size: 0.8125rem;
-  }
 }
 
-// Carte de l'univers : parchemin de carte marine, bords brunis, grain et rose des vents
+// Carte de l'univers : fond de carte topographique (courbes de niveau sur papier clair)
 $parchment-light: #FBF4E2;
 $parchment: #F1E2BF;
 $parchment-edge: #D6BA88;
 .explorer__map {
-  background-color: $parchment;
+  // Voile couleur papier posé sur l'image : il l'estompe (0 = image pleine, 1 = papier uni)
+  $map-background-veil: 0.5;
+  background-color: #F3EEE3; // teinte du papier, le temps que l'image arrive
   background-image:
-    // Taches et rousseurs du vieux papier
-    radial-gradient(ellipse 22% 16% at 18% 24%, rgba(#9C6B2E, 0.08), transparent 70%),
-    radial-gradient(ellipse 18% 22% at 82% 70%, rgba(#9C6B2E, 0.07), transparent 70%),
-    radial-gradient(circle at 64% 18%, rgba(#9C6B2E, 0.05) 0 2%, transparent 6%),
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-50 -50 100 100'%3E%3Cg fill='none' stroke='%237A5A35' stroke-width='0.8' opacity='0.55'%3E%3Ccircle r='30'/%3E%3Ccircle r='24' stroke-dasharray='1 2'/%3E%3Cpath d='M0-46L5-5 0 0-5-5zM0 46L5 5 0 0-5 5zM-46 0L-5 5 0 0-5-5zM46 0L5 5 0 0 5-5z' fill='%237A5A35' fill-opacity='0.25'/%3E%3Cpath d='M-26-26L-3 0 0 0 0-3zM26 26L3 0 0 0 0 3zM26-26L0-3 0 0 3 0zM-26 26L0 3 0 0-3 0z'/%3E%3C/g%3E%3Ctext y='-36' font-family='serif' font-size='9' text-anchor='middle' fill='%237A5A35' opacity='0.6'%3EN%3C/text%3E%3C/svg%3E"),
-    radial-gradient(ellipse at 50% 45%, $parchment-light 0%, $parchment 58%, $parchment-edge 100%);
-  background-repeat: no-repeat, no-repeat, no-repeat, no-repeat, no-repeat;
-  background-position: 0 0, 0 0, 0 0, 1.25rem calc(100% - 1.25rem), center;
-  background-size: 100% 100%, 100% 100%, 100% 100%, 96px 96px, 100% 100%;
-  border-color: darken($parchment-edge, 8%);
-  box-shadow: inset 0 0 60px rgba(#6E461C, 0.28), inset 0 0 8px rgba(#6E461C, 0.25);
+    linear-gradient(rgba(#F7F3EA, $map-background-veil), rgba(#F7F3EA, $map-background-veil)),
+    image-url("explorer-map-background.jpg");
+  background-repeat: no-repeat;
+  background-position: center;
+  background-size: cover;
+  // Bords à peine ombrés, dans la teinte taupe des courbes de niveau
+  border-color: rgba(#8C7F6A, 0.45);
+  box-shadow: inset 0 0 40px rgba(#7A6A55, 0.12);
   .graph__svg text { stroke: rgba($parchment-light, 0.92); }
-  .graph-edge line:not(.graph-edge__hit) { stroke: #6E5238; }
   .graph-node--location .graph-node__dot { stroke: #9C7F57; }
   .graph__status { color: darken($muted, 5%); }
   .graph__overlay--bottom { background: rgba($parchment-light, 0.85); border-color: rgba(#7A5A35, 0.3); }
 }
 
-// Disposition au choix du lecteur (explorer_layout_controller.js)
+// Ordinateur : la carte occupe la moitié haute de sa colonne (la fiche choisie, la moitié basse)
+@media (min-width: 992px) {
+  .explorer:not(.has-max) > .explorer__map {
+    position: relative;
+    z-index: 2;         // le panneau des filtres passe devant la fiche, dessous
+    overflow: visible;  // et peut déborder de la carte
+    .graph__svg { border-radius: inherit; }
+  }
+}
+// Carte dans sa colonne (étroite) : titre, « Mon parcours » et état empilés à gauche, à côté des commandes de droite. En plein écran, la disposition en ligne d'origine revient.
+@media (min-width: 992px) {
+  .explorer:not(.has-max) .explorer__map {
+    .graph__heading {
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 0.35rem;
+      padding-right: 11rem;
+    }
+    .graph__status { max-width: 100%; }
+  }
+}
+// Commandes de disposition dans la frise (explorer_layout_controller.js) : l'icône suit l'état
+.book-strip__layout[aria-pressed="true"] {
+  background: rgba($prune, 0.08);
+  color: $prune;
+}
 .explorer {
-  // Discussion agrandie : le chat monte jusqu'à la frise ; la zone d'information garde la hauteur de la frise
-  // (contain: size : son contenu ne fait plus grandir la ligne, il défile)
-  @media (min-width: 992px) {
-    &.is-chat-tall {
-      grid-template-areas:
-        "story sheet"
-        "map   chat"
-        "map   chat";
-      .explorer__sheet { contain: size; }
-    }
-  }
-  @media (min-width: 1200px) {
-    &.is-timeline-vertical:not(.has-max) {
-      grid-template-columns: minmax(0, 1fr) minmax(320px, 400px) minmax(150px, 190px);
-      grid-template-rows: minmax(0, 1fr) var(--chat-rows, minmax(0, 1fr));
-      grid-template-areas:
-        "map sheet story"
-        "map chat  story";
-      .explorer__story {
-        min-height: 0;
-        overflow: hidden;
-      }
-      .book-strip {
-        display: flex;
-        height: 100%;
-        flex-direction: column;
-        padding: 0.65rem;
-        &__head {
-          align-items: flex-start;
-          flex-direction: column;
-          gap: 0.35rem;
-          padding: 0.25rem;
-        }
-        &__actions { align-self: stretch; justify-content: flex-start; margin-left: 0; }
-        &__bars {
-          height: auto;
-          min-height: 0;
-          flex: 1;
-          flex-direction: column;
-          gap: 4px;
-          margin-top: 0.5rem;
-          overflow: clip;
-          background: none;
-          &::before {
-            content: "";
-            position: absolute;
-            z-index: 1;
-            top: 0.25rem;
-            right: 0.75rem;
-            bottom: 0.25rem;
-            width: 1px;
-            background: $line;
-            pointer-events: none;
-          }
-          &.is-fit .book-strip__bar:not(.is-part) {
-            flex: 1 1 42px;
-            min-height: 28px;
-          }
-          &.is-scrollable {
-            overflow-x: clip;
-            overflow-y: auto;
-          }
-        }
-        &__bar {
-          flex: 0 0 42px;
-          width: 100%;
-          flex-direction: row;
-          align-items: center;
-          justify-content: flex-start;
-          gap: 0;
-          min-width: 0;
-          padding: 4px 6px;
-          .book-strip__meter {
-            width: var(--chapter-ratio, 0%);
-            max-width: 65%;
-            height: 14px !important;
-            margin: 0 0.75rem 0 auto;
-            border-radius: 4px 0 0 4px;
-            transform-origin: right center;
-            position: relative;
-            z-index: 2;
-            &::before {
-              content: attr(data-count);
-              position: absolute;
-              top: 50%;
-              right: calc(100% + 0.25rem);
-              min-width: 1.5rem;
-              transform: translateY(-50%);
-              color: $ink;
-              font-size: 0.7rem;
-              font-variant-numeric: tabular-nums;
-              text-align: right;
-            }
-          }
-          &.is-part {
-            flex-basis: 14px;
-            padding: 0 6px;
-            .presence__separator {
-              flex: 0 0 auto;
-              width: calc(100% - 0.75rem);
-              height: 1px;
-              margin: 0 0.75rem 0 auto;
-              align-self: center;
-            }
-          }
-        }
-        &__help { font-size: 0.75rem; }
-      }
-      .book-strip__orientation { align-self: flex-start; }
-    }
-  }
   // Plein écran d'une zone, à côté de la barre latérale
   &.has-max {
     grid-template-columns: minmax(0, 1fr);
@@ -1270,20 +1125,10 @@ $parchment-edge: #D6BA88;
   }
 }
 // Icônes : agrandir / revenir selon l'état
-.explorer__max-off,
-.explorer-chat__tall-off { display: none; }
+.explorer__max-off { display: none; }
 .explorer__zone.is-max .explorer__max {
   .explorer__max-on { display: none; }
   .explorer__max-off { display: inline; }
-}
-.explorer:is(.is-chat-tall, .is-chat-grown) .explorer-chat__tall {
-  .explorer-chat__tall-on { display: none; }
-  .explorer-chat__tall-off { display: inline; }
-}
-.explorer.has-max .explorer-chat__tall { display: none; }
-.explorer.is-timeline-vertical .explorer-chat__tall { display: none; }
-@media (max-width: 991.98px) {
-  .explorer-chat__tall { display: none; }
 }
 // Barre sticky hors du cadre rechargé : les commandes restent disponibles pendant le défilement.
 .explorer__sheet { position: relative; }
@@ -1302,29 +1147,35 @@ $parchment-edge: #D6BA88;
   flex: none;
   background: rgba($surface, 0.9);
 }
-.explorer__sheet .entity-sheet__head,
-.explorer__sheet .story-card__sticky { padding-right: 2.25rem; }
-.explorer__sheet .entity-sheet__head {
+.explorer__sheet .story-card__sticky {
+  padding-right: 2.25rem;
+  background-color: $sand;
+}
+// Fiche de l'élément choisi (sous la carte) : son nom reste visible pendant le défilement
+.explorer__entity.graph__sheet { padding: 1rem 1.25rem 0; }
+.explorer__entity .entity-sheet__head {
   position: sticky;
   top: 0;
   z-index: 5;
-  background: $surface;
+  background: $sand;
 }
-.explorer__sheet .entity-sheet__head .btn-close { margin-right: 0.25rem; }
 .book-strip__head .explorer__max { margin-left: -0.5rem; }
 @media (max-width: 991.98px) {
-  .explorer__sheet.graph__sheet {
+  .explorer__sheet.graph__sheet,
+  .explorer__entity.graph__sheet {
     display: block;
     overflow: visible;
   }
-  .explorer__sheet > #entity_sheet {
+  .graph__sheet > turbo-frame {
     overflow: visible;
+    padding-bottom: 0;
+    -webkit-mask-image: none;
+    mask-image: none;
   }
   .explorer__sheet-toolbar {
     position: sticky;
     top: 0;
   }
-  .explorer__sheet .entity-sheet__head { top: 34px; }
 }
 // Plein écran d'une autre zone que le chat : le compagnon (rattaché au chat) se retire, il masquerait les outils
 body:has(.explorer.has-max):not(:has(.explorer__chat.is-max)) .companion { display: none; }
@@ -1340,24 +1191,4 @@ body:has(.explorer.has-max):not(:has(.explorer__chat.is-max)) .companion { displ
   font-size: 0.8125rem;
   white-space: nowrap;
   input:focus-visible + .nav-switch__track { outline: 3px solid rgba($prune, 0.35); outline-offset: 2px; }
-}
-// « Effacer mon parcours » (barre latérale) : discret, avertissement avant l'effacement
-.exploration__reset {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.45rem;
-  margin: 0.15rem 0 0.6rem;
-  padding: 0.2rem 0;
-  border: 0;
-  background: none;
-  color: $muted;
-  font-size: 0.8125rem;
-  cursor: pointer;
-  i { color: #B3261E; font-size: 1rem; }
-  &:hover { color: $danger-ink; }
-  @include focus-ring;
-}
-.explorer-chat__tall { font-size: 1.15rem; }
-@media (max-width: 1199.98px) {
-  .book-strip__orientation { display: none; }
 }

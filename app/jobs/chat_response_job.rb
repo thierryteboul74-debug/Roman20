@@ -25,8 +25,8 @@ class ChatResponseJob < ApplicationJob
       dans l'univers alternatif, puis propose de reprendre l'histoire.
     - S'il demande ce qui se passe dans le vrai livre : réponds clairement par une citation Markdown « > **Dans le vrai livre :** … ».
     - S'il ajoute une nouvelle règle : intègre-la et continue.
-    - Si son premier message ne précise pas encore ce qui change : propose en une phrase 2 ou 3 idées
-      adaptées au type d'expérience, et demande laquelle il préfère.
+    - Si son premier message ne précise pas encore ce qui change : choisis toi-même un changement plausible,
+      adapté au type d'expérience, et raconte-le.
 
     Forme de chaque passage d'histoire (Markdown, sans emoji) :
     - Une première ligne de titre « ### Chapitre N — titre du chapitre ».
@@ -101,16 +101,21 @@ class ChatResponseJob < ApplicationJob
     answerer = Roman::Rag::Answerer.new(@chat)
     answerer.call(question.content, question_message: question, answer_message: @assistant,
                                     on_chunk: ->(text) { stream(text) })
-    # Journal d'exploration : la question apparaît dans « Mon exploration » et sur les fiches du graphe
+    # Journal d'exploration : la question enrichit le parcours du lecteur
+    # et les fiches des entités du graphe.
     Roman::Rag::QuestionJournal.record(question.content, @assistant, answerer)
     @assistant.reload.content
   end
 
   # Histoire alternative : le conteur invente dans l'univers du livre (seule exception au corpus).
+  # Le point de départ (suggestion du backbone ou idée libre) est fixé au premier message (Roman::WhatIf::Brief) ;
+  # pour un moment du roman, la citation du texte précède le premier passage (CANON, jamais réécrite par le modèle).
   def tell_alternative(question)
-    content = +""
+    @brief = Roman::WhatIf::Brief.anchor!(@chat, question)
+    @first_passage = !@chat.messages.where(role: "assistant").where("id < ?", @assistant.id).where.not(content: [nil, ""]).exists?
+    content = @first_passage ? @brief.canon_prefix.dup : +""
     build_llm_chat(question).ask(question.content) do |chunk|
-      next if chunk.content.blank?
+      next if chunk.content.nil? || chunk.content.empty? # un espace ou un saut de ligne seul compte aussi
 
       content << chunk.content
       stream(content)
@@ -145,7 +150,38 @@ class ChatResponseJob < ApplicationJob
     prompt = format(ALTERNATIVE_PROMPT, book: @book.title, author: author_name,
                                         type: @chat.alteration[:label], rules: @chat.alteration[:rules],
                                         ending: @chat.suggestions_enabled ? ENDING_GUIDED : ENDING_FREE)
+    prompt += branch_context
     BookScope.wrap(prompt, book: @book.title, author: author_name, alternative: true)
+  end
+
+  # What If : le récit part de l'ÉTAT DE LA BRANCHE, pas seulement du premier message.
+  #  - histoire du chat (Explorer, Chat) : le point de départ et le Narrative Backbone (Roman::WhatIf::Brief) ;
+  #  - scénario de l'écran What If (masqué, Roman::WhatIf::Scenario) : divergence, conséquences, hypothèse choisie.
+  def branch_context
+    scenario = Roman::WhatIf::Scenario.new(@chat)
+    return @brief&.instructions(first: @first_passage).to_s unless scenario.ready? && scenario.hypothesis
+
+    analysis = scenario.analysis
+    arc = Roman::WhatIf::Arc.new(@book, user: @chat.user)
+    pivot = arc.find(scenario.event_key)
+    past = pivot ? arc.before(pivot, 12).map { |node| "- #{node.title}" }.join("\n") : ""
+    effects = Array(analysis["consequences"]).reject { |c| c["effect"] == "kept" }.first(8)
+                                             .map { |c| "- #{c['explanation']}" }.join("\n")
+    <<~BRANCH
+
+      Déjà arrivé dans le roman avant la divergence (rien d'autre n'a encore eu lieu : un personnage que le héros
+      rencontre plus tard dans le livre ne le connaît pas encore, un événement postérieur n'est pas un souvenir) :
+      #{past.presence || '- le tout début du roman'}
+
+      Branche à raconter (établie avant toi, respecte-la) :
+      - Dans le roman : #{analysis['original']}
+      - Divergence : #{scenario.divergence}
+      - Ce qui change : #{analysis['change']}
+      - Hypothèse choisie : #{scenario.hypothesis['title']} : #{scenario.hypothesis['summary']}
+      Conséquences déjà établies :
+      #{effects.presence || '- aucune conséquence majeure établie'}
+      Commence la narration au moment de la divergence : écris le premier chapitre de cette version.
+    BRANCH
   end
 
   def generate_title(question)

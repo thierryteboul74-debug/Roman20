@@ -4,7 +4,7 @@ module Roman
   module KnowledgeGraph
     class ExtractionValidator
       def initialize(chunk, predicate_codes)
-        @text = chunk.content
+        @locator = QuoteLocator.new(chunk.content)
         @codes = predicate_codes
       end
 
@@ -47,33 +47,17 @@ module Roman
         )
       end
 
-      # Occurrences dans le chunk : forme exacte d'abord ; à défaut, tolérance sur les blancs (retours à
-      # la ligne), les apostrophes ’/' puis la casse. On enregistre TOUJOURS le texte réel du chunk.
+      # Occurrences dans le chunk (Roman::QuoteLocator : forme exacte d'abord, puis tolérance sur les blancs, les
+      # apostrophes et la casse). On enregistre TOUJOURS le texte réel du chunk.
       def occurrences(surface)
         return [] if surface.length < 2
 
-        matches(surface).map { |text, index| { "surface" => text, "start" => index, "end" => index + text.length } }
+        @locator.matches(surface).map { |m| { "surface" => m.text, "start" => m.start, "end" => m.end } }
       end
 
       def locate(quote)
-        return nil if quote.length < 3
-
-        text, index = matches(quote).first
-        text && { "text" => text, "start" => index, "end" => index + text.length }
-      end
-
-      def matches(surface)
-        [Regexp.new(Regexp.escape(surface)), flexible(surface), flexible(surface, Regexp::IGNORECASE)].each do |pattern|
-          found = []
-          @text.scan(pattern) { found << [Regexp.last_match[0], Regexp.last_match.begin(0)] }
-          return found if found.any?
-        end
-        []
-      end
-
-      def flexible(surface, options = nil)
-        source = surface.split(/\s+/).map { |word| Regexp.escape(word).gsub(/['’]/, "['’]") }.join('\s+')
-        Regexp.new(source, options)
+        found = @locator.locate(quote)
+        found && { "text" => found.text, "start" => found.start, "end" => found.end }
       end
 
       def reject(rejections, reason, payload)

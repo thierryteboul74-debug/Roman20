@@ -11,15 +11,16 @@ class BookmarksController < ApplicationController
     UsersBook.find_or_create_by!(user: current_user, book: @book).update!(reading_limit_chapter: position)
     chat = current_user.chats.find_by(id: params[:chat_id], book: @book) if params[:chat_id].present?
     chat&.update!(setup: chat.setup.merge("spoiler_guard" => true)) if position
+    Roman::WhatIf::Starters.refresh!(chat) if chat # histoire alternative pas commencée : points de départ à la nouvelle limite
     respond(chat, position)
   end
 
   private
 
-  # Un vrai chapitre du livre (le préambule, qui résume toute l'intrigue, n'est pas un marque-page)
+  # Un vrai chapitre du livre (ni le préambule, qui résume toute l'intrigue, ni le paratexte d'édition)
   def readable?(position)
     corpus = @book.active_graph_version&.corpus_version
-    corpus.present? && corpus.chapters.where.not(title: Chapter::PREAMBLE_TITLE).exists?(position: position)
+    corpus.present? && corpus.chapters.in_story.exists?(position: position)
   end
 
   def respond(chat, position)
@@ -27,8 +28,7 @@ class BookmarksController < ApplicationController
       format.turbo_stream do
         next head(:no_content) unless chat
 
-        render turbo_stream: turbo_stream.replace("chat_perspective", partial: "chats/perspective",
-                                                                      locals: { chat: chat })
+        render turbo_stream: helpers.perspective_streams(chat)
       end
       format.json { render json: { chapter: position } }
       format.html { redirect_back fallback_location: universe_book_path(@book), status: :see_other }

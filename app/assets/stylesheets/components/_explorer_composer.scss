@@ -1,0 +1,48 @@
+// Saisie du chat de l'Explorer (app/views/messages/_form.html.erb) : le champ vide fait une seule ligne (40 px) et
+// grandit avec le texte ; le bouton d'envoi est un rond prune de 40 px avec son picto (avion en papier dans
+// « Discuter », baguette dans « Et si… ? »). Ces règles passent après _graph.scss et _explorer_chat_panel.scss.
+.explorer-chat .explorer-chat__composer .chat-form {
+  .chat-form__form {
+    align-items: flex-end;
+    gap: 0.75rem;
+  }
+  .chat-form__field textarea {
+    field-sizing: content; // le champ suit le texte (Chrome, Edge, Safari récent) ; sinon il reste sur une ligne
+    min-height: 40px;
+    max-height: 8rem;
+    padding: 0.5rem 0.875rem;
+    border: 1px solid $line;
+    border-radius: 14px;
+    font-size: 0.9rem;
+    line-height: 1.5;
+    &::placeholder { color: $muted; }
+    // Pas de coche verte ni de contour vert : le champ garde ses couleurs (Bootstrap « is-valid », posé par simple_form
+    // quand le champ est pré-rempli)
+    &.is-valid, &.is-valid:focus {
+      padding-right: 0.875rem;
+      border-color: $line;
+      background-image: none;
+      box-shadow: none;
+    }
+    &:focus, &.is-valid:focus {
+      border-color: $prune;
+      box-shadow: 0 0 0 0.2rem rgba($prune, 0.18);
+    }
+  }
+  .chat-form__send {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 40px;
+    height: 40px;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: $prune;
+    color: #FFF;
+    font-size: 0.95rem;
+    &:hover:not(:disabled) { background: $prune-dark; }
+    &:disabled { opacity: 0.5; }
+  }
+}

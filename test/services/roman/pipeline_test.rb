@@ -27,6 +27,24 @@ class Roman::PipelineTest < ActiveSupport::TestCase
     assert_empty Roman::Integrity.problems
   end
 
+  test "PDF scanné (aucun texte) : la version de corpus est marquée échouée, sans appel IA ni scellement" do
+    path = TinyPdf.write(Rails.root.join("tmp/roman_scan_#{SecureRandom.hex(4)}.pdf").to_s, [[], []])
+    error = assert_raises(Roman::Pipeline::NoText) { Roman::Pipeline.process!(book: @book, pdf_path: path) }
+    assert_equal Roman::Pipeline::NO_TEXT_MESSAGE, error.message
+
+    corpus = @book.corpus_versions.sole
+    assert_equal ["failed", Roman::Pipeline::NO_TEXT_MESSAGE], [corpus.status, corpus.error_message]
+    assert_equal "failed", corpus.ingestion_run.status
+    assert_equal 0, @fake_ai.calls.values.sum
+
+    analysis = Roman::ReaderAnalysis.new(@book)
+    assert_equal :failed, analysis.status
+    assert_not analysis.resumable?, "une reprise échouerait de la même façon"
+    assert_equal Roman::Pipeline::NO_TEXT_MESSAGE, analysis.problem_message
+  ensure
+    File.delete(path) if path && File.exist?(path)
+  end
+
   test "relancer un livre déjà traité ne refait (et ne repaie) rien" do
     first = process!
     calls = @fake_ai.calls.dup

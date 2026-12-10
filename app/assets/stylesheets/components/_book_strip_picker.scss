@@ -1,0 +1,40 @@
+// Frise « Parcourir les chapitres » (app/views/graphs/_strip.html.erb, book_strip_controller.js).
+// Ordinateur : les barres des chapitres, comme avant. Téléphone : elles laissent la place à une liste des chapitres
+// entre deux flèches (précédent, suivant), toujours sur la même ligne que les commandes de la frise (gomme, marque-page).
+// Le texte de la liste s'adapte à la largeur de l'écran pour que « Parcourir les chapitres » reste lisible en entier ;
+// sur un écran très étroit (moins de 360 px), seules les flèches se cachent, la liste reste utilisable.
+.book-strip__picker { display: none; }
+@include on-mobile {
+  .book-strip__intro,
+  .book-strip__bars { display: none; }
+  .book-strip__head {
+    display: flex;
+    flex-wrap: nowrap; // le marque-page reste toujours sur la même ligne que la liste
+    align-items: center;
+    gap: 0.5rem;
+  }
+  .book-strip__actions { flex: none; margin-left: auto; }
+  .book-strip__picker {
+    display: flex;
+    flex: 1 1 0; // prend toute la place laissée par les commandes
+    align-items: center;
+    gap: 0.4rem;
+    min-width: 0;
+    .graph__icon { flex: none; }
+    .graph__icon:disabled { opacity: 0.35; cursor: default; }
+  }
+  // Texte qui s'adapte à la largeur (de 0.78rem sur petit écran à 0.9rem), marges réduites : pas de « … » au bout
+  .book-strip__select {
+    flex: 1;
+    min-width: 0;
+    font-weight: 600;
+    font-size: clamp(0.78rem, 3.6vw, 0.9rem);
+    padding-left: 0.5rem;
+    padding-right: 1.75rem;
+    text-overflow: clip;
+  }
+  // Écran très étroit : on cache les flèches pour garder le titre entier (la liste suffit pour choisir)
+  @media (max-width: 359.98px) {
+    .book-strip__picker .graph__icon { display: none; }
+  }
+}

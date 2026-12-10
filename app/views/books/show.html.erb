@@ -1,9 +1,8 @@
 <%# Page de détail d'un livre : GET /books/:id %>
 <%# @book vient de BooksController#show (rempli par set_book) %>
+<% content_for :title, @book.title %>
 <div class="page">
-  <%= link_to books_path, class: "back-link" do %>
-    <i class="fa-solid fa-arrow-left"></i> Bibliothèque
-  <% end %>
+  <%= render "books/topbar", book: @book, pending: @pending_deletion_request %>
 
   <section class="book-hero">
     <div class="book-hero__cover-wrap">
@@ -35,7 +34,48 @@
           <% end %>
         </div>
       <% end %>
-      <h1 class="book-hero__title"><%= @book.title %></h1>
+      <%# Titre et poubelle sur la même ligne %>
+      <div class="book-heading">
+        <h1 class="book-hero__title"><%= @book.title %></h1>
+        <%# rien à afficher pour un lecteur qui n'a pas le droit : pas de bloc vide à côté du titre %>
+        <% if policy(@book).destroy? || policy(@book).request_deletion? %>
+        <div class="deletion-request">
+          <%# administrateur : bouton de suppression habituel. Lecteur qui a chargé le livre : poubelle seule (POST /books/:book_id/deletion_requests). %>
+          <% if policy(@book).destroy? %>
+            <%= link_to confirm_destroy_book_path(@book), class: "btn btn-quiet-danger" do %>
+              <i class="fa-regular fa-trash-can" aria-hidden="true"></i> Supprimer définitivement…
+            <% end %>
+          <% elsif policy(@book).request_deletion? %>
+
+            <%# s'il y a une demande, le bouton est remplacé par un état, et le bandeau s'adapte à qui regarde (celui qui a demandé, un autre lecteur, l'administrateur). %>
+            <% if @pending_deletion_request %>
+              <span class="btn btn-outline-secondary deletion-request__done">
+                <i class="fa-solid fa-check" aria-hidden="true"></i>
+                <%= @pending_deletion_request.user_id == current_user.id ? "Suppression demandée" : "Demande déjà en cours" %>
+              </span>
+            <% else %>
+              <details class="deletion-request__menu">
+                <%# poubelle seule : title = infobulle, aria-label = nom lu par les lecteurs d'écran %>
+                <summary class="deletion-request__trash"
+                         title="Demander la suppression" aria-label="Demander la suppression">
+                  <i class="fa-regular fa-trash-can" aria-hidden="true"></i>
+                </summary>
+                <%= form_with url: book_deletion_requests_path(@book), method: :post, class: "deletion-request__form" do |f| %>
+                  <p class="deletion-request__title">Demander la suppression de ce livre</p>
+                  <p class="deletion-request__hint">L'administrateur examinera ta demande. Le livre reste disponible en attendant sa réponse.</p>
+                  <%= f.label :reason, "Motif", class: "form-label" %>
+                  <%= f.select :reason,
+                        DeletionRequest::REASONS.map { |key, label| [label, key] },
+                        { include_blank: "Choisir un motif…" },
+                        { class: "form-select", required: true } %>
+                  <%= f.button "Envoyer la demande", type: :submit, class: "btn btn-primary mt-3" %>
+                <% end %>
+              </details>
+            <% end %>
+          <% end %>
+        </div>
+        <% end %>
+      </div>
       <%# Ma bibliothèque : ajouter ou retirer ce livre sans quitter la fiche %>
       <div class="book-hero__library">
         <%= render "books/library_button", book: @book, in_library: @in_library %>
@@ -90,6 +130,7 @@
         <% end %>
         <% if policy(:corpus_exploration).show? && @book.active_graph_version %>
           <%= link_to "Chapitres et résumés", book_chapters_path(@book), class: "btn btn-outline-primary" %>
+          <%= link_to "Registre des événements", book_backbone_path(@book), class: "btn btn-outline-primary" %>
         <% end %>
         <% if policy(@book).update? %>
           <%= link_to edit_book_path(@book), class: "btn btn-outline-secondary" do %>
@@ -115,14 +156,4 @@
     </section>
   <% end %>
 
-
-  <%# Supprimer définitivement (admin) : retire le livre du Catalogue et l'efface de la base, pour tous les lecteurs.
-      Ne pas confondre avec « retirer de ma bibliothèque ». La page de confirmation liste ce qui sera effacé. %>
-  <% if policy(@book).destroy? %>
-    <div class="book-danger">
-      <%= link_to confirm_destroy_book_path(@book), class: "btn btn-quiet-danger" do %>
-        <i class="fa-regular fa-trash-can"></i> Supprimer définitivement…
-      <% end %>
-    </div>
-  <% end %>
 </div>

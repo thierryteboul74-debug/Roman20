@@ -1,0 +1,32 @@
+// « Parler avec… » : la bulle de chat posée sur un personnage déjà abordé (graph_controller.js#buildNode, talkTo),
+// et le chat qui s'allume un court instant quand le personnage vient d'y être choisi (graph_controller.js#talk).
+// La bulle remplace le « ? » des nœuds de personnages : elle n'est visible que là où le « ? » l'était.
+.graph-node .graph-node__pin--talk {
+  cursor: pointer;
+  circle:first-child { fill: #FFF; stroke: $prune; stroke-width: 2px; }
+  circle + circle { fill: transparent; stroke: none; } // zone de clic un peu plus large
+  text {
+    fill: $prune;
+    font-family: "Font Awesome 6 Free";
+    font-weight: 400;
+    font-size: 10px;
+    dominant-baseline: central;
+  }
+}
+// Survol de la bulle et personnage choisi : même allure, lisible sur le rond prune du personnage.
+// Fond prune, anneau crème qui détache la bulle du personnage, icône crème. Le liseré beige que la carte met
+// autour de tous ses textes (_graph.scss : .graph__svg text) est retiré ici, sinon l'icône claire se noie dedans.
+.graph-node .graph-node__pin--talk:hover,
+.graph-node.is-selected .graph-node__pin--talk {
+   circle:first-child { fill: $prune; stroke: $cream; stroke-width: 3px; }
+  text { fill: $cream; stroke: none; }
+}
+// Halo du prototype : un contour cuivre qui pulse trois fois autour du chat
+@keyframes explorer-chat-call {
+  0%, 100% { outline: 4px solid rgba(#A0562B, 0); outline-offset: 3px; }
+  50% { outline: 4px solid #A0562B; outline-offset: 3px; }
+}
+.explorer__chat.is-called { animation: explorer-chat-call 0.5s 3; }
+@media (prefers-reduced-motion: reduce) {
+  .explorer__chat.is-called { animation: none; outline: 4px solid #A0562B; outline-offset: 3px; }
+}

@@ -4,7 +4,7 @@ module UniverseHelper
 
   ACTIVITY_KINDS = {
     chat: { label: "Chat", icon: "fa-regular fa-comments" },
-    explorer: { label: "Explorer", icon: "fa-solid fa-diagram-project" },
+    explorer: { label: "Explorer", icon: "fa-solid fa-earth-americas" },
     what_if: { label: "What If", icon: "fa-solid fa-wand-magic-sparkles" }
   }.freeze
 
@@ -26,21 +26,22 @@ module UniverseHelper
 
   # Où reprendre l'activité : la conversation elle-même, ou le graphe pour une exploration
   def activity_path(book, item, can_explore:)
-    return book_chat_path(book, item.chat) if item.chat
-    return book_graph_path(book) if item.kind == :explorer && can_explore
+    if item.kind == :explorer
+      return book_graph_path(book, chat: item.chat&.id) if can_explore
+      return book_chat_path(book, item.chat) if item.chat # Explorer fermé : la conversation reste lisible
+      return
+    end
+    book_chat_path(book, item.chat) if item.chat
   end
 
-  # Rubrique de l'univers ouverte (entrée active de la navigation) : :home, :chat, :explorer, :what_if ou nil
+  # Rubrique de l'univers ouverte (entrée active de la navigation) : :home, :chat, :explorer, :what_if ou nil.
+  # Le menu « Et si… ? » est masqué (9 décembre 2026) : les histoires alternatives vivent dans le chat, sous « Discussion ».
   def universe_section
     case controller_name
     when "books" then :home if action_name == "universe"
     when "graphs", "entities", "explorations" then :explorer
-    when "chats"
-      if action_name == "new" || @chat&.alternative? || (action_name == "index" && params[:mode] == "alternative")
-        :what_if
-      else
-        :chat
-      end
+    when "what_ifs" then :what_if
+    when "chats" then :chat
     end
   end
 end

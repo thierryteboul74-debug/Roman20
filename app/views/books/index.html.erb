@@ -1,5 +1,6 @@
 <%# Ma bibliothèque : les livres que le lecteur a ajoutés depuis le Catalogue ou importés — GET /books %>
 <%# Après un ajout ou un retrait, la page est rafraîchie par fusion (morph) : position de défilement conservée %>
+<% content_for :title, "Ma bibliothèque" %>
 <% turbo_refreshes_with method: :morph, scroll: :preserve %>
 <div class="page page--collection">
 
@@ -77,9 +78,11 @@
 
       </div>
 
+      <%# Toujours trois lignes (titre, auteur, thèmes) : la page en dessous ne bouge pas, même sans thème %>
       <div class="bookshelf__caption" aria-live="polite">
         <h3 class="bookshelf__title" data-bookshelf-target="title"></h3>
-        <p class="bookshelf__meta" data-bookshelf-target="meta"></p>
+        <p class="bookshelf__author" data-bookshelf-target="author"></p>
+        <p class="bookshelf__themes" data-bookshelf-target="themes"></p>
       </div>
 
     </div>

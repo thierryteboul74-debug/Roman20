@@ -5,7 +5,8 @@ module TinyPdf
   # pages : tableau de pages, chaque page étant un tableau de lignes (UTF-8).
   # images : images intégrées à la PREMIÈRE page, chacune { data:, width:, height:, filter:, color_space: }
   #          (ex. filter: "DCTDecode" pour un JPEG, color_space: "DeviceRGB").
-  def write(path, pages, images: [])
+  # outline : signets du PDF, chacun { title:, page:, children: [...], action: true (destination via /A GoTo) }.
+  def write(path, pages, images: [], outline: [])
     objects = ["<< /Type /Catalog /Pages 2 0 R >>", nil,
                "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>"]
     xobjects = images.each_with_index.map do |img, i|
@@ -24,6 +25,7 @@ module TinyPdf
       objects.size
     end
     objects[1] = "<< /Type /Pages /Kids [#{kids.map { |k| "#{k} 0 R" }.join(' ')}] /Count #{kids.size} >>"
+    add_outline(objects, kids, outline) if outline.any?
     pdf = "%PDF-1.4\n".b
     offsets = objects.each_with_index.map do |obj, i|
       offset = pdf.bytesize
@@ -36,6 +38,29 @@ module TinyPdf
     pdf << "trailer\n<< /Size #{objects.size + 1} /Root 1 0 R >>\nstartxref\n#{xref}\n%%EOF\n".b
     File.binwrite(path, pdf)
     path
+  end
+
+  def add_outline(objects, kids, items)
+    objects << nil
+    root = objects.size
+    top = outline_items(objects, kids, items, root)
+    objects[root - 1] = "<< /Type /Outlines /First #{top.first} 0 R /Last #{top.last} 0 R /Count #{top.size} >>"
+    objects[0] = "<< /Type /Catalog /Pages 2 0 R /Outlines #{root} 0 R >>"
+  end
+
+  def outline_items(objects, kids, items, parent)
+    numbers = items.map { objects << nil; objects.size }
+    items.each_with_index do |item, i|
+      children = Array(item[:children]).any? ? outline_items(objects, kids, item[:children], numbers[i]) : []
+      target = "[#{kids.fetch(item[:page] - 1)} 0 R /Fit]"
+      parts = ["/Title <#{("\uFEFF" + item[:title]).encode('UTF-16BE').unpack1('H*').upcase}>", "/Parent #{parent} 0 R",
+               item[:action] ? "/A << /S /GoTo /D #{target} >>" : "/Dest #{target}"]
+      parts << "/Prev #{numbers[i - 1]} 0 R" if i.positive?
+      parts << "/Next #{numbers[i + 1]} 0 R" if i < numbers.size - 1
+      parts << "/First #{children.first} 0 R /Last #{children.last} 0 R /Count #{children.size}" if children.any?
+      objects[numbers[i] - 1] = "<< #{parts.join(' ')} >>"
+    end
+    numbers
   end
 
   def escape(line)

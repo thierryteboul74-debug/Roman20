@@ -1,0 +1,43 @@
+// Carte de l'univers (graph_controller.js#buildShape) : une forme et une couleur par type d'élément, et la bulle de
+// chat réservée aux personnages à qui le lecteur a déjà parlé. Ces règles passent après _graph.scss.
+//   personnage : rond prune        lieu : losange doré             organisation : carré arrondi brun
+//   objet : triangle vert sauge     autre : hexagone gris
+$node-colors: (
+  "location": #C9A962,
+  "organization": #8A4B2D,
+  "object": #6E8B7B,
+  "other": #B8AAA2
+);
+.graph__svg .graph-node {
+  .graph-node__dot { stroke-linejoin: round; }
+  &--character .graph-node__dot { fill: $prune; }
+  @each $type, $color in $node-colors {
+    &--#{$type} .graph-node__dot { fill: $color; }
+  }
+}
+// Bulle de chat : seulement si on a déjà parlé à ce personnage (avant : dès qu'une question le concernait)
+.graph-node--character.is-talked .graph-node__pin--talk { display: inline; }
+.graph-node--character:not(.is-talked) .graph-node__pin { display: none; }
+
+// Légende : les pastilles et les pastilles de filtres reprennent ces couleurs, et la forme de leur type
+@each $type, $color in $node-colors {
+  .entity-dot--#{$type} { background: $color; }
+  .graph-filters__type--#{$type} {
+    border-color: $color;
+    background-color: $color;
+    .graph-filters__name { color: if(lightness($color) < 52%, $surface, $ink); }
+    &[data-enabled="false"] {
+      border-color: rgba($color, 0.1);
+      background-color: rgba($color, 0.1);
+      .graph-filters__name { color: $muted; }
+    }
+  }
+  .graph-filters__slider--#{$type} .graph-filters__slider-toggle {
+    color: if(lightness($color) < 52%, $surface, $ink);
+  }
+  .graph-filters__slider--#{$type} .graph-filters__range input { accent-color: $color; }
+}
+.entity-dot--location { border-radius: 2px; transform: rotate(45deg) scale(0.85); }
+.entity-dot--organization { border-radius: 3px; }
+.entity-dot--object { border-radius: 0; clip-path: polygon(50% 0, 100% 90%, 0 90%); }
+.entity-dot--other { border-radius: 0; clip-path: polygon(25% 3%, 75% 3%, 100% 50%, 75% 97%, 25% 97%, 0 50%); }

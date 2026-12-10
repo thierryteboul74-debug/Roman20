@@ -1,0 +1,273 @@
+// Chat de l'Explorer : onglets « Discuter » / « Et si… ? », suggestions en pastilles, chat réduit (languette sur le bord),
+// feuille du chat sur téléphone
+// (chats/_panel, chats/_tabs, chats/_perspective, graphs/show, explorer_layout_controller.js).
+
+// Onglets du chat
+.explorer-chat__tabs {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 0;
+  padding: 0 0.5rem 0 0.25rem;
+  border-bottom: 1px solid $line;
+}
+.explorer-chat__tab {
+  @include focus-ring;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: -1px;
+  padding: 0.5625rem 0.875rem;
+  border-bottom: 3px solid transparent;
+  color: $muted;
+  font-size: 1rem;
+  font-weight: 700;
+  text-decoration: none;
+  &:hover { color: $prune; }
+  &.is-active {
+    border-bottom-color: $prune;
+    color: $prune;
+  }
+}
+.explorer-chat__tab-form { margin: 0; display: inline-flex; }
+button.explorer-chat__tab { border-top: 0; border-right: 0; border-left: 0; background: none; cursor: pointer; }
+.explorer-chat__companion { flex: none; width: 0; }
+.explorer-chat__actions {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  margin: 0 0 0.25rem auto;
+}
+
+// Couleur cuivre de la charte (celle du logo, components/_brand_logo.scss) : le narrateur, l'auteur et « Et si… ? »
+$chat-copper: #A0562B;
+
+// Qui répond / Qu'est-ce qui change : même bandeau, mêmes espacements que le prototype
+.explorer-chat__perspective {
+  flex: none;
+  padding: 0.75rem 0.875rem 0.625rem;
+  border-bottom: 1px solid $line;
+  background: mix($sand, $cream, 55%); // un peu plus foncé que le fil de conversation et la saisie qui l'entourent
+  .persona-title {
+    display: block;
+    margin-bottom: 0.375rem;
+    font-size: 0.68rem;
+    letter-spacing: 0.07em;
+  }
+  // Même pilule segmentée que dans le Chat (_chat_perspective.scss) : fond crème, bordure $line, option choisie en
+  // prune ; ici sur toute la largeur du panneau, options de même largeur (Qui vous répond ? / Qu'est-ce qui change ?)
+  .persona-switch {
+    display: flex;
+    width: 100%;
+  }
+  .persona-switch__form,
+  .persona-switch__character { flex: 1; min-width: 0; margin: 0; }
+  .persona-switch__option {
+    justify-content: center;
+    width: 100%;
+    max-width: none;
+    padding: 0.4375rem 0.5rem;
+  }
+}
+// Les libellés restent visibles (la règle de _graph.scss les cache sauf pour la persona choisie) : sélecteur plus précis
+.explorer-chat .explorer-chat__perspective .persona-switch .persona-switch__option .persona-switch__label { display: inline; }
+
+// Ligne d'information : pastille ronde de 30 px, une phrase (prototype .speak)
+.explorer-chat__summary,
+.chat-perspective__summary {
+  display: flex;
+  align-items: center;
+  gap: 0.5625rem;
+  margin: 0.5625rem 0 0;
+  color: $muted;
+  font-size: 0.83rem;
+  strong { color: $ink; }
+  &-icon {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 30px;
+    height: 30px;
+    border-radius: 50%;
+    background: $chat-copper; // narrateur, auteur, « Et si… ? »
+    color: #FFF;
+    font-size: 0.8rem;
+    &.is-character { background: $prune; } // un personnage répond
+  }
+}
+// L'info et l'anti-spoiler sur la même ligne, l'anti-spoiler à droite
+.explorer-chat__perspective .chat-perspective {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0;
+  .persona-switch { flex: 1 0 100%; }
+  // min-width : la ligne d'info passe sous les boutons au lieu de s'écraser à côté (sinon le texte se casse mot par mot)
+  .chat-perspective__summary { flex: 1 1 12rem; min-width: 12rem; }
+  .spoiler-guard { margin: 0.5625rem 0 0 0.5rem; }
+  .spoiler-guard__toggle { height: 36px; }
+}
+// La ligne d'info n'existe que dans l'Explorer
+.chat-app .chat-perspective__summary { display: none; }
+
+// Message d'accueil (prototype .empty) et fil de conversation
+.explorer-chat__welcome {
+  max-width: 290px;
+  margin: auto;
+  text-align: center;
+  strong { display: block; margin-bottom: 0.25rem; color: $ink; font-size: 1.05rem; }
+  p { margin: 0; color: $muted; font-size: 0.9rem; }
+}
+.explorer-chat__messages { padding: 0.875rem; }
+
+// Saisie du chat de l'Explorer : ampoule dans le champ et volet de suggestions, comme dans le Chat (.chat-composer,
+// _chat_layout.scss), à l'échelle du panneau (champ de 40 px de haut).
+.explorer-chat__composer.chat-composer {
+  flex: none;
+  padding: 0.625rem 0.75rem 0.75rem;
+  border-top: 1px solid $line;
+  .chat-suggest__toggle {
+    right: 0.3rem;
+    width: 40px;
+    height: 32px;
+    border-radius: 10px;
+  }
+  .chat-suggest__bulb { font-size: 1rem; }
+  .chat-suggest__chevron { display: none; }
+  .chat-suggest__panel { padding: 0.75rem; }
+  .chat-suggest__question { padding: 0.625rem 0.75rem; font-size: 0.84rem; }
+}
+.explorer-chat .explorer-chat__composer.chat-composer .chat-form .chat-form__field textarea {
+  height: auto;
+  padding-right: 3.25rem; // place de l'ampoule
+}
+
+// Écran What If (masqué) : pastilles empilées juste au-dessus du champ, volet toujours ouvert (chat_slider_controller.js)
+.explorer-chat__composer:not(.chat-composer) {
+  flex: none;
+  .chat-suggest { padding: 0 0.875rem 0.5rem; }
+  .chat-suggest__toggle,
+  .chat-suggest__title { display: none; }
+  .chat-suggest__questions {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.375rem;
+  }
+  .chat-suggest__question {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    max-width: 100%;
+    padding: 0.3125rem 0.75rem;
+    border: 1px solid $line;
+    border-radius: 999px;
+    background: #FFF;
+    color: $ink;
+    font-size: 0.8rem;
+    text-align: left;
+    cursor: pointer;
+    span { flex: 1; }
+    // Pas de picto devant les suggestions (ils restent dans le Chat)
+    .chat-suggest__category-icon,
+    .chat-suggest__arrow { display: none; }
+    &:hover { border-color: $prune; background: $sand; }
+  }
+  // Saisie : champ de 14 px de rayon, bouton d'envoi rond de 40 px (prototype .comp)
+  form { padding: 0.625rem 0.75rem 0.75rem; border-top: 1px solid $line; }
+  textarea { border-radius: 14px; padding: 0.5625rem 0.75rem; }
+  [type="submit"],
+  .chat-composer__send {
+    width: 40px;
+    height: 40px;
+    border: 0;
+    border-radius: 50%;
+    background: $prune;
+    color: #FFF;
+    &:hover { background: $prune-dark; }
+  }
+}
+
+// Chat réduit : la languette qui le rouvre n'existe que dans cet état
+.explorer__chat-tab { display: none; }
+.explorer.explorer--dock {
+  position: relative;
+  &.is-chat-hidden > .explorer__chat-tab {
+    @include focus-ring;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    position: absolute;
+    z-index: 19;
+    border: 0;
+    background: $prune;
+    color: #FFF;
+    font-weight: 700;
+    cursor: pointer;
+    &:hover { background: $prune-dark; }
+  }
+}
+
+// Ordinateur : le chat glisse hors de l'écran, la carte reprend toute la largeur, la languette est sur le bord droit
+@media (min-width: 992px) {
+  .explorer.explorer--dock:not(.has-max) {
+    > .explorer__chat { transition: transform 0.28s cubic-bezier(0.3, 0.8, 0.3, 1), visibility 0.28s; }
+    &.is-chat-hidden {
+      > .explorer__chat {
+        transform: translateX(calc(100% + 2rem));
+        visibility: hidden;
+        pointer-events: none;
+      }
+      > .explorer__chat-tab {
+        top: 50%;
+        right: 0;
+        transform: translateY(-50%);
+        padding: 1rem 0.7rem;
+        border-radius: 14px 0 0 14px;
+        writing-mode: vertical-rl;
+      }
+      .graph__svg { width: 100%; }
+      .graph__overlay--end,
+      .graph__overlay--bottom { right: 1rem; }
+    }
+  }
+}
+
+// Téléphone : le chat est une feuille posée en bas de l'écran ; réduit, un bouton rond le rouvre
+@media (max-width: 991.98px) {
+  .explorer.explorer--dock {
+    grid-template-areas: "story" "map" "entity";
+    > .explorer__chat {
+      position: fixed;
+      right: 0;
+      bottom: 0;
+      left: 0;
+      z-index: 30;
+      height: 72vh;
+      max-height: calc(100dvh - 5rem);
+      border-radius: 18px 18px 0 0;
+      box-shadow: 0 -12px 40px rgba(46, 26, 36, 0.25);
+      transition: transform 0.28s ease, visibility 0.28s;
+    }
+    &.is-chat-hidden {
+      > .explorer__chat {
+        transform: translateY(100%);
+        visibility: hidden;
+        pointer-events: none;
+      }
+      > .explorer__chat-tab {
+        position: fixed;
+        right: 1rem;
+        bottom: 1rem;
+        z-index: 31;
+        padding: 0.7rem 1.1rem;
+        border-radius: 999px;
+        box-shadow: 0 8px 24px rgba(46, 26, 36, 0.3);
+      }
+    }
+  }
+  .explorer-chat__reduce i { transform: rotate(90deg); } // la feuille se referme vers le bas
+}
+@media (prefers-reduced-motion: reduce) {
+  .explorer.explorer--dock > .explorer__chat { transition: none; }
+}

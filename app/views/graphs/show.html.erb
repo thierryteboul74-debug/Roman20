@@ -1,71 +1,158 @@
-<%# Explorer : GET /books/:book_id/graph. Quatre zones isolées (components/_graph.scss) :
-      - la frise du récit (en haut) : une barre par chapitre, pour situer et filtrer l'exploration ;
-      - la carte de l'univers (graphe) : dessin et navigation dans graph_controller.js ;
-      - la fiche de l'élément choisi (clic sur un nœud) ;
-      - un chat pour en parler sans quitter la carte (chats/_panel), avec le même contexte que le Chat.
-    « Mon exploration » et « Mes questions » sont dans la barre latérale (explorations/_sidebar) ;
-    filtres, légende et consignes s'ouvrent à la demande, depuis des icônes posées sur la carte. %>
+<%# Explorer : GET /books/:book_id/graph (components/_graph.scss).
+      - en tête, sur toute la largeur : le fil d'Ariane (Bibliothèque › livre, avec le choix d'un autre livre), le bouton
+        « Résumé de l'histoire », puis la frise du récit (une barre par chapitre) pour situer et filtrer l'exploration ;
+      - dessous : la carte de l'univers (graph_controller.js), un chat pour en parler sans quitter la carte
+        (chats/_panel, même contexte que le Chat) et la fiche de l'élément choisi ;
+      - « Le récit » (résumé du livre ou d'un chapitre) s'ouvre en fenêtre depuis le bouton « Résumé de l'histoire »
+        (story_modal_controller.js ; contenu : stories/show).
+    Disposition « carte plein cadre » (components/_explorer_dock.scss, ordinateur) : la carte occupe tout l'écran sous la
+    frise, le chat est un panneau posé à droite et la fiche de l'élément choisi flotte en bas à gauche.
+    En haut à gauche de la carte : seulement son titre et le bouton « Filtres ». « Mon parcours » est le premier bouton
+    de la colonne de droite (avec zoom et recentrage) ; son message s'affiche en bas de la carte.
+    La carte ne se masque plus. Plein écran d'une zone : explorer_layout_controller.js.
+    les filtres s'ouvrent à la demande, depuis le bouton « Filtres » sous le titre de la carte. %>
 <% content_for :title, "#{@book.title} : explorer" %>
 <% content_for :head do %>
 <% end %>
 
-<div class="explorer graph" data-controller="graph book-strip explorer-layout"
+<div class="explorer explorer--dock graph" data-controller="graph book-strip explorer-layout story-modal"
      data-action="book-strip:change->graph#changeChapters
                   exploration:map@window->graph#showMap exploration:map@window->book-strip#showCoverage
                   exploration:reveal@window->graph#revealMap explorer-chat:answered@window->graph#refreshSheetSoon
-                  book-strip:bookmark->graph#showStory graph:ready->book-strip#announce
-                  graph:opened->explorer-layout#showSheet
-                  explorer-chat:open@window->explorer-layout#expandChat submit->explorer-layout#chatSubmit"
+                  explorer-chat:answered@window->graph#markTalked
+                  book-strip:bookmark->graph#showStory book-strip:bookmark->graph#refreshSheetSoon
+                  graph:ready->book-strip#announce story-modal:map->book-strip#showChapter
+                  exploration:map@window->explorer-layout#expandMap exploration:reveal@window->explorer-layout#expandMap
+                  graph:opened->explorer-layout#showSheet explorer-chat:open@window->explorer-layout#expandChat"
      data-book-strip-bookmark-url-value="<%= book_bookmark_path(@book) %>"
      data-book-strip-saved-value="<%= @reading_limit %>"
      data-graph-fact-url-value="<%= book_fact_path(@book, "RELATION_ID") %>"
      data-graph-data-url-value="<%= api_v1_work_graph_path(@book) %>"
      data-graph-entity-url-value="<%= book_entity_path(@book, "ENTITY_ID") %>"
-     data-graph-story-url-value="<%= book_story_path(@book) %>">
+     data-graph-story-url-value="<%= book_story_path(@book) %>"
+     data-story-modal-url-value="<%= book_story_path(@book) %>">
 
-  <%# 1. Progression du récit %>
+  <%# « Parler avec… » : la conversation de ce personnage s'ouvre (ou se crée) dans le chat (graph_controller.js#talk) %>
+  <%= form_with url: book_chats_path(@book), method: :post, html: { hidden: true },
+                data: { turbo_frame: "explorer_chat", graph_target: "talkForm" } do %>
+    <%= hidden_field_tag :entity_id, nil, id: nil %>
+  <% end %>
+
+  <%# En tête, sur toute la largeur : fil d'Ariane et « Résumé de l'histoire », puis la progression du récit %>
   <section class="explorer__zone explorer__story" aria-label="Progression du récit">
-    <%= render "graphs/strip", chapters: @chapters, maximize: true %>
+    <div class="explorer-top">
+      <%# Fil d'Ariane : retour à la bibliothèque ; le livre ouvre la liste des deux autres livres récemment consultés %>
+      <nav class="crumb" aria-label="Fil d'Ariane">
+        <%= link_to books_path, class: "crumb__lib" do %>
+          <i class="fa-solid fa-book" aria-hidden="true"></i><span>Bibliothèque</span>
+        <% end %>
+        <i class="fa-solid fa-chevron-right crumb__sep" aria-hidden="true"></i>
+        <div class="dropdown crumb__menu">
+          <button type="button" class="crumb__book" id="book_menu_button" data-bs-toggle="dropdown" aria-expanded="false"
+                  title="Changer de livre">
+            <%= render "graphs/crumb_cover", book: @book %>
+            <span class="crumb__title"><%= @book.title %></span>
+            <i class="fa-solid fa-chevron-down crumb__chevron" aria-hidden="true"></i>
+          </button>
+          <div class="dropdown-menu crumb__dropdown" aria-labelledby="book_menu_button">
+            <% if @recent_books.any? %>
+              <p class="crumb__heading">Changer de livre</p>
+              <% @recent_books.each do |other| %>
+                <%# Un livre exploré s'ouvre sur sa carte ; sinon sur son accueil (Mon univers) %>
+                <% target = CorpusExplorationPolicy.new(current_user, other).explore? ? book_graph_path(other) : universe_book_path(other) %>
+                <%= link_to target, class: "crumb__row" do %>
+                  <%= render "graphs/crumb_cover", book: other %>
+                  <span>
+                    <strong><%= other.title %></strong>
+                    <% unless other.author.unknown? %><small><%= other.author.full_name %></small><% end %>
+                  </span>
+                <% end %>
+              <% end %>
+            <% end %>
+            <%= link_to books_path, class: "crumb__row crumb__row--all" do %>
+              <i class="fa-solid fa-table-cells-large" aria-hidden="true"></i><span>Toute la bibliothèque et le catalogue</span>
+            <% end %>
+          </div>
+        </div>
+      </nav>
+      <div class="explorer-top__actions">
+        <%# Résumé de l'histoire : ouvre la fenêtre de lecture (story_modal_controller.js) ; icône seule sur téléphone %>
+        <button type="button" class="explorer-top__story" data-action="story-modal#open" aria-haspopup="dialog"
+                title="Lire le résumé du livre ou d'un chapitre">
+          <i class="fa-solid fa-book-open" aria-hidden="true"></i><span>Résumé de l'histoire</span>
+        </button>
+      </div>
+    </div>
+    <%= render "graphs/strip", chapters: @chapters %>
   </section>
 
-  <%# 2. Carte de l'univers : filtres repliables à gauche, légende et aide en icônes %>
-  <section class="explorer__zone explorer__map graph__pane" aria-label="Carte de l'univers">
+  <%# 1. « Le récit » : fenêtre de lecture, ouverte par « Résumé de l'histoire ». Le contenu (stories/show) suit la
+         frise ; le marque-page est respecté (StoriesController). %>
+  <dialog class="story-modal" aria-label="Résumé de l'histoire" data-story-modal-target="dialog"
+          data-action="click->story-modal#backdrop close->story-modal#closed">
+    <div class="story-modal__card">
+      <%= turbo_frame_tag "story_sheet", src: book_story_path(@book, bookmark: (1 if @reading_limit)),
+                          data: { graph_target: "storySheet", story_modal_target: "frame",
+                                  action: "turbo:frame-missing->graph#leave" } %>
+    </div>
+  </dialog>
+
+  <%# 2. En parler : le chat du livre (RAG + graphe), sans quitter la carte %>
+  <section class="explorer__zone explorer__chat" aria-label="En parler">
+    <%= render "chats/panel", book: @book, chat: @chat, messages: @chat.messages.order(:created_at),
+               discussion_chat: @discussion_chat %>
+  </section>
+
+  <%# Chat réduit : une languette « Discuter » sur le bord (bouton en bas sur téléphone) le rouvre ; touche C (explorer_layout_controller.js) %>
+  <button type="button" class="explorer__chat-tab" data-action="explorer-layout#showChat"
+          aria-label="Ouvrir Discuter (touche C)" title="Ouvrir Discuter (C)">
+    <i class="fa-regular fa-comments" aria-hidden="true"></i><span>Discuter</span>
+  </button>
+
+  <%# 3. Carte de l'univers : filtres à droite, à la demande ; masquable %>
+  <section class="explorer__zone explorer__map graph__pane" id="explorer_map" aria-label="Carte de l'univers">
     <svg class="graph__svg" data-graph-target="svg"
          data-action="wheel->graph#wheel:!passive pointerdown->graph#grab pointermove->graph#drag pointerup->graph#release pointercancel->graph#release keydown->graph#key">
       <g data-graph-target="world"><g data-graph-target="edges"></g><polyline class="graph-trail" data-graph-target="trail"></polyline><g data-graph-target="nodes"></g></g>
     </svg>
     <div class="graph__overlay graph__overlay--start">
       <div class="graph__heading">
-        <%# Téléphone : « Mon exploration » et « Mes questions » s'ouvrent en tiroir %>
-        <button type="button" class="graph__icon graph__open-sidebar" data-controller="history-drawer"
-                data-action="history-drawer#toggle" aria-label="Mon exploration" aria-controls="nav_exploration">
-          <i class="fa-solid fa-route" aria-hidden="true"></i>
-        </button>
         <h1 class="explorer__title">Carte de l'univers</h1>
-        <%# Mon parcours : marqué sur la carte, ses entités ajoutées (choix retenu ; exploration_controller.js l'applique) %>
-        <label class="nav-switch graph__trail-switch" title="Montrer sur la carte les entités et liens déjà explorés">
-          <input type="checkbox" role="switch" data-graph-target="trailSwitch" data-action="graph#toggleTrail">
-          <span class="nav-switch__track" aria-hidden="true"><span class="nav-switch__thumb"></span></span>
-          <span>Mon parcours</span>
-        </label>
-        <span class="graph__status" data-graph-target="status" role="status">Chargement…</span>
+        <%# État du chargement : lu par les lecteurs d'écran seulement (graph_controller.js) %>
+        <span class="graph__status visually-hidden" data-graph-target="status" role="status">Chargement…</span>
+        <%# Filtres, sous le titre : types d'entités, nombre de chacun, nombre de liens %>
+        <div class="graph__filters">
+          <details class="graph-filter-drawer graph-filter-drawer--under-title">
+            <summary class="graph-filter-drawer__toggle">
+              <i class="fa-solid fa-sliders" aria-hidden="true"></i>
+              <span>Filtres</span>
+            </summary>
+            <div class="graph-filter-drawer__panel">
+              <%= render "graphs/filters" %>
+            </div>
+          </details>
+          <%# Recherche parmi les entités dessinées : la choisir ouvre sa fiche et centre la carte sur elle %>
+          <div class="graph-search" role="search">
+            <i class="fa-solid fa-magnifying-glass graph-search__icon" aria-hidden="true"></i>
+            <input type="search" class="graph-search__input" placeholder="Chercher sur la carte…"
+                   aria-label="Chercher une entité sur la carte" autocomplete="off" spellcheck="false"
+                   role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="graph_search_results"
+                   data-graph-target="search"
+                   data-action="input->graph#search focus->graph#search keydown->graph#searchKey blur->graph#closeSearchSoon">
+            <ul class="graph-search__results" id="graph_search_results" role="listbox" aria-label="Entités trouvées"
+                data-graph-target="searchResults" hidden></ul>
+          </div>
+        </div>
       </div>
     </div>
-    <details class="graph__overlay graph__overlay--filters graph-filter-drawer">
-      <summary class="graph-filter-drawer__toggle">
-        <i class="fa-solid fa-sliders" aria-hidden="true"></i>
-        <span>Filtres</span>
-      </summary>
-      <div class="graph-filter-drawer__panel">
-        <%= render "graphs/filters" %>
-      </div>
-    </details>
-    <div class="graph__overlay graph__overlay--end graph__tools">
-      <%= render "graphs/legend" %>
-      <%= render "graphs/help" %>
-      <%= render "graphs/maximize" %>
-    </div>
+    <%# Colonne de droite : Mon parcours (marqué sur la carte avec ses entités ajoutées, graph_controller.js#toggleTrail),
+          zoom avant, zoom arrière, recentrer %>
     <div class="graph__overlay graph__overlay--bottom graph__tools" role="group" aria-label="Vue">
+      <button type="button" class="graph__icon graph__tool--trail" data-graph-target="trailSwitch"
+              data-action="graph#toggleTrail" aria-pressed="false" aria-label="Mon parcours"
+              title="Montrer sur la carte les entités et liens déjà explorés">
+        <i class="fa-solid fa-shoe-prints" aria-hidden="true"></i>
+      </button>
       <button type="button" class="graph__icon" data-action="graph#zoomIn" aria-label="Zoom avant" title="Zoom avant">
         <i class="fa-solid fa-plus" aria-hidden="true"></i>
       </button>
@@ -75,25 +162,16 @@
       <button type="button" class="graph__icon" data-action="graph#fit" aria-label="Recentrer" title="Recentrer">
         <i class="fa-solid fa-expand" aria-hidden="true"></i>
       </button>
-      <button type="button" class="graph__icon" data-action="graph#reset" aria-label="Réinitialiser" title="Réinitialiser">
-        <i class="fa-solid fa-rotate-left" aria-hidden="true"></i>
-      </button>
     </div>
+    <%# Message discret au bas de la carte (« Mon parcours masqué »), il disparaît seul (graph_controller.js#announce) %>
+    <div class="graph-toast" role="status" aria-live="polite" data-graph-target="toast"></div>
   </section>
 
-  <%# 3. Zone d'information : fiche de l'élément choisi ; sinon « Le récit » (synopsis ou résumé des chapitres de la
-         frise, marque-page respecté : stories/show) %>
-  <aside class="explorer__zone explorer__sheet graph__sheet" aria-label="Fiche de l'élément choisi ou résumé du récit">
-    <div class="explorer__sheet-toolbar">
-      <%= render "graphs/maximize", extra_class: "explorer__max--corner" %>
-    </div>
-    <%= turbo_frame_tag "entity_sheet", src: book_story_path(@book, bookmark: (1 if @reading_limit)),
-                        data: { graph_target: "sheet", action: "turbo:frame-missing->graph#leave" } %>
-  </aside>
-
-  <%# 4. En parler : le chat du livre (RAG + graphe), sans quitter la carte %>
-  <section class="explorer__zone explorer__chat" aria-label="En parler">
-    <%= render "chats/panel", book: @book, chat: @chat, messages: @chat.messages.order(:created_at) %>
+  <%# 4. Fiche de l'élément choisi sur la carte (flotte en bas à gauche sur ordinateur) : sa présentation, « Parler
+         avec… » et les questions à poser. Visible seulement quand un élément est choisi (classe has-entity, graph_controller.js) %>
+  <section class="explorer__zone explorer__entity graph__sheet" aria-label="Fiche de l'élément choisi">
+    <%= turbo_frame_tag "entity_sheet", data: { graph_target: "sheet", action: "turbo:frame-missing->graph#leave" } %>
   </section>
 </div>
+<%= render "explorations/tracking", book: @book %>
 <%= render "shared/source_drawer" %>

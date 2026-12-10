@@ -1,0 +1,42 @@
+<%# Maintenance (administrateur) : demandes de suppression de livres en attente — GET /maintenance %>
+<% content_for :title, "Maintenance" %>
+<div class="page page--narrow">
+  <div class="page-head">
+    <div>
+      <h1 class="page-title">Maintenance</h1>
+      <p class="page-lead">Demandes de suppression de livres envoyées par les lecteurs.</p>
+    </div>
+  </div>
+
+  <% if @requests.empty? %>
+    <div class="empty-state">
+      <p>Aucune demande de suppression en attente.</p>
+    </div>
+  <% else %>
+    <ul class="maintenance-list">
+      <% @requests.each do |request| %>
+        <li>
+          <%# Mène à la page de la demande : haut de la fiche du livre, suppression ou refus %>
+          <%= link_to deletion_request_path(request), class: "maintenance-row" do %>
+            <span class="maintenance-row__body">
+              <span class="maintenance-row__text">
+              <% if request.user.full_name.present? %>
+                <strong><%= request.user.full_name %></strong> (<%= request.user.email %>)
+              <% else %>
+                <strong><%= request.user.email %></strong>
+              <% end %>
+              a demandé la suppression du livre
+              <strong>« <%= request.book_title %> »</strong><% if request.book_author.present? %>, <%= request.book_author %><% end %>
+            </span>
+              <%# Motif et date : sous le texte, sous l'auteur %>
+              <span class="maintenance-row__meta">
+                <%= request.reason_label %> · le <%= request.created_at.strftime("%d/%m/%Y") %>
+              </span>
+            </span>
+            <i class="fa-solid fa-chevron-right maintenance-row__arrow" aria-hidden="true"></i>
+          <% end %>
+        </li>
+      <% end %>
+    </ul>
+  <% end %>
+</div>

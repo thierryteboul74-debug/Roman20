@@ -26,6 +26,7 @@ class CorpusVersionsTest < ActionDispatch::IntegrationTest
     follow_redirect!
     assert_response :success
     assert_match "Extraction du Knowledge Graph", response.body
+    assert_match "d'après les titres reconnus dans le texte", response.body # PDF sans signets
     assert_equal 0, LlmCall.count
 
     blob = ActiveStorage::Blob.order(:id).last
@@ -126,11 +127,42 @@ class CorpusVersionsTest < ActionDispatch::IntegrationTest
       get book_corpus_version_path(@book, corpus, step: step)
       assert_response :success, "étape #{step}"
     end
+    get book_corpus_version_path(@book, corpus, step: "structure")
+    assert_match "Qualité du découpage", response.body
+    assert_select "tr.table-danger", 0
     get book_corpus_version_path(@book, corpus, step: "graphe")
     assert_match "Phileas Fogg", response.body
     assert_select "a[href=?]", book_graph_path(@book), text: /Explorer ce graphe/
     get pipeline_path
     assert_response :success
+    # Style de l'application (plus de feuille roman_design) ; titre complet au survol, coupé à l'affichage
+    assert_select ".rds", 0
+    assert_select ".page .pipeline-list .pipeline-row .pipeline-row__title[title=?]", @book.title, text: @book.title
+    assert_select ".pipeline-row .pipeline-steps .pipeline-steps__dot", 7
+    assert_select ".pipeline-row .pipeline-status"
+    assert_select ".pipeline-row a[href=?]", new_book_corpus_version_path(@book), text: "Importer un PDF"
+  end
+
+  test "découpage défaillant (sommaire pris pour des chapitres) : signalé sur le Pipeline et à l'étape Structure" do
+    corpus = CorpusVersion.start_ingestion!(book: @book, source_filename: "wool.pdf", source_sha256: SecureRandom.hex(32))
+    toc = (1..5).map { |n| ["Chapter #{n}", 11] }
+    body = (1..5).map { |n| [n.to_s, 12_000] }
+    offset = 0
+    corpus.update!(content: "x" * (toc + body).sum { |_, chars| chars })
+    (toc + body).each_with_index do |(title, chars), position|
+      corpus.chapters.create!(position: position, title: title, kind: "chapter", start_char: offset, end_char: offset + chars)
+      offset += chars
+    end
+
+    get pipeline_path
+    assert_select ".pipeline-row .pipeline-status--failed", text: "Structure défaillante"
+
+    get book_corpus_version_path(@book, corpus, step: "structure")
+    assert_response :success
+    assert_match "Structure défaillante", response.body
+    assert_match "le sommaire du livre a probablement été découpé comme des chapitres", response.body
+    assert_select "tr.table-danger", 6 # 5 entrées du sommaire + la numérotation qui repart
+    assert_select "tr.table-danger .badge", text: "entrée du sommaire", count: 5
   end
 
   test "PDF déjà traité redéposé : aucun traitement et aucun fichier conservé" do
@@ -165,6 +197,37 @@ class CorpusVersionsTest < ActionDispatch::IntegrationTest
     assert_enqueued_with(job: Roman::ProcessBookJob, args: [@book.id, blob.id, nil, "always", true]) do
       post launch_book_corpus_versions_path(@book), params: { blob: blob.signed_id, mode: "full", reprocess: "1" }
     end
+  end
+
+  test "retour arrière vers l'analyse pendant un retraitement : renvoi au suivi, pas de second lancement payant" do
+    sealed_corpus!(@book, sha: Digest::SHA256.file(tiny_pdf_path).hexdigest) # version d'un pipeline antérieur
+    fresh = Roman::Ingestion::Importer.call(book: @book, pdf_path: tiny_pdf_path, reprocess: true) # en cours
+    blob = ActiveStorage::Blob.create_and_upload!(io: File.open(tiny_pdf_path), filename: "tour.pdf")
+
+    get preview_book_corpus_versions_path(@book, blob: blob.signed_id, reprocess: 1)
+    assert_redirected_to book_corpus_version_path(@book, fresh)
+    assert_no_enqueued_jobs do
+      post launch_book_corpus_versions_path(@book), params: { blob: blob.signed_id, mode: "full", reprocess: "1" }
+    end
+    assert_redirected_to book_corpus_version_path(@book, fresh)
+    assert_match "déjà été traité (version #{fresh.version})", flash[:notice]
+  end
+
+  test "retour arrière vers l'analyse après le traitement : PDF supprimé, ni erreur ni lancement" do
+    blob = ActiveStorage::Blob.create_and_upload!(io: File.open(tiny_pdf_path), filename: "tour.pdf")
+    signed_id = blob.signed_id
+    blob.purge # fin du traitement (Roman::ProcessBookJob)
+
+    get preview_book_corpus_versions_path(@book, blob: signed_id, reprocess: 1)
+    assert_redirected_to book_corpus_versions_path(@book)
+    assert_match "n'est plus disponible", flash[:alert]
+    assert_no_enqueued_jobs do
+      post launch_book_corpus_versions_path(@book), params: { blob: signed_id, mode: "full", reprocess: "1" }
+    end
+    assert_redirected_to book_corpus_versions_path(@book)
+
+    get preview_book_corpus_versions_path(@book, blob: "falsifié")
+    assert_redirected_to book_corpus_versions_path(@book)
   end
 
   test "étape nettoyage : texte nettoyé conservé, sans comparaison (PDF non conservé)" do

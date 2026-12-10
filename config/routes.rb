@@ -31,7 +31,8 @@ Rails.application.routes.draw do
       get :analysis
       get :analysis_progress
       get :confirm_destroy # avertissements avant la suppression définitive (admin)
-      get :universe        # Mon univers : accueil du livre (reprendre, Chat, Explorer, What If)
+      delete :discard_import # abandonner un import qui n'a pas abouti (importateur ou admin)
+      get :universe       # Mon univers : accueil du livre (reprendre, Chat, Explorer, What If)
       patch :cover         # Remplacer / charger la couverture du livre (Cloudinary)
     end
 
@@ -50,6 +51,9 @@ Rails.application.routes.draw do
       end
     end
 
+    # Demande de suppression du livre par un lecteur ; un administrateur la traite ensuite
+    resources :deletion_requests, only: [:create] # POST /books/:book_id/deletion_requests
+
     # index     GET    /books
     # show      GET    /books/:id
     # new       GET    /books/new
@@ -63,11 +67,20 @@ Rails.application.routes.draw do
     resources :passages, only: [:show]   # texte intégral d'un passage (tiroir des sources)
     resources :summaries, only: [:show]  # résumé détaillé (tiroir des sources)
     resources :facts, only: [:show]      # fait du graphe et ses citations (tiroir des sources)
+    # Narrative Backbone : inspection interne du registre des événements (administrateurs, jamais montrée aux lecteurs)
+    resource :backbone, only: %i[show create]
+
+    # What If : arc narratif cliquable, divergence, conséquences, hypothèses (WhatIfsController)
+    resource :what_if, only: [:show] do
+      get "events/:key", action: :event, as: :event
+      post :scenarios, action: :create, as: :scenarios
+      get "scenarios/:id", action: :scenario, as: :scenario
+      post "scenarios/:id/choose", action: :choose, as: :choose
+    end
 
     # Roman 2.0 : graphe des personnages et des lieux (données JSON : api/v1/works/:id/graph)
     resource :graph, only: [:show]
     resource :exploration, only: [:show, :destroy] do # carte du lecteur (sous-menu « Explorer » de la barre latérale)
-      resources :questions, only: [:destroy], controller: "exploration_questions" # retirer une question de « Mes questions »
     end
     resources :entities, only: [:show]   # fiche d'une entité (turbo-frame à côté du graphe)
     resource :story, only: [:show]       # « Le récit » : synopsis ou résumés des chapitres choisis (zone d'information)
@@ -103,6 +116,25 @@ Rails.application.routes.draw do
 
   # Roman 2.0 : tableau de bord du pipeline (livres de l'utilisateur et état de leur traitement)
   get "pipeline", to: "pipelines#index"
+  # Notifications du lecteur : livre supprimé, demande refusée
+  resources :notifications, only: [:index] # GET /notifications
+  # Maintenance (administrateur) : demandes de suppression de livres en attente
+  get "maintenance", to: "maintenance#index"
+  # Traiter une demande de suppression (administrateur) : la voir, supprimer le livre ou refuser
+  resources :deletion_requests, only: [:show] do
+    member do
+      post :approve # supprime le livre, prévient les lecteurs, clôt la demande
+      post :refuse  # refuse la demande, prévient le lecteur qui l'a faite
+    end
+  end
+  # Transferts (administrateur) : export / import de livres traités entre bases, volume de la base
+  resources :transfers, only: [:index, :create, :destroy] do
+    collection do
+      get :imports                       # liste des imports, rechargée pendant un import
+      get "export/:book_id", action: :export, as: :export # fichier d'export d'un livre
+    end
+    member { post :retry }               # nouvel essai d'un import en échec ou interrompu
+  end
   # Roman 2.0 : données JSON de la page du graphe (utilisateurs connectés)
   namespace :api, defaults: { format: :json } do
     namespace :v1 do

@@ -1,15 +1,70 @@
-<%# Frise du livre : mêmes barres que la présence d'une entité ; séparateurs cliquables pour les parties.
-    Choix des chapitres et marque-page : book_strip_controller.js %>
+<%# Frise du livre, sur une ligne : titre « Parcourir les chapitres », barres des chapitres (mêmes barres que la
+    présence d'une entité ; séparateurs cliquables pour les parties), commandes. Choix des chapitres et marque-page :
+    book_strip_controller.js. Sur téléphone, les barres laissent la place à un sélecteur avec flèches précédent et
+    suivant (components/_book_strip_picker.scss). %>
 <% story_chapters = chapters.reject { |chapter| chapter[:preamble] } %>
+<%# Nom d'un chapitre : « Chapitre 12 » quand son titre n'est qu'un numéro, sinon son titre %>
+<% label = lambda do |chapter|
+     if chapter[:preamble] || chapter[:part] || !chapter[:title].match?(/\A([IVXLCDM]+|\d+)\z/i)
+       chapter[:title]
+     else
+       "Chapitre #{chapter[:title]}"
+     end
+   end %>
 <% most = [story_chapters.reject { |chapter| chapter[:part] }.pluck(:mentions).max.to_i, 1].max %>
 <div class="book-strip">
   <div class="book-strip__head">
     <div class="book-strip__intro">
-      <h2 class="book-strip__title">Voyage au fil du récit</h2>
-      <p class="book-strip__description">Choisissez un chapitre pour explorer le livre à cette étape.</p>
+      <h2 class="book-strip__title">Parcourir les chapitres</h2>
+    </div>
+    <%# Téléphone : liste des chapitres avec flèches (book_strip_controller.js#choose et #step) %>
+    <div class="book-strip__picker" role="group" aria-label="Choisir un chapitre">
+      <button type="button" class="graph__icon" data-book-strip-target="prev" data-delta="-1" data-action="book-strip#step"
+              aria-label="Chapitre précédent" title="Chapitre précédent">
+        <i class="fa-solid fa-chevron-left" aria-hidden="true"></i>
+      </button>
+      <select class="form-select form-select-sm book-strip__select" data-book-strip-target="select"
+              data-action="change->book-strip#choose" aria-label="Chapitre affiché">
+        <option value="">Parcourir les chapitres</option>
+        <% story_chapters.each do |chapter| %>
+          <option value="<%= chapter[:position] %>" <%= "disabled" if chapter[:part] %>><%= label.call(chapter) %></option>
+        <% end %>
+      </select>
+      <button type="button" class="graph__icon" data-book-strip-target="next" data-delta="1" data-action="book-strip#step"
+              aria-label="Chapitre suivant" title="Chapitre suivant">
+        <i class="fa-solid fa-chevron-right" aria-hidden="true"></i>
+      </button>
+    </div>
+    <%# Les barres des chapitres, sur la même ligne que le titre (ordinateur) %>
+    <div class="book-strip__bars" data-book-strip-target="bars">
+      <% story_chapters.each do |chapter| %>
+        <% title = label.call(chapter) %>
+        <% if chapter[:part] %>
+          <button type="button" class="book-strip__bar is-part"
+                  aria-pressed="false"
+                  aria-label="Partie : <%= title %>"
+                  title="<%= title %> (repère de partie)"
+                  data-book-strip-target="bar" data-action="book-strip#pick" data-position="<%= chapter[:position] %>"
+                  data-preamble="false" data-part="true">
+            <span class="presence__separator" aria-hidden="true"></span>
+          </button>
+        <% else %>
+          <button type="button" class="book-strip__bar"
+                  style="--chapter-ratio: <%= chapter[:preamble] ? 0 : (100.0 * chapter[:mentions] / most).round(1) %>%"
+                  aria-pressed="false" aria-label="<%= title %>"
+                  title="<%= title %> : <%= pluralize(chapter[:mentions], "occurrence") %>, <%= pluralize(chapter[:entities], "entité") %>, <%= pluralize(chapter[:relations], "relation") %>"
+                  data-book-strip-target="bar" data-action="book-strip#pick" data-position="<%= chapter[:position] %>"
+                  data-preamble="<%= chapter[:preamble] %>" data-part="false">
+            <span class="book-strip__meter presence__bar" data-count="<%= chapter[:mentions] %>"
+                  style="height: <%= chapter[:mentions].zero? ? 2 : 4 + (32 * chapter[:mentions] / most) %>px" aria-hidden="true"></span>
+            <i class="fa-solid fa-bookmark book-strip__marker" aria-hidden="true"></i>
+          </button>
+        <% end %>
+      <% end %>
     </div>
     <div class="book-strip__actions" role="group" aria-label="Commandes de la frise">
-      <button type="button" class="graph__icon book-strip__clear" hidden
+      <%# Gomme : toujours visible, grisée tant que tout le livre est affiché ; un clic remet « tout le livre » %>
+      <button type="button" class="graph__icon book-strip__clear" disabled
               aria-label="Afficher tout le livre" title="Afficher tout le livre"
               data-book-strip-target="clear" data-action="book-strip#clear">
         <i class="fa-solid fa-eraser" aria-hidden="true"></i>
@@ -20,44 +75,14 @@
         <i class="fa-solid fa-bookmark" aria-hidden="true"></i>
       </button>
       <% if local_assigns[:maximize] %>
-        <button type="button" class="graph__icon book-strip__orientation"
-                data-action="explorer-layout#toggleTimeline" aria-pressed="false"
-                aria-label="Afficher la frise verticalement" title="Afficher la frise verticalement">
-          <i class="fa-solid fa-arrow-right-arrow-left" aria-hidden="true"></i>
+        <%# Disposition de l'Explorer (explorer_layout_controller.js) : carte affichée ou masquée %>
+        <button type="button" class="graph__icon book-strip__layout explorer__map-toggle" aria-pressed="true"
+                aria-controls="explorer_map" aria-label="Masquer la carte de l'univers" title="Masquer la carte de l'univers"
+                data-action="explorer-layout#toggleMap">
+          <i class="fa-solid fa-earth-americas" aria-hidden="true"></i>
         </button>
       <% end %>
-      <%= render "graphs/maximize" if local_assigns[:maximize] %>
     </div>
-  </div>
-  <div class="book-strip__bars" data-book-strip-target="bars">
-    <% story_chapters.each do |chapter| %>
-      <% title = if chapter[:preamble] || chapter[:part] || !chapter[:title].match?(/\A([IVXLCDM]+|\d+)\z/i)
-                   chapter[:title]
-                 else
-                   "Chapitre #{chapter[:title]}"
-                 end %>
-      <% if chapter[:part] %>
-        <button type="button" class="book-strip__bar is-part"
-                aria-pressed="false"
-                aria-label="Partie : <%= title %>"
-                title="<%= title %> (repère de partie)"
-                data-book-strip-target="bar" data-action="book-strip#pick" data-position="<%= chapter[:position] %>"
-                data-preamble="false" data-part="true">
-          <span class="presence__separator" aria-hidden="true"></span>
-        </button>
-      <% else %>
-        <button type="button" class="book-strip__bar"
-                style="--chapter-ratio: <%= chapter[:preamble] ? 0 : (100.0 * chapter[:mentions] / most).round(1) %>%"
-                aria-pressed="false" aria-label="<%= title %>"
-                title="<%= title %> : <%= pluralize(chapter[:mentions], "occurrence") %>, <%= pluralize(chapter[:entities], "entité") %>, <%= pluralize(chapter[:relations], "relation") %>"
-                data-book-strip-target="bar" data-action="book-strip#pick" data-position="<%= chapter[:position] %>"
-                data-preamble="<%= chapter[:preamble] %>" data-part="false">
-          <span class="book-strip__meter presence__bar" data-count="<%= chapter[:mentions] %>"
-                style="height: <%= chapter[:mentions].zero? ? 2 : 4 + (26 * chapter[:mentions] / most) %>px" aria-hidden="true"></span>
-          <i class="fa-solid fa-bookmark book-strip__marker" aria-hidden="true"></i>
-        </button>
-      <% end %>
-    <% end %>
   </div>
   <p class="book-strip__help" data-book-strip-target="help"></p>
 </div>

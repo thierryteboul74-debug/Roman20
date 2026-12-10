@@ -1,14 +1,14 @@
 <%# Marque-page activé mais pas encore placé : aucun résumé tant que le lecteur n'a pas dit où il en est %>
+<% content_for :title, "#{@book.title} : où en êtes-vous ?" %>
 <div class="page page--narrow">
   <%= link_to "← Explorer", book_graph_path(@book), class: "back-link" %>
-  <%= turbo_frame_tag "entity_sheet" do %>
+  <%= turbo_frame_tag "story_sheet" do %>
     <article class="story-card" data-graph-target="story">
-      <header class="story-card__sticky">
-        <p class="story-card__eyebrow">Votre lecture</p>
-        <h2 class="source-title">Où en êtes-vous ?</h2>
-      </header>
-      <p>Cliquez sur la frise le dernier chapitre que vous avez lu : seuls les résumés des chapitres déjà lus
-        s'afficheront ici, sans rien dévoiler de la suite.</p>
+       <%= render "stories/head", book: @book, options: [], current: nil, placeholder: "Où en êtes-vous ?", bookmark: true %>
+      <div class="story-modal__body">
+        <p>Cliquez sur la frise le dernier chapitre que vous avez lu : seuls les résumés des chapitres déjà lus
+          s'afficheront ici, sans rien dévoiler de la suite.</p>
+      </div>
     </article>
   <% end %>
 </div>

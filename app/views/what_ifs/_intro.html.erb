@@ -1,0 +1,40 @@
+<%# Panneau What If, sans embranchement choisi : comment ça marche, ton idée (à partir d'un moment du livre), puis les
+    scénarios à reprendre. Variables : book, arc, scenarios. %>
+<div class="wi-panel__body">
+  <h2 class="wi-panel__title">Comment ça marche</h2>
+  <ol class="wi-howto">
+    <li>Choisis un embranchement, ou écris ton idée.</li>
+    <li>Découvre ce que ce changement entraîne.</li>
+    <li>Choisis une version : l'histoire s'écrit ici.</li>
+  </ol>
+  <p class="wi-panel__note">Le livre ne change pas : chaque version est une histoire à part, que tu retrouves ici.</p>
+
+  <h3 class="wi-panel__subtitle">Ton idée</h3>
+  <%= form_with url: scenarios_book_what_if_path(book), method: :post, class: "wi-idea", data: { turbo_frame: "_top" } do %>
+    <%= label_tag :idea_event_key, "À quel moment de l'histoire ?", class: "wi-event__label" %>
+    <%= select_tag :event_key, options_for_select(arc.nodes.map { |n| ["#{arc.chapter_label(n)} : #{n.title}", n.stable_key] }),
+                   id: "idea_event_key", class: "form-select" %>
+    <%= label_tag :idea_divergence, "Ce qui change", class: "wi-event__label wi-idea__label" %>
+    <%= text_area_tag :divergence, nil, id: "idea_divergence", rows: 2, required: true, maxlength: 400, class: "form-control",
+                      placeholder: "Et si… ? Écris ce qui change à ce moment-là." %>
+    <%= submit_tag "Voir les conséquences", class: "btn btn-primary wi-event__submit", data: { turbo_submits_with: "Un instant…" } %>
+  <% end %>
+
+  <h3 class="wi-panel__subtitle">Mes scénarios</h3>
+  <% if scenarios.any? %>
+    <ul class="wi-saved">
+      <% scenarios.first(8).each do |scenario| %>
+        <li>
+          <%= link_to scenario_book_what_if_path(book, scenario), class: "wi-saved__item", data: { turbo_frame: "_top" } do %>
+            <span class="wi-saved__divergence"><%= scenario.divergence %></span>
+            <span class="wi-saved__meta">
+              <%= relative_day(scenario.updated_at) %> · <%= scenario.started? ? "récit commencé" : "conséquences à découvrir" %>
+            </span>
+          <% end %>
+        </li>
+      <% end %>
+    </ul>
+  <% else %>
+    <p class="wi-panel__note">Aucun scénario pour l'instant.</p>
+  <% end %>
+</div>

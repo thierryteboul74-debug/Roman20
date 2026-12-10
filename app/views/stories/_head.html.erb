@@ -1,0 +1,28 @@
+<%# En-tête de la fenêtre « Résumé de l'histoire » : livre, liste des chapitres (on choisit sans quitter la fenêtre) et croix.
+    Variables :
+    book    : le livre
+    options : les chapitres proposés (parties comprises, non choisissables)
+    current : "" = livre entier ; une position = ce chapitre ; nil = plusieurs chapitres (placeholder)
+    placeholder : texte affiché quand current est nil
+    bookmark : true si le marque-page est actif (pas de « Tout le livre » : il dévoilerait la suite) %>
+<header class="story-modal__head">
+  <div class="story-modal__pick">
+    <p class="story-card__eyebrow"><%= book.title %> · Résumé</p>
+    <label class="visually-hidden" for="story_chapter">Chapitre affiché</label>
+    <select id="story_chapter" class="form-select story-modal__select" data-action="change->story-modal#choose">
+      <% if current.nil? %>
+        <option value="range" selected disabled><%= placeholder %></option>
+      <% end %>
+      <% unless bookmark %>
+        <option value="" <%= "selected" if current == "" %>>Tout le livre</option>
+      <% end %>
+      <% options.each do |chapter| %>
+        <option value="<%= chapter.position %>" <%= "disabled" if chapter.part? %>
+                <%= "selected" if current == chapter.position.to_s %>><%= chapter_heading(chapter) %></option>
+      <% end %>
+    </select>
+  </div>
+  <button type="button" class="story-modal__close" data-action="story-modal#close" aria-label="Fermer le résumé">
+    <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+  </button>
+</header>

@@ -7,15 +7,14 @@ import { Controller } from "@hotwired/stimulus"
 //   - Chat : à côté de la dernière réponse. Dans la marge gauche s'il y a la place, sinon logé devant le nom
 //     de qui répond (classe is-companion-host sur la réponse). Il reste dans la zone de lecture visible.
 //   - Explorer : dans l'en-tête du chat de la page (emplacement data-companion-slot), tant qu'il est visible.
-//   - Ailleurs : en haut à droite (en bas à droite sur téléphone), fixe quel que soit le défilement.
+//   - Ailleurs : caché (l'aide de Roman s'ouvre depuis « Besoin d'aide ? », dans la barre latérale).
 //
 // États : thinking (une réponse se prépare) > réaction passagère (joy : clic dans le graphe ; surprise :
-// une suite What If arrive) > sleepy (longue inactivité) > confused (pas d'éléments dans le texte) > neutral.
+// une suite What If arrive ; confused : la réponse dit qu'il n'y a rien dans le texte) > sleepy (longue
+// inactivité) > neutral. Toutes les réactions sont passagères : il revient toujours à l'état de fond.
 const GAP = 16
-const EDGE = 20
-const MOBILE = 767.98
 const FOLLOW_MS = 900 // durée la plus longue d'une transition de mise en page
-const REACTIONS = { joy: 2200, surprise: 2600 }
+const REACTIONS = { joy: 2200, surprise: 2600, confused: 2600 }
 
 export default class extends Controller {
   static targets = ["svg"]
@@ -133,9 +132,13 @@ export default class extends Controller {
       this.element.classList.toggle("is-docked", !!spot?.docked)
       document.dispatchEvent(new CustomEvent("companion:docked"))
     }
-    const { x, y } = spot || this.slotSpot() || this.cornerSpot()
-    this.element.style.setProperty("--companion-x", `${Math.round(x)}px`)
-    this.element.style.setProperty("--companion-y", `${Math.round(y)}px`)
+    const place = spot || this.slotSpot()
+    if (!place) {
+      this.element.classList.remove("is-placed")
+      return
+    }
+    this.element.style.setProperty("--companion-x", `${Math.round(place.x)}px`)
+    this.element.style.setProperty("--companion-y", `${Math.round(place.y)}px`)
     this.element.classList.add("is-placed")
   }
 
@@ -145,12 +148,6 @@ export default class extends Controller {
     const rect = slot?.getBoundingClientRect()
     if (!rect?.width || rect.top < 0 || rect.bottom > window.innerHeight) return null
     return { x: rect.left, y: rect.top + (rect.height - this.element.offsetHeight) / 2 }
-  }
-
-  cornerSpot() {
-    const { offsetWidth: w, offsetHeight: h } = this.element
-    const mobile = window.innerWidth <= MOBILE
-    return { x: window.innerWidth - w - EDGE, y: mobile ? window.innerHeight - h - EDGE : EDGE - 4 }
   }
 
   // À côté de la dernière réponse (ou de l'accueil d'une conversation vide), dans la zone de lecture visible
@@ -210,14 +207,16 @@ export default class extends Controller {
   updateState() {
     const chat = document.querySelector(".chat-app, .explorer-chat")
     const busy = !!chat?.querySelector(".message__thinking, #message_form textarea[disabled]")
-    if (this.wasBusy && !busy && chat?.dataset.whatIf === "true" && !this.lastAnswerEmpty(chat)) this.react("surprise", false)
+    if (this.wasBusy && !busy && chat) {
+      if (this.lastAnswerEmpty(chat)) this.react("confused", false)
+      else if (chat.dataset.whatIf === "true") this.react("surprise", false)
+    }
     this.wasBusy = busy
 
     let state = "neutral"
     if (busy) state = "thinking"
     else if (this.reaction) state = this.reaction
     else if (this.sleeping) state = "sleepy"
-    else if (chat && this.lastAnswerEmpty(chat)) state = "confused"
     if (this.svgTarget.dataset.state !== state) this.svgTarget.dataset.state = state
   }
 

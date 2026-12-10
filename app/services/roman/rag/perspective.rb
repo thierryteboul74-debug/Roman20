@@ -86,12 +86,12 @@ module Roman
         value
       end
 
-      # Chapitres que la réponse peut exploiter (nil = tout le livre) : jusqu'au marque-page, préambule exclu.
+      # Chapitres que la réponse peut exploiter (nil = tout le livre) : jusqu'au marque-page, préambule et
+      # paratexte d'édition exclus.
       def allowed_chapter_ids(corpus)
         return unless limited?
 
-        @allowed_chapter_ids ||= corpus.chapters.leaves.where(position: ..reading_limit)
-                                       .where.not(title: Chapter::PREAMBLE_TITLE).pluck(:id)
+        @allowed_chapter_ids ||= corpus.chapters.leaves.where(position: ..reading_limit).in_story.pluck(:id)
       end
 
       # Micro-chunks où le personnage est mentionné (préférés par la recherche, limités au marque-page)

@@ -1,0 +1,91 @@
+// Rond avec le nombre de demandes non traitées, sur l'onglet Maintenance
+.app-navbar__tab--maintenance {
+  position: relative;
+}
+.app-navbar__badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.4rem;
+  height: 1.4rem;
+  margin-left: auto;
+  padding: 0 0.35rem;
+  border-radius: 999px;
+  background: $danger-ink;
+  color: $surface;
+  font-size: 0.75rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+// Barre repliée : les libellés disparaissent, le rond reste visible au coin de l'icône
+html.nav-collapsed .app-navbar--side .app-navbar__tab > .app-navbar__badge {
+  display: inline-flex;
+  position: absolute;
+  top: 0.2rem;
+  right: 0.35rem;
+  min-width: 1.15rem;
+  height: 1.15rem;
+  font-size: 0.65rem;
+}
+
+// Liste des demandes : une ligne par demande, cliquable
+.maintenance-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.maintenance-row {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 1rem 1.25rem;
+  border: 1px solid $line;
+  border-radius: 12px;
+  background: $surface;
+  color: $ink;
+  text-decoration: none;
+  &:hover,
+  &:focus-visible {
+    border-color: $prune;
+    background: $sand;
+    color: $ink;
+  }
+  &__body {
+    flex: 1 1 auto;
+  }
+  &__text {
+    display: block;
+  }
+  &__meta {
+    display: block;
+    margin-top: 0.35rem;
+    color: $muted;
+    font-size: 0.85rem;
+  }
+  &__arrow {
+    flex: 0 0 auto;
+    color: $muted;
+  }
+}
+
+// Page d'une demande (cadre « rds » de la page de confirmation) : haut de la fiche du livre, refus
+// Version compacte du haut de la fiche : couverture plus petite
+.book-hero--compact {
+  grid-template-columns: 160px 1fr;
+  gap: 2rem;
+  margin-bottom: 2rem;
+  @media (max-width: 575.98px) {
+    grid-template-columns: 110px 1fr;
+    gap: 1rem;
+  }
+}
+
+.request-refuse {
+  margin-top: 2.5rem;
+  padding-top: 1.5rem;
+  border-top: 1px solid $line;
+}

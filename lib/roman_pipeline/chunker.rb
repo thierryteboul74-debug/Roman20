@@ -104,6 +104,8 @@ module RomanPipeline
 
       sections.each do |section|
         next if section[:kind] == :part && section[:has_body] == false
+        # Paratexte d'édition (page de titre, table des matières, notice de l'éditeur) : pas du texte de l'œuvre.
+        next if section[:paratext]
 
         text = section[:text].to_s
         next if text.strip.empty?

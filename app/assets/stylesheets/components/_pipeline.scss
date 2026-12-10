@@ -1,0 +1,181 @@
+// Page Pipeline (app/views/pipelines/index.html.erb) : mêmes codes que le reste de l'application.
+// Liste inspirée de la vue liste du Catalogue (components/_book_card.scss, .book-grid--list) : petite couverture,
+// titre sur une ligne (un titre long est coupé, jamais la ligne élargie), état du traitement, actions.
+$pipeline-done: #4D7744;
+$pipeline-running: #2F5D8A;
+$pipeline-partial: #A0562B;
+$pipeline-failed: #9D3A32;
+
+.pipeline__head {
+  align-items: flex-end;
+  @include on-mobile {
+    flex-direction: column;
+    align-items: stretch;
+  }
+}
+
+// Budget IA : encart discret à droite de l'en-tête
+.pipeline-budget {
+  @include surface-card;
+  flex: none;
+  min-width: 220px;
+  padding: 0.85rem 1rem;
+  p { margin: 0; }
+  &__value {
+    color: $prune;
+    font-family: $headers-font;
+    font-size: 1.5rem;
+    font-weight: 700;
+    line-height: 1.1;
+  }
+  &__label {
+    margin-top: 0.2rem !important;
+    color: $muted;
+    font-size: 0.8125rem;
+  }
+  &__bar {
+    height: 6px;
+    margin-top: 0.6rem;
+    overflow: hidden;
+    border-radius: 999px;
+    background: $sand;
+    span { display: block; height: 100%; border-radius: inherit; background: $prune; }
+  }
+}
+
+.pipeline-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 1.25rem;
+  margin: 0 0 1.25rem;
+  padding: 0;
+  color: $muted;
+  font-size: 0.8125rem;
+  list-style: none;
+  li { display: inline-flex; align-items: center; gap: 0.45rem; }
+}
+
+// ---------- Liste des livres ----------
+.pipeline-list {
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid $line;
+  list-style: none;
+}
+.pipeline-row {
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 1.25rem;
+  padding: 0.9rem 0;
+  border-bottom: 1px solid $line;
+
+  &__cover {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 48px;
+    aspect-ratio: 2 / 3;
+    overflow: hidden;
+    border-radius: 5px;
+    background: $sand;
+    outline: 1px solid rgba($ink, 0.06);
+    outline-offset: -1px;
+    color: $muted;
+    img { width: 100%; height: 100%; object-fit: cover; }
+  }
+  // min-width: 0 (colonne minmax(0, 1fr)) : le titre se coupe au lieu d'élargir la ligne
+  &__body { min-width: 0; }
+  &__title {
+    margin: 0;
+    overflow: hidden;
+    color: $ink;
+    font-family: $headers-font;
+    font-size: 1.05rem;
+    font-weight: 700;
+    line-height: 1.3;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  &__meta {
+    margin: 0.15rem 0 0;
+    overflow: hidden;
+    color: $muted;
+    font-size: 0.875rem;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  &__state {
+    display: flex;
+    align-items: center;
+    gap: 0.9rem;
+  }
+  &__actions {
+    display: flex;
+    gap: 0.5rem;
+    .btn { white-space: nowrap; }
+  }
+
+  // Tablette : l'état et les actions passent sous le titre
+  @media (max-width: 991.98px) {
+    grid-template-columns: 48px minmax(0, 1fr);
+    row-gap: 0.6rem;
+    &__state,
+    &__actions { grid-column: 2; }
+  }
+}
+
+// Frise des étapes : une pastille par étape, libellé au survol
+.pipeline-steps {
+  display: inline-flex;
+  gap: 4px;
+  &__dot {
+    display: inline-block;
+    width: 20px;
+    height: 8px;
+    border-radius: 999px;
+    background: $sand;
+    &.done { background: $pipeline-done; }
+    &.running { background: $pipeline-running; }
+    &.partial { background: $pipeline-partial; }
+    &.failed { background: $pipeline-failed; }
+    &.pending { background: transparent; outline: 1.5px dashed $line; outline-offset: -1.5px; }
+  }
+}
+
+// Statut du livre
+.pipeline-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.2rem 0.7rem 0.2rem 0.55rem;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  white-space: nowrap;
+  &::before { content: ""; flex: none; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+  &--done { background: rgba($pipeline-done, 0.12); color: $pipeline-done; }
+  &--running { background: rgba($pipeline-running, 0.12); color: $pipeline-running; }
+  &--partial { background: rgba($pipeline-partial, 0.12); color: $pipeline-partial; }
+  &--failed { background: rgba($pipeline-failed, 0.12); color: $pipeline-failed; }
+  &--pending { background: transparent; color: $muted; outline: 1.5px dashed $line; outline-offset: -1.5px; }
+}
+
+// ---------- Page Transferts (transfers/index) : mêmes listes, en deux sections ----------
+.transfer-section {
+  margin-top: 2.25rem;
+  &__lead {
+    max-width: 62rem;
+    margin: 0.3rem 0 0.9rem;
+    color: $muted;
+    font-size: 0.9375rem;
+  }
+}
+.transfer-upload {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+  .form-control { max-width: 460px; }
+}

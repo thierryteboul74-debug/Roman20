@@ -1,0 +1,25 @@
+<%# En-tête de la fiche d'un livre : retour à la bibliothèque, puis le bandeau « demande de suppression en cours ».
+    La poubelle, elle, est à côté du titre (books/universe et books/show).
+    Variables :
+    book    : le livre
+    pending : la demande de suppression en attente pour ce livre (DeletionRequest), ou nil %>
+<div class="book-topbar">
+  <%= link_to books_path, class: "back-link" do %>
+    <i class="fa-solid fa-arrow-left" aria-hidden="true"></i> Bibliothèque
+  <% end %>
+</div>
+
+<%# Bandeau : une demande de suppression est en cours pour ce livre %>
+<% if pending %>
+  <div class="deletion-request-banner">
+    <i class="fa-regular fa-clock" aria-hidden="true"></i>
+    <% if policy(book).destroy? %>
+      <span><strong>Demande de suppression en cours</strong> (de <%= pending.user.email %>, motif : <%= pending.reason_label.downcase %>).</span>
+     <%= link_to "Voir la demande", deletion_request_path(pending), class: "btn btn-sm btn-outline-primary" %>
+    <% elsif pending.user_id == current_user.id %>
+      <span><strong>Ta demande de suppression a été envoyée.</strong> L'administrateur va l'examiner ; le livre reste disponible en attendant sa réponse.</span>
+    <% else %>
+      <span><strong>Une demande de suppression est en cours pour ce livre.</strong> L'administrateur l'examine ; le livre reste disponible en attendant.</span>
+    <% end %>
+  </div>
+<% end %>

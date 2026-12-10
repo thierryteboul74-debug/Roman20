@@ -1,0 +1,101 @@
+# Jeu de référence du registre des événements du roman pilote (docs/NARRATIVE_BACKBONE_PHASE0.md § 5.1 et § 1.3),
+# relu à la main sur le texte. Utilisé par Roman::Narrative::Benchmark (bin/rails roman:narrative_check BOOK_ID=…).
+#
+# Un événement de référence est retrouvé SANS identifiant local (valable d'une base et d'une version à l'autre) :
+#  - chapters : positions des chapitres où il peut être raconté (ici, position = numéro du chapitre) ;
+#  - all      : chaque motif doit se trouver dans le titre, la description ou la citation de l'événement ;
+#  - none     : aucun de ces motifs ne doit s'y trouver ;
+#  Motifs : alternatives séparées par |, en minuscules sans accents ni apostrophes (« d avance ») ; chaque
+#  alternative est cherchée en début de mot (« part » trouve « partent », pas « Passepartout »).
+#  Parmi les événements qui correspondent : d'abord ceux confirmés par le texte, puis le premier raconté.
+#
+# Contrôles :
+#  - forbid : aucun événement confirmé ne doit correspondre (erreur des résumés que le texte dément) ;
+#  - agent  : l'événement de référence a cet agent (motif sur le nom de l'entité) ;
+#  - story_before / narrative_before : ordre de l'histoire / du récit entre deux événements de référence.
+book: "Le Tour du monde en quatre-vingts jours"
+events:
+  - id: E1
+    label: "Le Mongolia arrive à Bombay avec deux jours d'avance"
+    chapters: [9, 10]
+    all: ["bombay", "arriv|atteint|debarqu|accost", "mongolia|paquebot|avance"]
+  - id: E2
+    label: "Passepartout entre chaussé dans la pagode de Malebar-Hill"
+    chapters: [10]
+    all: ["pagode|temple|malebar", "chauss|entre|penetr"]
+  - id: E3
+    label: "Fogg et Passepartout prennent le train Bombay → Calcutta"
+    chapters: [10, 11]
+    all: ["train|wagon|chemin de fer", "fogg|passepartout", "part|pren|monte|quitt|embarqu|bord"]
+  - id: E4
+    label: "Fix renonce à monter dans le train et reste à Bombay"
+    chapters: [10, 11]
+    all: ["fix", "renon|rest|retien|retin|abandonn|separ|ne monte pas|ne part pas"]
+  - id: E5
+    label: "La voie est interrompue à Kholby : 50 milles sans rails"
+    chapters: [11]
+    all: ["kholby|interromp|interruption|inachev|rails"]
+  - id: E6
+    label: "Fogg achète l'éléphant Kiouni et part avec un guide parsi"
+    chapters: [11]
+    all: ["elephant|kiouni", "achet|achat|acqui|pai|prix"]
+  - id: E7
+    label: "Le groupe croise le cortège du sutty en forêt"
+    chapters: [12]
+    all: ["procession|cortege|brahmane|sutty|suttee"]
+  - id: E8
+    label: "Fogg décide de sauver la femme (« J'ai encore douze heures d'avance »)"
+    chapters: [12, 13]
+    all: ["fogg", "sauv|secour|deliv|arrach|enlev"]
+  - id: E9
+    label: "Passepartout, substitué au rajah sur le bûcher, enlève Aouda"
+    chapters: [13]
+    all: ["aouda|femme|veuve|victime", "sauv|enlev|arrach|deliv|emport|saisi"]
+    none: ["plan|propos|decid|elabor"]
+  - id: E10
+    label: "Fogg décide d'emmener Aouda jusqu'à Hong-Kong"
+    chapters: [14]
+    all: ["aouda", "hong|emmen|accompagn|conduire"]
+  - id: E11
+    label: "Arrivée à Calcutta « ni en retard ni en avance »"
+    chapters: [14, 15]
+    all: ["calcutta", "arriv|descend|atteint"]
+  - id: E12
+    label: "Procès pour sacrilège à Calcutta, caution de 2 000 £"
+    chapters: [15]
+    all: ["proces|tribunal|juge|caution|sacrilege|accus|condamn"]
+  - id: E13
+    label: "Embarquement sur le Rangoon, une heure avant le départ"
+    chapters: [15, 16]
+    all: ["rangoon", "embarqu|monte|bord|rejoindre|depart"]
+  - id: E20
+    label: "Fogg fait prévenir le révérend Wilson du mariage « pour demain lundi »"
+    chapters: [35]
+    all: ["wilson|reverend|lendemain|demain|prevenir|avertir"]
+  - id: E21
+    label: "Passepartout découvre qu'on est samedi : un jour a été gagné"
+    chapters: [36, 37]
+    all: ["samedi|gagne un jour|jour d avance|vingt quatre heures|un jour|erreur de date"]
+  - id: E22
+    label: "Fogg entre au Reform-Club à la dernière seconde et gagne"
+    chapters: [36, 37]
+    all: ["fogg", "reform|club|salon", "apparai|entre|me voici|surgi|gagn"]
+checks:
+  - id: "§ 1.3, erreur 1"
+    label: "Fix ne suit pas Fogg dans le train (le résumé du ch. X le dit, le texte le dément)"
+    forbid:
+      chapters: [10, 11]
+      all: ["fix", "suit|suiv|monte|accompagn|embarqu|pren", "train|calcutta|wagon|fogg"]
+      none: ["renon|rest|retien|retin"]
+  - id: "§ 1.3, erreur 2"
+    label: "C'est Passepartout, substitué au rajah, qui enlève Aouda"
+    agent: { event: E9, name: "passepartout" }
+  - id: "§ 5.1, E21"
+    label: "C'est Passepartout qui découvre l'erreur de date"
+    agent: { event: E21, name: "passepartout" }
+  - id: "§ 5.1, analepse (histoire)"
+    label: "E21 (la découverte) se produit avant E22 (l'arrivée au Reform-Club)"
+    story_before: [E21, E22]
+  - id: "§ 5.1, analepse (récit)"
+    label: "E22 est raconté avant E21"
+    narrative_before: [E22, E21]

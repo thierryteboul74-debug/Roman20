@@ -1,0 +1,33 @@
+// Nom de l'app dans la navigation (shared/_navbar) : le hibou (shared/_owl_logo) puis « ROMAN » de la couleur du hibou,
+// en Fraunces (la seule utilisation de cette police).
+.brand-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4em;
+  color: #351A29; // couleur du hibou (roman-logo.png), proche de $prune-dark
+  font-family: "Fraunces", Georgia, serif; // police du seul nom « ROMAN »
+  font-size: 1.05em; // bien visible, et tient sur une ligne dans la colonne (240 px) : Fraunces est large
+  font-weight: 700;
+  letter-spacing: 0;
+  line-height: 1;
+  white-space: nowrap;
+}
+// Centrage : on ne garde que la hauteur des majuscules (sans la place réservée aux jambages),
+// pour que ROMAN soit centré pile sur le milieu du hibou et du bouton pour replier
+.brand-name__text {
+  text-box: trim-both cap alphabetic;
+}
+@supports not (text-box: trim-both cap alphabetic) {
+  .brand-name__text { position: relative; top: 0.06em; }
+}
+// Le hibou (image 172 × 192) : un peu plus haut que les majuscules, pour bien se voir
+.owl-logo {
+  flex-shrink: 0;
+  width: auto;
+  height: 1.6em;
+}
+// Colonne repliée : le hibou seul, dans le carré de 40 px prévu par la navigation repliée
+.owl-logo--mini {
+  width: auto;
+  height: 32px;
+}

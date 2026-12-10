@@ -38,6 +38,44 @@ module RomanPipelineHelper
     end
   end
 
+  # Page Pipeline (pipelines/index), dans le style de l'application (components/_pipeline.scss) :
+  # pastille de statut et frise des étapes, sans la feuille roman_design.
+  def pipeline_status(status, label = nil)
+    tag.span(label || STATUS_LABELS.fetch(status.to_sym, status.to_s), class: "pipeline-status pipeline-status--#{status}")
+  end
+
+  # Alerte de qualité du découpage structurel (rien si la structure est fiable). Le premier motif au survol.
+  STRUCTURE_LEVEL_STATUS = { warning: :partial, poor: :failed }.freeze
+
+  def pipeline_structure_alert(audit)
+    return if audit.nil? || audit.good? || audit.leaf_count.zero?
+
+    tag.span(RomanPipeline::StructureAudit::LEVEL_LABELS.fetch(audit.level),
+             class: "pipeline-status pipeline-status--#{STRUCTURE_LEVEL_STATUS.fetch(audit.level)}",
+             title: audit.anomalies.first&.message)
+  end
+
+  def roman_structure_badge(audit)
+    status = audit.good? ? :done : STRUCTURE_LEVEL_STATUS.fetch(audit.level)
+    tag.span("#{RomanPipeline::StructureAudit::LEVEL_LABELS.fetch(audit.level)} · #{audit.score}/100",
+             class: "rds-status rds-status--#{status}")
+  end
+
+  # Volume lisible (page Transferts) : « 590 Mo », « 1,02 Go » (l'application n'a pas de locale française).
+  BYTE_UNITS = { "Byte" => "o", "Bytes" => "o", "KB" => "Ko", "MB" => "Mo", "GB" => "Go", "TB" => "To" }.freeze
+
+  def roman_bytes(bytes)
+    number_to_human_size(bytes, precision: 3, separator: ",", delimiter: " ")
+      .sub(/[A-Za-z]+\z/) { |unit| BYTE_UNITS.fetch(unit, unit) }
+  end
+
+  def pipeline_steps(steps)
+    tag.span(class: "pipeline-steps", role: "img",
+             aria: { label: steps.map { |step| "#{step.label} : #{STATUS_LABELS.fetch(step.status.to_sym, step.status)}" }.join(", ") }) do
+      safe_join(steps.map { |step| tag.span(class: "pipeline-steps__dot #{step.status}", title: "#{step.label} : #{step.summary}") })
+    end
+  end
+
   ENTITY_TYPES = {
     "character" => "Personnages", "location" => "Lieux", "object" => "Objets",
     "organization" => "Organisations", "other" => "Autres"

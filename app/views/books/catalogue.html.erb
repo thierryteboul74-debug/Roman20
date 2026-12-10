@@ -1,4 +1,5 @@
 <%# Catalogue : tous les livres disponibles sur Roman 2.0 — GET /books/catalogue %>
+<% content_for :title, "Catalogue des livres" %>
 <div class="page page--collection">
   <%# Le catalogue s'ouvre depuis la bibliothèque %>
   <%= link_to books_path, class: "back-link" do %>

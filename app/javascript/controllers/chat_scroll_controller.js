@@ -3,18 +3,19 @@ import { Controller } from "@hotwired/stimulus"
 // Défilement de la zone des messages : tout ce qui change à l'écran reste visible.
 // - À l'ouverture : on se place au début du dernier échange (la dernière question), pour lire depuis le début.
 // - Question envoyée : elle monte en haut de la zone, avec « … réfléchit » juste en dessous.
-// - Réponse qui s'écrit, puis ses actions (Copier, Sources) : la zone suit la fin du texte, pour qu'il ne
-//   s'écrive jamais derrière la saisie ni sous le bouton « Suggestions ».
-// - Le lecteur remonte (molette, doigt, clavier) : on cesse de suivre, il lit à son rythme ; on reprend s'il
-//   redescend tout en bas, ou à sa question suivante.
+// - Réponse qui s'écrit : la zone ne la suit pas. La question reste en haut, la réponse commence juste dessous
+//   et le lecteur la lit depuis le début, sans remonter. Tant que la réponse est trop courte pour que la
+//   question atteigne le haut, la question finit de monter à mesure que le texte s'allonge.
+// - Le lecteur fait défiler lui-même (molette, doigt, clavier) : on ne touche plus à sa position, jusqu'à sa
+//   question suivante.
 // Le bouton « Suggestions » flotte au-dessus de la fin de la zone : quand il chevauche la colonne de lecture
 // (tablette, téléphone), la zone réserve sa hauteur en bas pour que rien ne reste caché dessous.
 const MARGIN = 16      // espace laissé sous le dernier élément visible
-const BOTTOM_SLACK = 40 // « tout en bas » : à moins de 40 px de la fin
+// « tout en bas » : à moins de 40 px de la fin
 
 export default class extends Controller {
   connect() {
-    this.following = false
+    this.anchor = null
     this.thread = this.element.querySelector("#messages") || this.element
     this.bottom = this.element.closest(".chat-app")?.querySelector(".chat-app__bottom")
     this.basePadding = parseFloat(getComputedStyle(this.element).paddingBottom) || 0
@@ -33,10 +34,8 @@ export default class extends Controller {
     }
 
     this.onIntent = this.onIntent.bind(this)
-    this.onScroll = this.onScroll.bind(this)
     this.schedule = this.schedule.bind(this)
     ;["wheel", "touchmove", "keydown"].forEach(type => this.element.addEventListener(type, this.onIntent, { passive: true }))
-    this.element.addEventListener("scroll", this.onScroll, { passive: true })
     window.addEventListener("resize", this.schedule)
     document.addEventListener("companion:docked", this.schedule)
   }
@@ -45,7 +44,6 @@ export default class extends Controller {
     this.observer?.disconnect()
     this.bottomObserver?.disconnect()
     ;["wheel", "touchmove", "keydown"].forEach(type => this.element.removeEventListener(type, this.onIntent))
-    this.element.removeEventListener("scroll", this.onScroll)
     window.removeEventListener("resize", this.schedule)
     document.removeEventListener("companion:docked", this.schedule)
     cancelAnimationFrame(this.frame)
@@ -56,7 +54,6 @@ export default class extends Controller {
       for (const node of mutation.addedNodes) {
         if (node.nodeType === Node.ELEMENT_NODE && node.classList.contains("message--user")) {
           this.pendingQuestion = node
-          this.following = true
         }
       }
     }
@@ -75,11 +72,14 @@ export default class extends Controller {
     if (this.pendingQuestion) {
       const question = this.pendingQuestion
       this.pendingQuestion = null
+      this.anchor = question
       this.scrollTo(question, "smooth")
       // Si la réponse en attente ne tient pas sous la question, c'est elle qu'on montre
       this.revealEnd("smooth", this.questionTarget(question))
-    } else if (this.following) {
-      this.revealEnd("smooth")
+    } else if (this.anchor?.isConnected) {
+      // La réponse s'allonge : la question finit de monter en haut (impossible tant que le texte était court)
+      const wanted = this.questionTarget(this.anchor)
+      if (wanted > this.element.scrollTop + 1) this.element.scrollTo({ top: wanted, behavior: "smooth" })
     }
   }
 
@@ -131,20 +131,10 @@ export default class extends Controller {
     if (this.element.style.paddingBottom !== value) this.element.style.paddingBottom = value
   }
 
-  // Le lecteur fait défiler lui-même : on cesse de suivre la réponse
+  // Le lecteur fait défiler lui-même (molette, doigt, flèches, espace) : on lâche la question, il lit à son rythme
   onIntent(event) {
-    if (event.type === "keydown" && !["ArrowUp", "PageUp", "Home", " "].includes(event.key)) return
-    if (event.type === "wheel" && event.deltaY > 0) return
-    this.following = false
-  }
-
-  // Redescendu tout en bas : on suit de nouveau. Seulement en descendant : en remontant à la molette, le
-  // défilement animé passe d'abord par le bas et ne doit pas relancer le suivi.
-  onScroll() {
-    const { scrollTop, scrollHeight, clientHeight } = this.element
-    const goingDown = scrollTop > (this.lastScrollTop ?? scrollTop)
-    this.lastScrollTop = scrollTop
-    if (goingDown && scrollHeight - scrollTop - clientHeight <= BOTTOM_SLACK) this.following = true
+    if (event.type === "keydown" && !["ArrowUp", "ArrowDown", "PageUp", "PageDown", "Home", "End", " "].includes(event.key)) return
+    this.anchor = null
   }
 
   lastUserMessage() {

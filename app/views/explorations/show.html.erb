@@ -1,58 +1,8 @@
-<%# Carte du lecteur : dans le sous-menu « Explorer » de la barre latérale (explorations/_sidebar), ou en page entière
-    si on ouvre le lien directement. Par défaut, le strict nécessaire :
-      - « Effacer mon parcours » (avec avertissement) ; l'interrupteur « Mon parcours » est posé sur la carte ;
-      - une progression unique, en % (personnages, entités, relations et chapitres explorés, cumulés) ;
-      - « Mes questions », repliées, avec leur nombre ; chacune se rouvre ou se retire.
-    La légende du parcours est dans la carte (icône de légende). %>
-<% progress = exploration_progress(@map[:stats]) %>
-<div class="page page--narrow">
-  <%= link_to "← Explorer", book_graph_path(@book), class: "back-link" %>
-  <%= turbo_frame_tag "exploration", target: "_top" do %>
-    <section class="exploration" data-exploration-target="map"
-             data-map="<%= @map.slice(:visited, :frontier, :traversed, :trail, :chapters).to_json %>">
-      <% if @map[:visited].empty? %>
-        <p class="nav-history__empty">Ouvrez des fiches ou posez des questions : votre parcours s'affichera ici et sur la carte.</p>
-      <% else %>
-        <p class="exploration__progress" title="Personnages, entités, relations et chapitres explorés">
-          <strong><%= progress %>&nbsp;%</strong> de l'univers exploré
-        </p>
-      <% end %>
+<%# Roman 2.0 : données du parcours du lecteur.
+    Transmises au graphe et à la frise par exploration_controller.js.
+    Aucun affichage dans l'interface. %>
 
-      <% if @map[:visited].any? || @questions.any? %>
-        <%# Effacer son parcours : progression, marques sur la carte et « Mes questions » (les conversations restent) %>
-        <%= button_to book_exploration_path(@book), method: :delete, class: "exploration__reset",
-              form: { data: { turbo_frame: "exploration", turbo_confirm: "Effacer votre parcours ?",
-                              confirm_detail: "Votre progression, les marques de votre parcours sur la carte et la liste « Mes questions » seront définitivement effacées. Vos conversations restent dans le Chat.",
-                              confirm_button: "Effacer", confirm_tone: "danger" } } do %>
-          <i class="fa-solid fa-square-xmark" aria-hidden="true"></i> Effacer mon parcours
-        <% end %>
-      <% end %>
-
-      <details class="exploration__questions">
-        <summary>
-          <span class="nav-history__title">Mes questions</span>
-          <span class="exploration__count"><%= @questions.size %></span>
-        </summary>
-        <% if @questions.any? %>
-          <ul class="nav-history__list">
-            <% @questions.each do |question| %>
-              <li class="nav-history__item">
-                <%= render "explorations/question", book: @book, question: question[:question], compact: true,
-                           chat_id: (question[:chat_id] if question[:chat_id].in?(@chat_ids)) %>
-                <%= button_to book_exploration_question_path(@book, question[:id]), method: :delete,
-                      class: "nav-history__delete", aria: { label: "Retirer « #{question[:question]} »" },
-                      form: { data: { turbo_frame: "exploration", turbo_confirm: "Retirer cette question ?",
-                                      confirm_detail: "Elle disparaîtra de « Mes questions » et de votre parcours. Sa conversation reste dans l'historique du Chat.",
-                                      confirm_button: "Retirer", confirm_tone: "danger" } } do %>
-                  <i class="fa-regular fa-trash-can" aria-hidden="true"></i>
-                <% end %>
-              </li>
-            <% end %>
-          </ul>
-        <% else %>
-          <p class="nav-history__empty">Vos questions sur ce livre apparaîtront ici.</p>
-        <% end %>
-      </details>
-    </section>
-  <% end %>
-</div>
+<%= turbo_frame_tag "exploration", target: "_top" do %>
+  <div data-exploration-target="map"
+       data-map="<%= @map.slice(:visited, :frontier, :traversed, :trail, :chapters, :talked).to_json %>">
+<% end %>
