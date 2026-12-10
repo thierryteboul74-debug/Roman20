@@ -10,7 +10,7 @@
           <h2 class="source-title"><%= @book.title %></h2>
         </header>
         <%= render "summaries/body", summary: @synopsis %>
-      <% elsif @chapters.empty? %>
+      <% elsif @chapters.blank? %>
         <header class="story-card__sticky">
           <p class="story-card__eyebrow">Avant le récit</p>
         </header>
