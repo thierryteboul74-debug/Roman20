@@ -26,7 +26,7 @@ class CharacterGreetingTest < ActionDispatch::IntegrationTest
     follow_redirect!
     assert_select "#message_#{greeting.id}.message--greeting-live" do
       assert_select ".message__typing", text: /Passepartout est en train d'écrire…/
-      assert_select ".message__body", text: /Bonjour, je suis Passepartout/
+      assert_select ".message__body", text: /Bonjour ! Tu veux me poser une question ?/
     end
   end
 
@@ -39,7 +39,7 @@ class CharacterGreetingTest < ActionDispatch::IntegrationTest
     get book_chat_path(@book, chat)
     assert_select "#message_#{greeting.id}.message--greeting-live", 0
     assert_select ".message__typing", 0
-    assert_select "#message_#{greeting.id} .message__body", text: /Bonjour, je suis Passepartout/
+    assert_select "#message_#{greeting.id} .message__body", text: /Bonjour ! Tu veux me poser une question ?/
   end
 
   test "déjà parlé avec ce personnage : pas de nouveau mot de bienvenue" do
