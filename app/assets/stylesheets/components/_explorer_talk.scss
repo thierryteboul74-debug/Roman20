@@ -12,12 +12,14 @@
     font-size: 10px;
     dominant-baseline: central;
   }
-  &:hover circle:first-child { fill: $prune; }
-  &:hover text { fill: #FFF; }
 }
+// Survol de la bulle et personnage choisi : même allure, lisible sur le rond prune du personnage.
+// Fond prune, anneau crème qui détache la bulle du personnage, icône crème. Le liseré beige que la carte met
+// autour de tous ses textes (_graph.scss : .graph__svg text) est retiré ici, sinon l'icône claire se noie dedans.
+.graph-node .graph-node__pin--talk:hover,
 .graph-node.is-selected .graph-node__pin--talk {
-  circle:first-child { fill: $prune; }
-  text { fill: #FFF; }
+   circle:first-child { fill: $prune; stroke: $cream; stroke-width: 3px; }
+  text { fill: $cream; stroke: none; }
 }
 // Halo du prototype : un contour cuivre qui pulse trois fois autour du chat
 @keyframes explorer-chat-call {
