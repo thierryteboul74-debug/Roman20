@@ -87,6 +87,7 @@ class ChatPersonaTest < ActionDispatch::IntegrationTest
     assert_not_equal @chat.id, fogg_chat.id
     patch persona_chat_path(fogg_chat), params: { kind: "character", entity_id: @data[:passepartout].id }, headers: explorer_headers
     assert_redirected_to book_chat_path(@book, @chat)
+  end
 
   test "persona invalide ou histoire alternative : refusé" do
     patch persona_chat_path(@chat), params: { kind: "assistant" }, headers: turbo_stream_headers

@@ -2,7 +2,8 @@
 <html>
   <head>
     <%# Titre de la page : « Roman 2.0 | Titre de la page ». Sans titre propre : un titre général (plus de 20 caractères) %>
-    <% page_title = content_for?(:title) ? "Roman 2.0 | #{content_for(:title)}" : "Roman 2.0 | Explore l'univers de tes livres" %>
+    <%# safe_join : le titre fourni par content_for est déjà échappé, il ne doit pas l'être deux fois (« l&#39;histoire ») %>
+    <% page_title = content_for?(:title) ? safe_join(["Roman 2.0 | ", content_for(:title)]) : "Roman 2.0 | Explore l'univers de tes livres" %>
     <% page_description = "Roman 2.0 : choisis un livre, discute avec lui et explore son univers (personnages, lieux, événements)." %>
     <title><%= page_title %></title>
     <meta name="description" content="<%= page_description %>">
