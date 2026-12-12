@@ -1,0 +1,95 @@
+<%# Fiche d'un compte, Synthèse : chiffres (cliquables vers la chronologie filtrée), livres, Explorer, jours actifs. %>
+<% feedback = sheet.feedback %>
+<% active_days = sheet.active_days %>
+
+<ul class="monitoring-stats" aria-label="Synthèse du compte">
+  <%= render "monitoring/stat", value: active_days.size, label: "jours actifs",
+             sub: (sheet.returned? ? "revenu après l'inscription" : "pas revenu après l'inscription"),
+             url: monitoring_user_path(user, "timeline") %>
+  <%= render "monitoring/stat", value: user.users_books.count, label: "livres en bibliothèque",
+             url: monitoring_user_path(user, "timeline", module: "library") %>
+  <%= render "monitoring/stat", value: sheet.questions, label: "questions au Chat",
+             url: monitoring_user_path(user, "timeline", module: "chat") %>
+  <%= render "monitoring/stat", value: sheet.what_if_questions, label: "messages What If",
+             url: monitoring_user_path(user, "timeline", module: "what_if") %>
+  <%= render "monitoring/stat", value: sheet.explorer_actions, label: "actions dans l'Explorer",
+             url: monitoring_user_path(user, "timeline", module: "explorer") %>
+  <%= render "monitoring/stat", value: "#{feedback[:up]} · #{feedback[:down]}", label: "réponses aimées · pas aimées" %>
+  <%= render "monitoring/stat", value: monitoring_usd(sheet.ai_cost_usd), label: "coût IA de ses conversations" %>
+</ul>
+
+<div class="monitoring-grid">
+  <%# Livres : un clic ouvre la chronologie de ce livre %>
+  <section class="monitoring-section">
+    <h2 class="section-title">Bibliothèque</h2>
+    <% books = sheet.books %>
+    <% if books.empty? %>
+      <p class="monitoring-section__empty">Aucun livre ajouté.</p>
+    <% else %>
+      <ul class="pipeline-list monitoring-books">
+        <% books.each do |entry| %>
+          <li>
+            <%= link_to monitoring_user_path(user, "timeline", book_id: entry.book.id), class: "pipeline-row monitoring-books__row" do %>
+              <span class="pipeline-row__cover" aria-hidden="true">
+                <% if entry.book.image.present? %>
+                  <%= image_tag entry.book.image, alt: "", loading: "lazy" %>
+                <% else %>
+                  <i class="fa-solid fa-book"></i>
+                <% end %>
+              </span>
+              <span class="pipeline-row__body">
+                <span class="pipeline-row__title"><%= entry.book.title %></span>
+                <span class="pipeline-row__meta">
+                  Ajouté le <%= monitoring_time(entry.added_at, "%d/%m/%Y") %>
+                  · <%= pluralize(entry.questions, "question") %>
+                  · <%= entry.explorer_actions %> Explorer
+                </span>
+              </span>
+            <% end %>
+          </li>
+        <% end %>
+      </ul>
+    <% end %>
+  </section>
+
+  <section class="monitoring-section">
+    <h2 class="section-title">Jours d'activité</h2>
+    <% if active_days.empty? %>
+      <p class="monitoring-section__empty">Aucune action enregistrée.</p>
+    <% else %>
+      <div class="chips">
+        <% active_days.each do |date, count| %>
+          <%= link_to monitoring_user_path(user, "timeline", day: date.iso8601), class: "chip monitoring-chip--link" do %>
+            <%= monitoring_day(date) %> · <%= pluralize(count, "action") %>
+          <% end %>
+        <% end %>
+      </div>
+    <% end %>
+
+    <h2 class="section-title monitoring-section__title-gap">Explorer</h2>
+    <% breakdown = sheet.explorer_breakdown %>
+    <% if breakdown.empty? %>
+      <p class="monitoring-section__empty">Aucune action dans l'Explorer.</p>
+    <% else %>
+      <% peak = breakdown.map(&:last).max %>
+      <ol class="monitoring-funnel">
+        <% breakdown.each do |label, count| %>
+          <li class="monitoring-funnel__step">
+            <span class="monitoring-funnel__label"><%= label %></span>
+            <span class="monitoring-bar" aria-hidden="true"><span style="width: <%= monitoring_percent(count, peak) %>%"></span></span>
+            <span class="monitoring-funnel__value"><%= count %></span>
+          </li>
+        <% end %>
+      </ol>
+      <% entities = sheet.top_entities %>
+      <% if entities.any? %>
+        <h3 class="monitoring-subtitle">Fiches les plus consultées</h3>
+        <div class="chips">
+          <% entities.each do |name, count| %>
+            <span class="chip"><%= name %> · <%= count %></span>
+          <% end %>
+        </div>
+      <% end %>
+    <% end %>
+  </section>
+</div>

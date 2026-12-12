@@ -1,0 +1,38 @@
+<%# Questions posées sur la période, toutes les personnes confondues ; filtres : module, livre. %>
+<%= render "monitoring/chips", options: { "" => "Chat et What If" }.merge(Roman::UsageReport::MODULES),
+           current: @module_key.to_s,
+           path: ->(key) { monitoring_overview_path("questions", module: key, book_id: @book&.id) } %>
+<% questions = report.questions(module_key: @module_key, book_id: @book&.id) %>
+
+<section class="monitoring-section">
+  <h2 class="section-title">
+    Questions <%= period_label %> · <%= questions.size %><%= "+" if questions.size >= Roman::UsageReport::LIST_LIMIT %>
+  </h2>
+  <% if @book %>
+    <p class="monitoring-active-filter">
+      Livre : <strong><%= @book.title %></strong>
+      <%= link_to monitoring_overview_path("questions", module: @module_key), class: "monitoring-active-filter__clear",
+            aria: { label: "Retirer le filtre du livre" } do %>
+        <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+      <% end %>
+    </p>
+  <% end %>
+  <% if questions.empty? %>
+    <p class="monitoring-section__empty">Aucune question.</p>
+  <% else %>
+    <ol class="monitoring-questions">
+      <% questions.each do |message| %>
+        <li class="monitoring-questions__item">
+          <span class="monitoring-questions__meta">
+            <%= monitoring_time(message.created_at) %> ·
+            <%= link_to monitoring_name(message.chat.user), monitoring_user_path(message.chat.user, "timeline", chat_id: message.chat_id),
+                  class: "monitoring-timeline__user" %>
+            · <%= message.chat.alternative? ? "What If" : "Chat" %>
+            <% unless @book %>· <%= link_to message.chat.book.title, monitoring_overview_path("questions", module: @module_key, book_id: message.chat.book_id) %><% end %>
+          </span>
+          <q class="monitoring-timeline__quote"><%= message.content %></q>
+        </li>
+      <% end %>
+    </ol>
+  <% end %>
+</section>

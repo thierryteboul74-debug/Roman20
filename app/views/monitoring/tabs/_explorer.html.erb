@@ -1,0 +1,54 @@
+<%# Explorer : gestes par type, fiches les plus consultées, comptes les plus actifs (sur la période). %>
+<% breakdown = report.explorer_breakdown %>
+<div class="monitoring-grid">
+  <section class="monitoring-section">
+    <h2 class="section-title">Actions dans l'Explorer</h2>
+    <% if breakdown.empty? %>
+      <p class="monitoring-section__empty">Aucune action dans l'Explorer <%= period_label %>.</p>
+    <% else %>
+      <% peak = breakdown.map(&:last).max %>
+      <ol class="monitoring-funnel">
+        <% breakdown.each do |label, count| %>
+          <li class="monitoring-funnel__step">
+            <span class="monitoring-funnel__label"><%= label %></span>
+            <span class="monitoring-bar" aria-hidden="true"><span style="width: <%= monitoring_percent(count, peak) %>%"></span></span>
+            <span class="monitoring-funnel__value"><%= count %></span>
+          </li>
+        <% end %>
+      </ol>
+    <% end %>
+  </section>
+
+  <section class="monitoring-section">
+    <h2 class="section-title">Comptes les plus actifs</h2>
+    <% explorers = report.top_explorers %>
+    <% if explorers.empty? %>
+      <p class="monitoring-section__empty">Aucun compte.</p>
+    <% else %>
+      <ul class="monitoring-list">
+        <% explorers.each do |user, count| %>
+          <li>
+            <%= link_to monitoring_user_path(user, "timeline", module: "explorer"), class: "monitoring-list__row" do %>
+              <span><strong><%= monitoring_name(user) %></strong></span>
+              <span class="monitoring-list__meta"><%= pluralize(count, "action") %></span>
+            <% end %>
+          </li>
+        <% end %>
+      </ul>
+    <% end %>
+  </section>
+</div>
+
+<section class="monitoring-section">
+  <h2 class="section-title">Fiches les plus consultées</h2>
+  <% entities = report.top_entities %>
+  <% if entities.empty? %>
+    <p class="monitoring-section__empty">Aucune fiche ouverte <%= period_label %>.</p>
+  <% else %>
+    <div class="chips">
+      <% entities.each do |(name, book_title), count| %>
+        <span class="chip" title="<%= book_title %>"><%= name %> · <%= count %></span>
+      <% end %>
+    </div>
+  <% end %>
+</section>

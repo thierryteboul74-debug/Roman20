@@ -1,0 +1,104 @@
+<%# Tableau de bord : l'essentiel de la période ; chaque chiffre mène au détail. %>
+<% totals = report.totals %>
+<% funnel = report.funnel %>
+<% recent_days = report.days.first(14) %>
+
+<ul class="monitoring-stats" aria-label="Chiffres clés, <%= period_label %>">
+  <%= render "monitoring/stat", value: totals.created, label: "comptes créés", sub: "#{totals.accounts} au total",
+             url: monitoring_overview_path("accounts", filter: "created") %>
+  <%= render "monitoring/stat", value: totals.active, label: "comptes actifs",
+             url: monitoring_overview_path("accounts", filter: "active") %>
+  <%= render "monitoring/stat", value: totals.returning, label: "revenus un autre jour", sub: "que celui de leur inscription",
+             url: monitoring_overview_path("accounts", filter: "returning") %>
+  <%= render "monitoring/stat", value: totals.questions, label: "questions au Chat",
+             url: monitoring_overview_path("questions", module: "chat") %>
+  <%= render "monitoring/stat", value: totals.what_if_questions, label: "messages What If",
+             url: monitoring_overview_path("questions", module: "what_if") %>
+  <%= render "monitoring/stat", value: totals.explorer_actions, label: "actions dans l'Explorer",
+             url: monitoring_overview_path("explorer") %>
+  <%= render "monitoring/stat", value: monitoring_usd(totals.ai_cost_usd), label: "coût IA des conversations" %>
+</ul>
+
+<div class="monitoring-grid">
+  <%# Entonnoir : chaque étape ouvre la liste des comptes concernés %>
+  <section class="monitoring-section">
+    <h2 class="section-title">Comptes créés <%= period_label %></h2>
+    <% if funnel.created.zero? %>
+      <p class="monitoring-section__empty">Aucun compte créé sur la période.</p>
+    <% else %>
+      <ol class="monitoring-funnel">
+        <% [["Inscrits", funnel.created, "created"], ["Ont ajouté un livre", funnel.with_book, "created_with_book"],
+            ["Ont posé une question", funnel.with_question, "created_with_question"],
+            ["Sont revenus un autre jour", funnel.returned, "created_returned"]].each do |label, value, filter| %>
+          <li>
+            <%= link_to monitoring_overview_path("accounts", filter: filter), class: "monitoring-funnel__step" do %>
+              <span class="monitoring-funnel__label"><%= label %></span>
+              <span class="monitoring-bar" aria-hidden="true"><span style="width: <%= monitoring_percent(value, funnel.created) %>%"></span></span>
+              <span class="monitoring-funnel__value"><%= value %> <small>(<%= monitoring_percent(value, funnel.created) %> %)</small></span>
+            <% end %>
+          </li>
+        <% end %>
+      </ol>
+    <% end %>
+  </section>
+
+  <%# Les 14 derniers jours : un clic ouvre ce qui s'est passé ce jour-là %>
+  <section class="monitoring-section">
+    <h2 class="section-title">Comptes actifs par jour</h2>
+    <% peak = [recent_days.map(&:active_users).max.to_i, 1].max %>
+    <ol class="monitoring-spark" aria-label="Comptes actifs, 14 derniers jours au plus">
+      <% recent_days.reverse.each do |day| %>
+        <li>
+          <%= link_to monitoring_overview_path("activity", day: day.date.iso8601), class: "monitoring-spark__day",
+                title: "#{monitoring_day(day.date)} : #{pluralize(day.active_users, 'compte actif', plural: 'comptes actifs')}, #{pluralize(day.questions, 'question')}" do %>
+            <span class="monitoring-spark__value"><%= day.active_users.nonzero? %></span>
+            <span class="monitoring-spark__bar" style="height: <%= [monitoring_percent(day.active_users, peak), 3].max %>%"></span>
+            <span class="monitoring-spark__date"><%= day.date.strftime("%d") %></span>
+          <% end %>
+        </li>
+      <% end %>
+    </ol>
+    <%= link_to "Voir l'activité jour par jour", monitoring_overview_path("activity"), class: "monitoring-more" %>
+  </section>
+</div>
+
+<div class="monitoring-grid">
+  <%# Derniers inscrits %>
+  <section class="monitoring-section">
+    <h2 class="section-title">Derniers inscrits</h2>
+    <ul class="monitoring-list">
+      <% User.order(created_at: :desc).limit(5).each do |user| %>
+        <li>
+          <%= link_to monitoring_user_path(user), class: "monitoring-list__row" do %>
+            <span><strong><%= monitoring_name(user) %></strong></span>
+            <span class="monitoring-list__meta"><%= monitoring_time(user.created_at, "%d/%m %H:%M") %></span>
+          <% end %>
+        </li>
+      <% end %>
+    </ul>
+    <%= link_to "Tous les comptes", monitoring_overview_path("accounts"), class: "monitoring-more" %>
+  </section>
+
+  <%# Livres les plus actifs sur la période %>
+  <section class="monitoring-section">
+    <h2 class="section-title">Livres les plus actifs</h2>
+    <% books = report.books.first(5) %>
+    <% if books.empty? %>
+      <p class="monitoring-section__empty">Aucun livre en bibliothèque.</p>
+    <% else %>
+      <ul class="monitoring-list">
+        <% books.each do |usage| %>
+          <li>
+            <%= link_to monitoring_overview_path("questions", book_id: usage.book.id), class: "monitoring-list__row" do %>
+              <span><strong><%= usage.book.title %></strong></span>
+              <span class="monitoring-list__meta">
+                <%= pluralize(usage.questions + usage.what_if_questions, "question") %> · <%= usage.explorer_actions %> Explorer
+              </span>
+            <% end %>
+          </li>
+        <% end %>
+      </ul>
+    <% end %>
+    <%= link_to "Tous les livres", monitoring_overview_path("books"), class: "monitoring-more" %>
+  </section>
+</div>

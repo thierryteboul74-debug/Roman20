@@ -1,0 +1,37 @@
+<%# Fiche d'un compte, Conversations : un clic ouvre les questions de la conversation (chronologie filtrée). %>
+<% conversations = sheet.conversations %>
+<section class="monitoring-section">
+  <h2 class="section-title">Conversations · <%= conversations.size %></h2>
+  <% if conversations.empty? %>
+    <p class="monitoring-section__empty">Aucune conversation.</p>
+  <% else %>
+    <div class="table-responsive">
+      <table class="table table-sm monitoring-table">
+        <thead>
+          <tr>
+            <th scope="col">Conversation</th>
+            <th scope="col">Livre</th>
+            <th scope="col">Module</th>
+            <th scope="col" class="text-end">Questions</th>
+            <th scope="col">Dernier message</th>
+          </tr>
+        </thead>
+        <tbody>
+          <% conversations.each do |conversation| %>
+            <tr class="<%= 'is-quiet' if conversation.questions.zero? %>">
+              <td>
+                <%= link_to_unless conversation.questions.zero?,
+                      (conversation.chat.untitled? ? "Sans titre" : conversation.chat.title),
+                      monitoring_user_path(user, "timeline", chat_id: conversation.chat.id) %>
+              </td>
+              <td><%= conversation.chat.book.title %></td>
+              <td><%= conversation.chat.alternative? ? "What If" : "Chat" %></td>
+              <td class="text-end"><%= conversation.questions %></td>
+              <td><%= monitoring_time(conversation.last_at) %></td>
+            </tr>
+          <% end %>
+        </tbody>
+      </table>
+    </div>
+  <% end %>
+</section>

@@ -1,0 +1,25 @@
+<%# Fiche d'un compte, Chronologie : filtres par module ; jour, livre ou conversation arrivent par les liens. %>
+<% chat = @chat %>
+<% book = @book %>
+<% day = @day %>
+<%= render "monitoring/chips", options: { "" => "Tout" }.merge(Roman::UsageReport::Timeline::MODULE_FILTERS),
+           current: @module_key.to_s,
+           path: ->(key) { monitoring_user_path(user, "timeline", module: key, day: day&.iso8601, book_id: book&.id, chat_id: chat&.id) } %>
+
+<% if day || book || chat %>
+  <p class="monitoring-active-filter">
+    <% if day %>Jour : <strong><%= monitoring_long_day(day) %></strong><% end %>
+    <% if book %>Livre : <strong><%= book.title %></strong><% end %>
+    <% if chat %>Conversation : <strong><%= chat.untitled? ? "Sans titre" : chat.title %></strong> (<%= chat.book.title %>)<% end %>
+    <%= link_to monitoring_user_path(user, "timeline", module: @module_key), class: "monitoring-active-filter__clear",
+          aria: { label: "Retirer le filtre" } do %>
+      <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+    <% end %>
+  </p>
+<% end %>
+
+<section class="monitoring-section">
+  <%= render "monitoring/timeline",
+             events: sheet.timeline(day: day, module_key: @module_key, book_id: book&.id, chat_id: chat&.id),
+             limit: Roman::UsageReport::TIMELINE_LIMIT %>
+</section>

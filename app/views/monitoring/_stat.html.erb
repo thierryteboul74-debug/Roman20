@@ -1,0 +1,10 @@
+<%# Chiffre clé ; avec url, la carte est un lien vers le détail. Variables : value, label ; facultatives : sub, url. %>
+<% url = local_assigns[:url] %>
+<% sub = local_assigns[:sub] %>
+<li>
+  <%= content_tag(url ? :a : :span, href: url, class: class_names("monitoring-stat", "monitoring-stat--link": url)) do %>
+    <span class="monitoring-stat__value"><%= value %></span>
+    <span class="monitoring-stat__label"><%= label %><% if sub %><br><small><%= sub %></small><% end %></span>
+    <% if url %><i class="fa-solid fa-arrow-right monitoring-stat__arrow" aria-hidden="true"></i><% end %>
+  <% end %>
+</li>
