@@ -45,6 +45,8 @@
   gap: 3px;
   height: 38px;
   overflow: clip;
+  // Livre en parties : 38 px de barres, plus la rangée des libellés au-dessus (jamais de barre sous un libellé)
+  &.has-parts { height: 56px; }
   &.is-fit .book-strip__bar:not(.is-part),
   .book-strip__bar:not(.is-part) {
     flex: 1 1 0;

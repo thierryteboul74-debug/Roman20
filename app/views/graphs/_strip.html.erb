@@ -36,17 +36,23 @@
       </button>
     </div>
     <%# Les barres des chapitres, sur la même ligne que le titre (ordinateur) %>
-    <div class="book-strip__bars" data-book-strip-target="bars">
-      <% story_chapters.each do |chapter| %>
+    <div class="<%= class_names("book-strip__bars", "has-parts": story_chapters.any? { |chapter| chapter[:part] }) %>" data-book-strip-target="bars">
+      <% story_chapters.each_with_index do |chapter, index| %>
         <% title = label.call(chapter) %>
         <% if chapter[:part] %>
-          <button type="button" class="book-strip__bar is-part"
+          <%# Trait léger sur toute la hauteur et libellé court au-dessus des barres (« Partie 1 », « Livre III ») ;
+              pas de libellé quand une autre partie suit aussitôt (« Deuxième partie » puis « Livre III ») %>
+          <% nested = story_chapters[index + 1]&.dig(:part) %>
+          <button type="button" class="<%= class_names("book-strip__bar is-part", "is-nested": nested) %>"
                   aria-pressed="false"
                   aria-label="Partie : <%= title %>"
                   title="<%= title %> (repère de partie)"
                   data-book-strip-target="bar" data-action="book-strip#pick" data-position="<%= chapter[:position] %>"
                   data-preamble="false" data-part="true">
             <span class="presence__separator" aria-hidden="true"></span>
+            <% unless nested %>
+              <span class="book-strip__part-label" aria-hidden="true"><%= strip_part_label(chapter[:title]) %></span>
+            <% end %>
           </button>
         <% else %>
           <button type="button" class="book-strip__bar"
