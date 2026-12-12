@@ -41,6 +41,23 @@ export default class extends Controller {
     const scrollable = availableSize > 0 && contentSize > availableSize * 1.5
     this.barsTarget.classList.toggle("is-scrollable", scrollable)
     this.barsTarget.classList.toggle("is-fit", !scrollable)
+    requestAnimationFrame(() => this.placePartLabels())
+  }
+
+  // Libellé d'une partie (« Partie 1 ») centré au-dessus de ses chapitres : du trait de la partie jusqu'au trait
+  // suivant (ou la fin de la frise), sans en déborder
+  placePartLabels() {
+    const bars = this.barTargets
+    bars.forEach((bar, index) => {
+      const label = bar.querySelector(".book-strip__part-label")
+      if (!label) return
+      const start = bar.offsetLeft + bar.offsetWidth / 2
+      const next = bars.slice(index + 1).find((other) => other.dataset.part === "true")
+      const last = bars[bars.length - 1]
+      const end = next ? next.offsetLeft + next.offsetWidth / 2 : last.offsetLeft + last.offsetWidth
+      label.style.left = `${(start + end) / 2 - bar.offsetLeft}px`
+      label.style.maxWidth = `${Math.max(0, end - start - 8)}px`
+    })
   }
 
   // Barre de la frise, ou barre de présence d'une fiche d'entité

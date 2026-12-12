@@ -768,6 +768,11 @@ $explorer-gap: 1.5rem;
       min-width: 8px;
     }
     &.is-scrollable { overflow-x: auto; }
+    // Livre en parties : une rangée de 18 px au-dessus des barres pour les libellés
+    &.has-parts {
+      height: 52px;
+      padding-top: 18px;
+    }
   }
   &__bar {
     @include focus-ring;
@@ -796,16 +801,52 @@ $explorer-gap: 1.5rem;
     }
     &.is-chosen .presence__bar { background: #A0562B; }
     &.is-faded .presence__bar { opacity: 0.18; }
+    // Partie : un trait léger sur toute la hauteur, son libellé court au-dessus des barres qui la suivent
     &.is-part {
       flex-basis: 8px;
       min-width: 8px;
+      align-self: stretch;
+      overflow: visible;
       .presence__separator {
-        flex: 0 0 1px;
+        position: absolute;
+        top: 0;
+        bottom: 0;
+        left: calc(50% - 0.5px);
         width: 1px;
-        height: 26px;
-        margin: 0 auto;
-        align-self: flex-end;
+        height: auto;
+        margin: 0;
+        background: rgba($prune, 0.22);
       }
+      .book-strip__bars.has-parts & .presence__separator { top: -18px; }
+      // Partie aussitôt suivie d'une autre (le volume, puis son premier livre) : un seul trait, celui de la seconde
+      &.is-nested { flex-basis: 2px; min-width: 2px; }
+      &.is-nested .presence__separator { background: transparent; }
+      &:hover .presence__separator,
+      &.is-chosen .presence__separator { background: #A0562B; }
+      &:hover .book-strip__part-label,
+      &.is-chosen .book-strip__part-label { color: #A0562B; }
+    }
+    // Centré sur ses chapitres par book_strip_controller.js#placePartLabels ; fond de la frise pour rester lisible
+    // quand une barre haute passe dessous
+    .book-strip__part-label {
+      position: absolute;
+      top: -16px;
+      left: 50%;
+      z-index: 2;
+      max-width: 9rem;
+      padding: 0 0.35rem;
+      overflow: hidden;
+      border-radius: 3px;
+      background: $surface;
+      transform: translateX(-50%);
+      color: $muted;
+      font-size: 0.65rem;
+      font-weight: 600;
+      letter-spacing: 0.02em;
+      line-height: 14px;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      pointer-events: none;
     }
     .book-strip__marker {
       display: none;
