@@ -84,10 +84,16 @@ test:
 # Read https://guides.rubyonrails.org/configuring.html#configuring-a-database
 # for a full overview on how database connection configuration can be specified.
 #
+# Solid Queue tourne en mode async dans Puma (config/puma.rb) : les threads des
+# jobs partagent les pools du processus web. primary = 3 threads Puma + 3 threads
+# worker + marge ; queue = 3 threads worker + poller, dispatcher, scheduler,
+# heartbeats. Pools paresseux, sous la limite de 20 connexions de Postgres
+# Essential-0.
 production:
   primary:
     <<: *default
     url: <%= ENV["DATABASE_URL"] %>
+    max_connections: <%= ENV.fetch("DB_POOL_PRIMARY", 8) %>
   cache:
     <<: *default
     url: <%= ENV["DATABASE_URL"] %>
@@ -96,6 +102,7 @@ production:
     <<: *default
     url: <%= ENV["DATABASE_URL"] %>
     database_tasks: false
+    max_connections: <%= ENV.fetch("DB_POOL_QUEUE", 10) %>
   cable:
     <<: *default
     url: <%= ENV["DATABASE_URL"] %>
