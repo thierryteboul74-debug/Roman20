@@ -127,6 +127,8 @@ Rails.application.routes.draw do
       post :refuse  # refuse la demande, prévient le lecteur qui l'a faite
     end
   end
+  # Suivi (administrateur) : activité des comptes depuis leur création, fiche d'usage de chaque compte
+  resources :monitoring, only: [:index, :show]
   # Transferts (administrateur) : export / import de livres traités entre bases, volume de la base
   resources :transfers, only: [:index, :create, :destroy] do
     collection do

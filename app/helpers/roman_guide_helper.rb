@@ -296,6 +296,23 @@ module RomanGuideHelper
         { what: "Repérer un blocage", how: "Un statut en erreur signale un traitement à reprendre." }
       ]
     },
+    "monitoring#index" => {
+      title: "Le suivi des comptes",
+      intro: "Pour l'équipe : ce que font les lecteurs depuis la création de leur compte.",
+      items: [
+        { what: "Choisir une période", how: "7 jours, 30 jours ou Tout : les chiffres, l'entonnoir et le tableau suivent." },
+        { what: "Voir ce que deviennent les inscrits", how: "L'entonnoir montre qui a ajouté un livre, posé une question, est revenu." },
+        { what: "Comprendre un lecteur", how: "Clique sur son nom pour ouvrir sa fiche d'usage." }
+      ]
+    },
+    "monitoring#show" => {
+      title: "La fiche d'un lecteur",
+      intro: "Pour l'équipe : l'usage d'un compte depuis sa création.",
+      items: [
+        { what: "Voir ses livres et ses conversations", how: "Bibliothèque et Conversations : ce qu'il a lu, avec Chat ou What If." },
+        { what: "Relire ses questions", how: "La Chronologie reprend chaque action, jour par jour, avec le texte des questions." }
+      ]
+    },
     "corpus_versions#index" => {
       title: "Les versions du texte",
       intro: "Pour l'équipe : chaque version du texte d'un livre traitée par Roman.",

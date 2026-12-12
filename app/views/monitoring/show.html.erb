@@ -1,0 +1,194 @@
+<%# Suivi (administrateur) : fiche d'usage d'un compte, depuis sa création — GET /monitoring/:id %>
+<% content_for :title, "Suivi · #{@user.full_name || @user.email}" %>
+<% sheet = @sheet %>
+<% feedback = sheet.feedback %>
+<% active_days = sheet.active_days %>
+
+<div class="page monitoring">
+  <%= link_to monitoring_index_path, class: "back-link" do %>
+    <i class="fa-solid fa-arrow-left" aria-hidden="true"></i> Suivi
+  <% end %>
+
+  <div class="page-head monitoring__head">
+    <div>
+      <h1 class="page-title monitoring__name">
+        <%= @user.full_name || @user.email %>
+        <% if @user.admin? %><span class="chip monitoring-chip">admin</span><% end %>
+      </h1>
+      <p class="page-lead">
+        <%= @user.email %><% if @user.language.present? %> · langue : <%= @user.language %><% end %><br>
+        Compte créé le <%= monitoring_long_day(@user.created_at.in_time_zone(Roman::UsageReport::TIME_ZONE).to_date) %>
+        à <%= monitoring_time(@user.created_at, "%H:%M") %>
+        · dernière action : <%= monitoring_time(sheet.last_activity_at, "%d/%m/%Y %H:%M") %>
+      </p>
+    </div>
+  </div>
+
+  <%# Synthèse sur toute la vie du compte %>
+  <ul class="monitoring-stats" aria-label="Synthèse du compte">
+    <li class="monitoring-stat">
+      <span class="monitoring-stat__value"><%= active_days.size %></span>
+      <span class="monitoring-stat__label">jours actifs<br><small><%= sheet.returned? ? "revenu après l'inscription" : "pas revenu après l'inscription" %></small></span>
+    </li>
+    <li class="monitoring-stat">
+      <span class="monitoring-stat__value"><%= @user.users_books.count %></span>
+      <span class="monitoring-stat__label">livres en bibliothèque</span>
+    </li>
+    <li class="monitoring-stat">
+      <span class="monitoring-stat__value"><%= sheet.questions %></span>
+      <span class="monitoring-stat__label">questions au Chat</span>
+    </li>
+    <li class="monitoring-stat">
+      <span class="monitoring-stat__value"><%= sheet.what_if_questions %></span>
+      <span class="monitoring-stat__label">messages What If</span>
+    </li>
+    <li class="monitoring-stat">
+      <span class="monitoring-stat__value"><%= sheet.explorer_actions %></span>
+      <span class="monitoring-stat__label">actions dans l'Explorer</span>
+    </li>
+    <li class="monitoring-stat">
+      <span class="monitoring-stat__value"><%= feedback[:up] %> · <%= feedback[:down] %></span>
+      <span class="monitoring-stat__label">réponses aimées · pas aimées</span>
+    </li>
+    <li class="monitoring-stat">
+      <span class="monitoring-stat__value"><%= monitoring_usd(sheet.ai_cost_usd) %></span>
+      <span class="monitoring-stat__label">coût IA de ses conversations</span>
+    </li>
+  </ul>
+
+  <div class="monitoring-grid">
+    <%# Livres de la bibliothèque, et ce que le compte en a fait %>
+    <section class="monitoring-section">
+      <h2 class="section-title">Bibliothèque</h2>
+      <% books = sheet.books %>
+      <% if books.empty? %>
+        <p class="monitoring-section__empty">Aucun livre ajouté.</p>
+      <% else %>
+        <ul class="pipeline-list monitoring-books">
+          <% books.each do |entry| %>
+            <li class="pipeline-row">
+              <span class="pipeline-row__cover" aria-hidden="true">
+                <% if entry.book.image.present? %>
+                  <%= image_tag entry.book.image, alt: "", loading: "lazy" %>
+                <% else %>
+                  <i class="fa-solid fa-book"></i>
+                <% end %>
+              </span>
+              <span class="pipeline-row__body">
+                <p class="pipeline-row__title"><%= entry.book.title %></p>
+                <p class="pipeline-row__meta">
+                  Ajouté le <%= monitoring_time(entry.added_at, "%d/%m/%Y") %>
+                  · <%= pluralize(entry.questions, "question") %>
+                  · <%= pluralize(entry.explorer_actions, "action", plural: "actions") %> Explorer
+                </p>
+              </span>
+            </li>
+          <% end %>
+        </ul>
+      <% end %>
+    </section>
+
+    <%# Explorer : types de gestes et fiches les plus consultées %>
+    <section class="monitoring-section">
+      <h2 class="section-title">Explorer</h2>
+      <% breakdown = sheet.explorer_breakdown %>
+      <% if breakdown.empty? %>
+        <p class="monitoring-section__empty">Aucune action dans l'Explorer.</p>
+      <% else %>
+        <% peak = breakdown.map(&:last).max %>
+        <ol class="monitoring-funnel">
+          <% breakdown.each do |label, count| %>
+            <li class="monitoring-funnel__step">
+              <span class="monitoring-funnel__label"><%= label %></span>
+              <span class="monitoring-bar" aria-hidden="true"><span style="width: <%= (100.0 * count / peak).round %>%"></span></span>
+              <span class="monitoring-funnel__value"><%= count %></span>
+            </li>
+          <% end %>
+        </ol>
+        <% entities = sheet.top_entities %>
+        <% if entities.any? %>
+          <h3 class="monitoring-subtitle">Fiches les plus consultées</h3>
+          <div class="chips">
+            <% entities.each do |name, count| %>
+              <span class="chip"><%= name %> · <%= count %></span>
+            <% end %>
+          </div>
+        <% end %>
+      <% end %>
+
+      <h3 class="monitoring-subtitle">Jours d'activité</h3>
+      <% if active_days.empty? %>
+        <p class="monitoring-section__empty">Aucune action enregistrée.</p>
+      <% else %>
+        <div class="chips">
+          <% active_days.each do |date, count| %>
+            <span class="chip monitoring-chip--day"><%= monitoring_day(date) %> · <%= pluralize(count, "action") %></span>
+          <% end %>
+        </div>
+      <% end %>
+    </section>
+  </div>
+
+  <%# Conversations Chat et What If %>
+  <section class="monitoring-section">
+    <h2 class="section-title">Conversations</h2>
+    <% conversations = sheet.conversations %>
+    <% if conversations.empty? %>
+      <p class="monitoring-section__empty">Aucune conversation.</p>
+    <% else %>
+      <div class="table-responsive">
+        <table class="table table-sm monitoring-table">
+          <thead>
+            <tr>
+              <th scope="col">Conversation</th>
+              <th scope="col">Livre</th>
+              <th scope="col">Module</th>
+              <th scope="col" class="text-end">Questions</th>
+              <th scope="col">Dernier message</th>
+            </tr>
+          </thead>
+          <tbody>
+            <% conversations.each do |conversation| %>
+              <tr class="<%= 'is-quiet' if conversation.questions.zero? %>">
+                <td><%= conversation.chat.untitled? ? "Sans titre" : conversation.chat.title %></td>
+                <td><%= conversation.chat.book.title %></td>
+                <td><%= conversation.chat.alternative? ? "What If" : "Chat" %></td>
+                <td class="text-end"><%= conversation.questions %></td>
+                <td><%= monitoring_time(conversation.last_at) %></td>
+              </tr>
+            <% end %>
+          </tbody>
+        </table>
+      </div>
+    <% end %>
+  </section>
+
+  <%# Chronologie : toutes les actions, des plus récentes aux plus anciennes, regroupées par jour %>
+  <section class="monitoring-section">
+    <h2 class="section-title">Chronologie</h2>
+    <% timeline = sheet.timeline %>
+    <% if timeline.empty? %>
+      <p class="monitoring-section__empty">Aucune action enregistrée depuis la création du compte.</p>
+    <% else %>
+      <% if timeline.size >= Roman::UsageReport::TIMELINE_LIMIT %>
+        <p class="monitoring-section__lead">Les <%= Roman::UsageReport::TIMELINE_LIMIT %> actions les plus récentes.</p>
+      <% end %>
+      <% timeline.group_by { |event| event.at.to_date }.each do |date, events| %>
+        <h3 class="monitoring-subtitle"><%= monitoring_long_day(date).capitalize %></h3>
+        <ol class="monitoring-timeline">
+          <% events.each do |event| %>
+            <li class="monitoring-timeline__item">
+              <span class="monitoring-timeline__time"><%= event.at.strftime("%H:%M") %></span>
+              <i class="fa-solid <%= event.icon %> monitoring-timeline__icon" aria-hidden="true"></i>
+              <span class="monitoring-timeline__body">
+                <%= event.text %>
+                <% if event.book_title %><span class="monitoring-timeline__book">· <%= event.book_title %></span><% end %>
+                <% if event.quote.present? %><q class="monitoring-timeline__quote"><%= event.quote %></q><% end %>
+              </span>
+            </li>
+          <% end %>
+        </ol>
+      <% end %>
+    <% end %>
+  </section>
+</div>

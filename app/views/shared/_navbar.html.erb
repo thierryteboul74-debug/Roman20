@@ -248,6 +248,16 @@
         </li>
       <% end %>
 
+      <% if policy(:monitoring).index? %>
+        <li>
+          <%# Suivi : activité des comptes et usage de l'application (administrateur) %>
+          <%= link_to monitoring_index_path, title: "Suivi",
+                class: class_names("app-navbar__tab", "app-navbar__tab--maintenance", "is-active": controller_name == "monitoring") do %>
+            <i class="fa-solid fa-chart-line" aria-hidden="true"></i><span>Suivi</span>
+          <% end %>
+        </li>
+      <% end %>
+
       <% if policy(DeletionRequest).index? %>
         <li>
           <%# Maintenance : demandes de suppression de livres ; le rond indique celles qui ne sont pas traitées %>
