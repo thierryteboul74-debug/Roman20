@@ -1,0 +1,53 @@
+<%# Comptes : liste filtrable ; un clic sur un nom ouvre sa fiche. %>
+<%= render "monitoring/chips", options: Roman::UsageReport::ACCOUNT_FILTERS.slice("all", "created", "active", "returning", "inactive"),
+           current: @filter, path: ->(key) { monitoring_overview_path("accounts", filter: key) } %>
+<% rows = report.rows(@filter) %>
+
+<section class="monitoring-section">
+  <h2 class="section-title"><%= Roman::UsageReport::ACCOUNT_FILTERS[@filter] %> · <%= rows.size %></h2>
+  <p class="monitoring-section__lead">
+    Activité <%= period_label %>. La bibliothèque et le retour portent sur toute la vie du compte.
+  </p>
+  <% if rows.empty? %>
+    <p class="monitoring-section__empty">Aucun compte.</p>
+  <% else %>
+    <div class="table-responsive">
+      <table class="table table-sm monitoring-table monitoring-users">
+        <thead>
+          <tr>
+            <th scope="col">Compte</th>
+            <th scope="col">Créé le</th>
+            <th scope="col" class="text-end">Bibliothèque</th>
+            <th scope="col" class="text-end">Questions Chat</th>
+            <th scope="col" class="text-end">What If</th>
+            <th scope="col" class="text-end">Explorer</th>
+            <th scope="col" class="text-end">Jours actifs</th>
+            <th scope="col">Dernière action</th>
+            <th scope="col">Revenu</th>
+          </tr>
+        </thead>
+        <tbody>
+          <% rows.each do |row| %>
+            <tr class="<%= 'is-quiet' if row.last_activity_at.nil? %>">
+              <td>
+                <%= link_to monitoring_user_path(row.user), class: "monitoring-users__name" do %>
+                  <strong><%= monitoring_name(row.user) %></strong>
+                <% end %>
+                <% if row.user.admin? %><span class="chip monitoring-chip">admin</span><% end %>
+                <span class="monitoring-users__email"><%= row.user.email %></span>
+              </td>
+              <td><%= monitoring_time(row.user.created_at, "%d/%m/%y %H:%M") %></td>
+              <td class="text-end"><%= row.books %></td>
+              <td class="text-end"><%= link_to_unless row.questions.zero?, row.questions, monitoring_user_path(row.user, "timeline", module: "chat") %></td>
+              <td class="text-end"><%= link_to_unless row.what_if_questions.zero?, row.what_if_questions, monitoring_user_path(row.user, "timeline", module: "what_if") %></td>
+              <td class="text-end"><%= link_to_unless row.explorer_actions.zero?, row.explorer_actions, monitoring_user_path(row.user, "timeline", module: "explorer") %></td>
+              <td class="text-end"><%= row.active_days %></td>
+              <td><%= monitoring_time(row.last_activity_at) %></td>
+              <td><%= row.returned ? "Oui" : "Non" %></td>
+            </tr>
+          <% end %>
+        </tbody>
+      </table>
+    </div>
+  <% end %>
+</section>

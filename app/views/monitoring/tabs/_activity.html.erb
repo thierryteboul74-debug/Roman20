@@ -1,0 +1,44 @@
+<%# Activité : jour par jour ; un jour ouvre toutes ses actions, compte par compte. %>
+<% if @day %>
+  <%= link_to monitoring_overview_path("activity"), class: "back-link" do %>
+    <i class="fa-solid fa-arrow-left" aria-hidden="true"></i> Tous les jours
+  <% end %>
+  <section class="monitoring-section">
+    <%= render "monitoring/timeline", events: report.day_timeline(@day), show_user: true, limit: 400 %>
+  </section>
+<% else %>
+  <% days = report.days %>
+  <% peak = [days.map(&:active_users).max.to_i, 1].max %>
+  <section class="monitoring-section">
+    <h2 class="section-title">Jour par jour</h2>
+    <p class="monitoring-section__lead">Heure de Paris, <%= period_label %> (60 jours au plus). Un clic sur un jour ouvre ses actions.</p>
+    <table class="table table-sm monitoring-table monitoring-days">
+      <thead>
+        <tr>
+          <th scope="col">Jour</th>
+          <th scope="col" class="text-end">Inscriptions</th>
+          <th scope="col">Comptes actifs</th>
+          <th scope="col" class="text-end">Questions</th>
+          <th scope="col" class="text-end">Explorer</th>
+        </tr>
+      </thead>
+      <tbody>
+        <% days.each do |day| %>
+          <% quiet = day.active_users.zero? && day.signups.zero? %>
+          <tr class="<%= 'is-quiet' if quiet %>">
+            <td><%= link_to_unless quiet, monitoring_day(day.date), monitoring_overview_path("activity", day: day.date.iso8601) %></td>
+            <td class="text-end"><%= day.signups.nonzero? || "·" %></td>
+            <td>
+              <span class="monitoring-days__active">
+                <span class="monitoring-bar" aria-hidden="true"><span style="width: <%= monitoring_percent(day.active_users, peak) %>%"></span></span>
+                <%= day.active_users %>
+              </span>
+            </td>
+            <td class="text-end"><%= day.questions.nonzero? || "·" %></td>
+            <td class="text-end"><%= day.explorer_actions.nonzero? || "·" %></td>
+          </tr>
+        <% end %>
+      </tbody>
+    </table>
+  </section>
+<% end %>

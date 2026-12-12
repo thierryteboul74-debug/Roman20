@@ -1,0 +1,39 @@
+<%# Livres : usage de chaque livre sur la période ; les questions mènent à la liste filtrée. %>
+<% books = report.books %>
+<section class="monitoring-section">
+  <h2 class="section-title">Livres en bibliothèque · <%= books.size %></h2>
+  <p class="monitoring-section__lead">Usage <%= period_label %>. Lecteurs : comptes qui ont le livre dans leur bibliothèque.</p>
+  <% if books.empty? %>
+    <p class="monitoring-section__empty">Aucun livre en bibliothèque.</p>
+  <% else %>
+    <div class="table-responsive">
+      <table class="table table-sm monitoring-table">
+        <thead>
+          <tr>
+            <th scope="col">Livre</th>
+            <th scope="col" class="text-end">Lecteurs</th>
+            <th scope="col" class="text-end">Lecteurs actifs</th>
+            <th scope="col" class="text-end">Questions Chat</th>
+            <th scope="col" class="text-end">What If</th>
+            <th scope="col" class="text-end">Explorer</th>
+          </tr>
+        </thead>
+        <tbody>
+          <% books.each do |usage| %>
+            <tr class="<%= 'is-quiet' if usage.active_readers.zero? %>">
+              <td>
+                <strong><%= usage.book.title %></strong>
+                <% if usage.book.author %><span class="monitoring-users__email"><%= usage.book.author.full_name %></span><% end %>
+              </td>
+              <td class="text-end"><%= usage.readers %></td>
+              <td class="text-end"><%= usage.active_readers %></td>
+              <td class="text-end"><%= link_to_unless usage.questions.zero?, usage.questions, monitoring_overview_path("questions", module: "chat", book_id: usage.book.id) %></td>
+              <td class="text-end"><%= link_to_unless usage.what_if_questions.zero?, usage.what_if_questions, monitoring_overview_path("questions", module: "what_if", book_id: usage.book.id) %></td>
+              <td class="text-end"><%= usage.explorer_actions %></td>
+            </tr>
+          <% end %>
+        </tbody>
+      </table>
+    </div>
+  <% end %>
+</section>

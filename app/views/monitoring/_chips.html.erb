@@ -1,0 +1,8 @@
+<%# Filtres en boutons (le filtre actif est plein). Variables : options ({ clé => libellé }), current, path (clé -> URL). %>
+<nav class="monitoring-filters" aria-label="Filtres">
+  <% options.each do |key, label| %>
+    <%= link_to label, path.call(key),
+          class: class_names("btn btn-sm", key == current ? "btn-primary" : "btn-outline-primary"),
+          aria: { current: (key == current ? "true" : nil) } %>
+  <% end %>
+</nav>

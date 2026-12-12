@@ -150,6 +150,12 @@
 
 .monitoring-books {
   .pipeline-row { grid-template-columns: 48px minmax(0, 1fr); }
+  &__row {
+    color: inherit;
+    text-decoration: none;
+    &:hover .pipeline-row__title { color: $prune; text-decoration: underline; }
+  }
+  .pipeline-row__title, .pipeline-row__meta { display: block; }
 }
 
 // Chronologie
@@ -181,3 +187,190 @@
     quotes: "« " " »";
   }
 }
+
+// ---------- Onglets (même dessin que les onglets du chat de l'Explorer : components/_explorer_chat_panel) ----------
+.monitoring-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0;
+  margin-bottom: 1.75rem;
+  border-bottom: 1px solid $line;
+}
+.monitoring-tab {
+  @include focus-ring;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: -1px;
+  padding: 0.5625rem 0.875rem;
+  border-bottom: 3px solid transparent;
+  color: $muted;
+  font-size: 1rem;
+  font-weight: 700;
+  text-decoration: none;
+  &:hover { color: $prune; }
+  &.is-active {
+    border-bottom-color: $prune;
+    color: $prune;
+  }
+  @include on-mobile {
+    padding: 0.5rem 0.6rem;
+    font-size: 0.9rem;
+    span { display: none; }
+    &.is-active span { display: inline; }
+  }
+}
+
+// Carte de chiffre qui mène au détail
+.monitoring-stats > li { display: flex; }
+.monitoring-stat {
+  position: relative;
+  flex: 1;
+  &--link {
+    @include focus-ring;
+    color: inherit;
+    text-decoration: none;
+    transition: border-color 0.15s ease, background-color 0.15s ease;
+    &:hover {
+      border-color: $prune;
+      background: $sand;
+    }
+    &:hover .monitoring-stat__arrow { opacity: 1; }
+  }
+  &__arrow {
+    position: absolute;
+    top: 0.9rem;
+    right: 0.9rem;
+    color: $prune;
+    font-size: 0.75rem;
+    opacity: 0.35;
+    transition: opacity 0.15s ease;
+  }
+}
+
+// Étape d'entonnoir cliquable
+a.monitoring-funnel__step {
+  color: inherit;
+  text-decoration: none;
+  &:hover .monitoring-funnel__label { color: $prune; text-decoration: underline; }
+}
+
+// Comptes actifs par jour (14 derniers jours) : barres verticales cliquables
+.monitoring-spark {
+  display: flex;
+  align-items: stretch;
+  gap: 0.3rem;
+  height: 150px;
+  margin: 0 0 0.75rem;
+  padding: 0;
+  list-style: none;
+  > li { display: flex; flex: 1; min-width: 0; }
+  &__day {
+    @include focus-ring;
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    justify-content: flex-end;
+    align-items: center;
+    gap: 0.25rem;
+    border-radius: 6px;
+    color: $muted;
+    font-size: 0.75rem;
+    text-decoration: none;
+    &:hover { background: $sand; color: $prune; }
+  }
+  &__value { min-height: 1rem; color: $ink; font-weight: 600; }
+  &__bar {
+    width: 70%;
+    max-width: 22px;
+    border-radius: 4px 4px 0 0;
+    background: $prune;
+  }
+  &__date { font-variant-numeric: tabular-nums; }
+}
+
+// Listes courtes (derniers inscrits, livres, comptes les plus actifs)
+.monitoring-list {
+  margin: 0 0 0.5rem;
+  padding: 0;
+  border-top: 1px solid $line;
+  list-style: none;
+  &__row {
+    display: flex;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 0.55rem 0.25rem;
+    border-bottom: 1px solid $line;
+    color: $ink;
+    font-size: 0.9rem;
+    text-decoration: none;
+    &:hover { background: $sand; color: $prune; }
+  }
+  &__meta { flex: none; color: $muted; }
+}
+.monitoring-more {
+  color: $prune;
+  font-size: 0.875rem;
+  font-weight: 600;
+  text-decoration: none;
+  &::after { content: " →"; }
+  &:hover { text-decoration: underline; }
+}
+
+// Filtres et filtre actif
+.monitoring-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin-bottom: 1.25rem;
+}
+.monitoring-active-filter {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0 0 1rem;
+  padding: 0.3rem 0.4rem 0.3rem 0.85rem;
+  border-radius: 16px;
+  background: $peach;
+  color: $ink;
+  font-size: 0.875rem;
+  &__clear {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 1.5rem;
+    height: 1.5rem;
+    border-radius: 50%;
+    color: $prune;
+    &:hover { background: rgba($prune, 0.12); }
+  }
+}
+
+// Liste des questions
+.monitoring-questions {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  &__item {
+    padding: 0.6rem 0;
+    border-bottom: 1px solid $line;
+  }
+  &__meta {
+    color: $muted;
+    font-size: 0.8125rem;
+    a { color: $prune; }
+  }
+}
+
+.monitoring-timeline__user {
+  color: $prune;
+  font-weight: 700;
+  text-decoration: none;
+  &:hover { text-decoration: underline; }
+}
+.monitoring-chip--link {
+  text-decoration: none;
+  &:hover { background: $sand; color: $prune; }
+}
+.monitoring-section__title-gap { margin-top: 2rem; }
+.monitoring-table a { color: $prune; font-weight: 600; }

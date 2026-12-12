@@ -1,0 +1,31 @@
+<%# Chronologie regroupée par jour, la plus récente d'abord. Variables : events ; facultatives : show_user (nom du
+    compte, lien vers sa fiche), limit (nombre maximal d'actions, pour le signaler). %>
+<% show_user = local_assigns[:show_user] %>
+<% limit = local_assigns[:limit] %>
+<% if events.empty? %>
+  <p class="monitoring-section__empty">Aucune action.</p>
+<% else %>
+  <% if limit && events.size >= limit %>
+    <p class="monitoring-section__lead">Les <%= limit %> actions les plus récentes.</p>
+  <% end %>
+  <% events.group_by { |event| event.at.to_date }.each do |date, day_events| %>
+    <h3 class="monitoring-subtitle"><%= monitoring_long_day(date).capitalize %> · <%= pluralize(day_events.size, "action") %></h3>
+    <ol class="monitoring-timeline">
+      <% day_events.each do |event| %>
+        <li class="monitoring-timeline__item">
+          <span class="monitoring-timeline__time"><%= event.at.strftime("%H:%M") %></span>
+          <i class="fa-solid <%= event.icon %> monitoring-timeline__icon" aria-hidden="true"></i>
+          <span class="monitoring-timeline__body">
+            <% if show_user && event.user %>
+              <%= link_to monitoring_name(event.user), monitoring_user_path(event.user, "timeline", day: date.iso8601),
+                    class: "monitoring-timeline__user" %>
+            <% end %>
+            <%= event.text %>
+            <% if event.book_title %><span class="monitoring-timeline__book">· <%= event.book_title %></span><% end %>
+            <% if event.quote.present? %><q class="monitoring-timeline__quote"><%= event.quote %></q><% end %>
+          </span>
+        </li>
+      <% end %>
+    </ol>
+  <% end %>
+<% end %>
